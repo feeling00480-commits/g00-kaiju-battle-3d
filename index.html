@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G -0.0 ｜ 1949 焦土銀座與東京灣 怪獸大決戰</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden; background: #0a0c10;
+      font-family: "Noto Serif TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      color: #f8f6f2;
+    }
+
+    /* ==================== Animated G -0.0 Title Screen ==================== */
+    #titleScreen {
+      position: fixed; inset: 0; z-index: 40;
+      display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+      padding-bottom: 7.5vh;
+      transition: opacity 0.45s ease;
+    }
+    #titleScreen.hidden { opacity: 0; pointer-events: none; }
+    #titleCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
+
+    .title-menu-wrap {
+      position: relative; z-index: 2;
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+      text-align: center;
+    }
+    .title-sub {
+      font-size: 12px; letter-spacing: 0.36em; color: rgba(255, 255, 255, 0.72);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+      margin-bottom: 6px;
+    }
+    .white-menu-row {
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+    }
+    .white-menu-row.horizontal {
+      flex-direction: row; gap: 28px; flex-wrap: wrap; justify-content: center;
+    }
+    .menu-link {
+      background: transparent; border: none; color: #ffffff; cursor: pointer;
+      font-family: inherit; font-size: 19px; font-weight: 500; letter-spacing: 0.24em;
+      padding: 6px 14px; position: relative;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.92), 0 0 2px rgba(0, 0, 0, 0.8);
+      transition: transform 0.18s ease, opacity 0.18s ease, text-shadow 0.18s ease;
+    }
+    .menu-link::after {
+      content: ''; position: absolute; left: 50%; bottom: 0; width: 0; height: 1px;
+      background: rgba(255, 255, 255, 0.92); transform: translateX(-50%);
+      transition: width 0.22s ease;
+    }
+    .menu-link:hover {
+      transform: translateY(-1px);
+      text-shadow: 0 0 18px rgba(255, 232, 165, 0.85), 0 2px 10px rgba(0, 0, 0, 0.95);
+    }
+    .menu-link:hover::after { width: 82%; }
+    .menu-link.sub-sm { font-size: 15px; letter-spacing: 0.18em; color: rgba(255, 255, 255, 0.82); }
+    .menu-divider { width: 180px; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent); }
+    .hidden-el { display: none !important; }
+
+    /* ==================== 3D Battle Canvas & Clean Minimal HUD ==================== */
+    #battleCanvas { width: 100vw; height: 100vh; display: block; outline: none; cursor: none; }
+    #gameUI { transition: opacity 0.3s ease; }
+    #gameUI.hidden { opacity: 0; pointer-events: none; }
+
+    /* Tactical Dual-Ring Damped Crosshair */
+    #crosshairLayer {
+      position: fixed; left: 50%; top: 39%; transform: translate(-50%, -50%);
+      pointer-events: none; z-index: 15; width: 120px; height: 120px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #mouseLeadRing {
+      position: absolute; width: 20px; height: 20px; border-radius: 50%;
+      border: 1.5px dashed rgba(255, 255, 255, 0.55);
+      box-shadow: 0 0 6px rgba(0, 0, 0, 0.65);
+    }
+    #mainReticle {
+      position: relative; width: 42px; height: 42px;
+      display: flex; align-items: center; justify-content: center;
+      filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.85));
+      transition: transform 0.12s ease-out;
+    }
+    .ret-ring { position: absolute; inset: 4px; border-radius: 50%; border: 2px solid rgba(110, 220, 255, 0.88); transition: 0.12s; }
+    .ret-tick { position: absolute; background: #7ae2ff; border-radius: 1px; transition: 0.12s; }
+    .ret-tick.t { width: 2px; height: 8px; top: -2px; left: 50%; transform: translateX(-50%); }
+    .ret-tick.b { width: 2px; height: 8px; bottom: -2px; left: 50%; transform: translateX(-50%); }
+    .ret-tick.l { height: 2px; width: 8px; left: -2px; top: 50%; transform: translateY(-50%); }
+    .ret-tick.r { height: 2px; width: 8px; right: -2px; top: 50%; transform: translateY(-50%); }
+    .ret-dot { width: 4px; height: 4px; border-radius: 50%; background: #ffffff; box-shadow: 0 0 6px #5ce1ff; }
+    #hitMarkerX {
+      position: absolute; width: 26px; height: 26px; opacity: 0; pointer-events: none; transform: rotate(45deg);
+    }
+    #hitMarkerX::before, #hitMarkerX::after { content: ''; position: absolute; background: #ff5938; border-radius: 2px; }
+    #hitMarkerX::before { width: 100%; height: 2.5px; top: 50%; left: 0; transform: translateY(-50%); }
+    #hitMarkerX::after { height: 100%; width: 2.5px; left: 50%; top: 0; transform: translateX(-50%); }
+    #aimModeBadge {
+      position: absolute; bottom: 92px; white-space: nowrap; font-size: 11px; font-weight: 600;
+      padding: 1px 8px; border-radius: 4px; background: rgba(10, 12, 16, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.16); color: #dceeff; letter-spacing: 0.08em;
+    }
+    #crosshairLayer.role-kg .ret-ring { border-color: rgba(255, 212, 76, 0.88); }
+    #crosshairLayer.role-kg .ret-tick { background: #ffda66; }
+    #crosshairLayer.locked .ret-ring { border-color: #ff5436; transform: scale(0.88); }
+    #crosshairLayer.locked .ret-tick { background: #ff6b4a; }
+    #crosshairLayer.firing #mainReticle { transform: scale(1.16); }
+
+    /* Minimal Top HUD */
+    .hud-top {
+      position: fixed; top: 14px; left: 20px; right: 20px;
+      display: grid; grid-template-columns: 1fr auto 1fr; gap: 18px; align-items: start;
+      pointer-events: none; z-index: 10;
+    }
+    .fighter-strip {
+      background: linear-gradient(180deg, rgba(12, 13, 16, 0.72), rgba(12, 13, 16, 0.45));
+      backdrop-filter: blur(6px); border-radius: 6px; padding: 8px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.18); pointer-events: auto;
+    }
+    .fighter-strip.active-role { border-bottom: 2px solid rgba(255, 218, 120, 0.92); }
+    .fighter-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; font-size: 13px; }
+    .fighter-name { font-weight: 700; letter-spacing: 0.08em; }
+    .fighter-state { font-size: 11px; color: #b8dcff; margin-left: 6px; font-family: system-ui, sans-serif; }
+    .bar-track { width: 100%; height: 7px; background: rgba(0, 0, 0, 0.55); border-radius: 4px; overflow: hidden; }
+    .hp-fill-gz { height: 100%; width: 100%; background: linear-gradient(90deg, #1b82d4, #6ee5ff); transition: width 0.1s; }
+    .hp-fill-kg { height: 100%; width: 100%; background: linear-gradient(90deg, #c97d14, #ffe06b); transition: width 0.1s; }
+    .sub-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 11px; color: rgba(255,255,255,0.72); font-family: system-ui, sans-serif; }
+    .mini-track { flex: 1; height: 4px; background: rgba(255, 255, 255, 0.12); border-radius: 2px; overflow: hidden; }
+    .stagger-fill { height: 100%; width: 0%; background: #ff5b3b; }
+    .flight-fill { height: 100%; width: 100%; background: #5be39d; }
+
+    .top-center {
+      display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: auto;
+    }
+    .mode-pill {
+      font-size: 11px; letter-spacing: 0.2em; color: rgba(255,255,255,0.88);
+      text-shadow: 0 1px 8px rgba(0,0,0,0.9);
+    }
+    .top-nav-links { display: flex; gap: 12px; align-items: center; }
+    .ghost-btn {
+      background: rgba(14, 15, 18, 0.58); border: 1px solid rgba(255, 255, 255, 0.24);
+      color: #ffffff; padding: 3px 10px; border-radius: 4px; font-size: 11px;
+      letter-spacing: 0.1em; cursor: pointer; transition: 0.15s; font-family: system-ui, sans-serif;
+    }
+    .ghost-btn:hover { background: rgba(255, 255, 255, 0.18); border-color: rgba(255,255,255,0.65); }
+    .ghost-btn.active { background: rgba(255, 255, 255, 0.92); color: #0e1014; border-color: #ffffff; font-weight: 700; }
+
+    /* Victory Banner */
+    #winBanner {
+      display: none; position: fixed; top: 96px; left: 50%; transform: translateX(-50%);
+      background: rgba(12, 13, 16, 0.88); border: 1px solid rgba(255, 255, 255, 0.45);
+      border-radius: 8px; padding: 14px 28px; text-align: center; z-index: 25;
+    }
+    #winBanner h2 { font-size: 19px; letter-spacing: 0.18em; margin-bottom: 10px; color: #ffffff; }
+
+    /* ESC In-Game Pause Menu (Minimalist White-Text Cinema Overlay) */
+    #pauseOverlay {
+      display: none; position: fixed; inset: 0; z-index: 35;
+      background: rgba(8, 10, 14, 0.72); backdrop-filter: blur(7px);
+      flex-direction: column; justify-content: center; align-items: center; gap: 14px;
+    }
+    #pauseOverlay.open { display: flex; }
+    .pause-title {
+      font-size: 22px; font-weight: 500; letter-spacing: 0.34em; color: #ffffff;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9);
+    }
+    .pause-sub {
+      font-size: 12px; letter-spacing: 0.22em; color: rgba(255, 255, 255, 0.65);
+    }
+    .pause-role-row {
+      display: flex; align-items: center; gap: 22px; margin: 2px 0;
+    }
+    .menu-link.is-active {
+      color: #ffe28a;
+      text-shadow: 0 0 16px rgba(255, 215, 110, 0.75), 0 2px 10px rgba(0, 0, 0, 0.95);
+    }
+    .menu-link.is-active::after { width: 82%; background: #ffe28a; }
+
+    /* Bottom Clean Strip (Battle Hint OR Test Mode Sandbox Bar) */
+    .hud-bottom {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      z-index: 10; max-width: 96vw; font-family: system-ui, sans-serif;
+    }
+    #testDock {
+      display: none; flex-wrap: wrap; gap: 6px; justify-content: center;
+      background: rgba(12, 13, 16, 0.78); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px; padding: 7px 10px;
+    }
+    .hint-strip {
+      background: rgba(10, 11, 14, 0.62); padding: 4px 12px; border-radius: 4px;
+      font-size: 11px; color: rgba(255, 255, 255, 0.78); letter-spacing: 0.04em;
+      pointer-events: none; text-align: center;
+    }
+    kbd { background: rgba(255,255,255,0.14); padding: 1px 5px; border-radius: 3px; color: #ffffff; font-family: ui-monospace, monospace; }
+  </style>
+</head>
+<body>
+  <!-- ==================== Animated G -0.0 Title Screen ==================== -->
+  <div id="titleScreen">
+    <canvas id="titleCanvas"></canvas>
+    <div class="title-menu-wrap">
+      <div class="title-sub">1949 焦土銀座 ・ 東京灣 怪獸大決戰</div>
+      <div class="menu-divider"></div>
+
+      <!-- Main Simple White-Text Menu -->
+      <div id="menuMain" class="white-menu-row">
+        <button id="btnMenuBattle" class="menu-link">對戰模式</button>
+        <button id="btnMenuTest" class="menu-link">測試模式</button>
+      </div>
+
+      <!-- Character Picker Submenu (White Text) -->
+      <div id="menuCharPick" class="white-menu-row hidden-el">
+        <div id="pickHeading" class="title-sub" style="margin-bottom:2px; color:#ffffff;">選擇出擊怪獸</div>
+        <div class="white-menu-row horizontal">
+          <button id="btnPickGz" class="menu-link">哥吉拉</button>
+          <button id="btnPickKg" class="menu-link">王者基多拉</button>
+        </div>
+        <button id="btnPickBack" class="menu-link sub-sm">返回</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 3D Kaiju Battle Viewport ==================== -->
+  <canvas id="battleCanvas" tabindex="0"></canvas>
+
+  <div id="gameUI" class="hidden">
+    <!-- Dual-Ring Damped Crosshair -->
+    <div id="crosshairLayer">
+      <div id="mouseLeadRing"></div>
+      <div id="mainReticle">
+        <div class="ret-ring"></div>
+        <div class="ret-tick t"></div>
+        <div class="ret-tick b"></div>
+        <div class="ret-tick l"></div>
+        <div class="ret-tick r"></div>
+        <div class="ret-dot"></div>
+        <div id="hitMarkerX"></div>
+      </div>
+      <div id="aimModeBadge">準心跟隨</div>
+    </div>
+
+    <!-- Minimal Top HUD -->
+    <div class="hud-top">
+      <div id="cardGz" class="fighter-strip active-role">
+        <div class="fighter-row">
+          <div><span class="fighter-name">哥吉拉</span><span id="gzStateTag" class="fighter-state">就緒</span></div>
+          <span id="hpTextGz" style="font-size:11px; opacity:0.85;">1000</span>
+        </div>
+        <div class="bar-track"><div id="hpGz" class="hp-fill-gz"></div></div>
+        <div class="sub-row">
+          <span>暈眩</span>
+          <div class="mini-track"><div id="stagGz" class="stagger-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="top-center">
+        <div id="modeTitlePill" class="mode-pill">對戰模式 ｜ 1949 銀座</div>
+        <div class="top-nav-links">
+          <button id="btnOpenPause" class="ghost-btn">選單 (ESC)</button>
+          <button id="btnResetTop" class="ghost-btn">重置 (R)</button>
+          <button id="btnMute" class="ghost-btn">🔊</button>
+        </div>
+      </div>
+
+      <div id="cardKg" class="fighter-strip">
+        <div class="fighter-row">
+          <span id="hpTextKg" style="font-size:11px; opacity:0.85;">1000</span>
+          <div><span id="kgStateTag" class="fighter-state" style="color:#ffe484;">展翼</span><span class="fighter-name">王者基多拉</span></div>
+        </div>
+        <div class="bar-track"><div id="hpKg" class="hp-fill-kg"></div></div>
+        <div class="sub-row">
+          <span>展翅體力</span>
+          <div class="mini-track"><div id="flyKg" class="flight-fill"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Victory Banner -->
+    <div id="winBanner">
+      <h2 id="winTitle">決戰結束</h2>
+      <div style="display:flex; gap:12px; justify-content:center;">
+        <button id="btnRematch" class="ghost-btn active">再戰一場 (R)</button>
+        <button id="btnWinTitle" class="ghost-btn">返回標題</button>
+      </div>
+    </div>
+
+    <!-- ESC In-Game Pause Menu -->
+    <div id="pauseOverlay">
+      <div class="pause-title">暫停選單</div>
+      <div id="pauseModeInfo" class="pause-sub">對戰模式 ｜ 按 ESC 繼續遊戲</div>
+      <div class="menu-divider" style="margin: 4px 0 8px;"></div>
+
+      <button id="btnPauseResume" class="menu-link">繼續遊戲</button>
+
+      <div class="pause-sub" style="margin-top:6px;">切換操控角色</div>
+      <div class="pause-role-row">
+        <button id="btnPauseGz" class="menu-link sub-sm is-active">哥吉拉</button>
+        <span style="color:rgba(255,255,255,0.35);">｜</span>
+        <button id="btnPauseKg" class="menu-link sub-sm">王者基多拉</button>
+      </div>
+
+      <button id="btnPauseRestart" class="menu-link">重新遊戲</button>
+      <button id="btnPauseSwitchMode" class="menu-link sub-sm">切換至測試模式</button>
+      <button id="btnPauseToTitle" class="menu-link sub-sm">回到主選單</button>
+    </div>
+
+    <!-- Bottom Minimal Control Strip + Test Mode Free Character Sandbox Dock -->
+    <div class="hud-bottom">
+      <div id="testDock">
+        <button id="btnTestGz" class="ghost-btn active">切換：哥吉拉</button>
+        <button id="btnTestKg" class="ghost-btn">切換：王者基多拉</button>
+        <button id="btnTestAI" class="ghost-btn">AI 對手：木樁</button>
+        <button id="btnTestBite" class="ghost-btn">左鍵：霸體前衝啃咬</button>
+        <button id="btnTestBeam" class="ghost-btn">右鍵：吐息 / 射線</button>
+        <button id="btnTestJump" class="ghost-btn">Space：跳起 / 拍翼滑翔</button>
+        <button id="btnTestStance" class="ghost-btn">F：切換型態 (過載灼傷 / 趴地·展翅)</button>
+        <button id="btnTestDown" class="ghost-btn">X：測試擊倒倒地</button>
+      </div>
+      <div class="hint-strip">
+        <kbd>ESC</kbd> 選單 · <kbd>WASD</kbd> 純平移 · <b>滑鼠</b>控視角與準心 · <kbd>左鍵</kbd> 啃咬(哥吉拉霸體前衝) · <kbd>右鍵</kbd> 吐息/射線 · <kbd>Space</kbd> 跳起/展翅連按飛行 · <kbd>F</kbd> 切換型態（哥吉拉：防禦+30%↔過載冷卻-34%／基多拉：趴地+30%速↔展翅飛+50%）
+      </div>
+    </div>
+  </div>
+
+  <script src="./title-asset.js"></script>
+  <script src="./title-screen.js"></script>
+  <script src="./godzilla-model.js"></script>
+  <script src="./ghidorah-model.js"></script>
+  <script src="./ginza-1949-env.js"></script>
+  <script src="./battle-arena.js"></script>
+  <script>
+    (function () {
+      const titleScreen = document.getElementById('titleScreen');
+      const titleCanvas = document.getElementById('titleCanvas');
+      const menuMain = document.getElementById('menuMain');
+      const menuCharPick = document.getElementById('menuCharPick');
+      const pickHeading = document.getElementById('pickHeading');
+      const gameUI = document.getElementById('gameUI');
+      const testDock = document.getElementById('testDock');
+      const modeTitlePill = document.getElementById('modeTitlePill');
+
+      const canvas = document.getElementById('battleCanvas');
+      const hpGz = document.getElementById('hpGz');
+      const hpKg = document.getElementById('hpKg');
+      const hpTextGz = document.getElementById('hpTextGz');
+      const hpTextKg = document.getElementById('hpTextKg');
+      const stagGz = document.getElementById('stagGz');
+      const flyKg = document.getElementById('flyKg');
+      const gzStateTag = document.getElementById('gzStateTag');
+      const kgStateTag = document.getElementById('kgStateTag');
+      const cardGz = document.getElementById('cardGz');
+      const cardKg = document.getElementById('cardKg');
+      const winBanner = document.getElementById('winBanner');
+      const winTitle = document.getElementById('winTitle');
+      const crosshairLayer = document.getElementById('crosshairLayer');
+      const mouseLeadRing = document.getElementById('mouseLeadRing');
+      const hitMarkerX = document.getElementById('hitMarkerX');
+      const aimModeBadge = document.getElementById('aimModeBadge');
+      const btnTestGz = document.getElementById('btnTestGz');
+      const btnTestKg = document.getElementById('btnTestKg');
+      const btnTestAI = document.getElementById('btnTestAI');
+      const pauseOverlay = document.getElementById('pauseOverlay');
+      const pauseModeInfo = document.getElementById('pauseModeInfo');
+      const btnPauseGz = document.getElementById('btnPauseGz');
+      const btnPauseKg = document.getElementById('btnPauseKg');
+      const btnPauseSwitchMode = document.getElementById('btnPauseSwitchMode');
+
+      const titleRenderer = window.G00TitleScreen.createTitleRenderer(titleCanvas, { logoScale: 0.86, logoOffsetY: 0.08 });
+
+      let pendingMode = 'battle';
+
+      const syncPauseOverlay = (paused, st) => {
+        const showPause = !!paused && st.gameMode !== 'title';
+        pauseOverlay.classList.toggle('open', showPause);
+        if (showPause) {
+          const isGz = st.playerRole === 'godzilla';
+          btnPauseGz.classList.toggle('is-active', isGz);
+          btnPauseKg.classList.toggle('is-active', !isGz);
+          const mName = st.gameMode === 'test' ? '測試模式' : '對戰模式';
+          pauseModeInfo.textContent = `${mName} ｜ 目前操控：${isGz ? '哥吉拉' : '王者基多拉'} ｜ 按 ESC 繼續`;
+          btnPauseSwitchMode.textContent = st.gameMode === 'test' ? '切換至對戰模式' : '切換至測試模式';
+        }
+      };
+
+      const syncScreens = (mode) => {
+        const isTitle = (mode === 'title');
+        titleScreen.classList.toggle('hidden', !isTitle);
+        gameUI.classList.toggle('hidden', isTitle);
+        titleRenderer.setVisible(isTitle);
+        testDock.style.display = (mode === 'test') ? 'flex' : 'none';
+      };
+
+      const arena = window.KaijuBattleArena.createBattleArena(canvas, {
+        fullscreen: true,
+        initialMode: 'title',
+        onPauseChange: (paused) => syncPauseOverlay(paused, arena.state),
+        onHUD: (st, env) => {
+          if (st.gameMode === 'title') return;
+          const gz = st.fighters.godzilla;
+          const kg = st.fighters.ghidorah;
+          hpGz.style.width = ((gz.hp / gz.maxHp) * 100).toFixed(1) + '%';
+          hpKg.style.width = ((kg.hp / kg.maxHp) * 100).toFixed(1) + '%';
+          hpTextGz.textContent = `${Math.ceil(gz.hp)} / ${gz.maxHp}`;
+          hpTextKg.textContent = `${Math.ceil(kg.hp)} / ${kg.maxHp}`;
+          stagGz.style.width = Math.min(100, gz.stagger).toFixed(0) + '%';
+          flyKg.style.width = ((kg.anim.flight.energy / kg.anim.flight.maxEnergy) * 100).toFixed(0) + '%';
+
+          const gzArmor = typeof gz.anim.hasSuperArmor === 'function' && gz.anim.hasSuperArmor();
+          const gzForm = gz.anim.overheatMode ? '🔥 過載灼傷 (-34%吐息冷卻/+12%攻)' : '🛡️ 普通防禦 (+30%防禦)';
+          gzStateTag.textContent = gz.anim.down.active
+            ? (gz.anim.down.fatal ? '戰敗倒地' : '擊倒趴下')
+            : gzArmor ? '🛡️ 霸體前衝啃咬' : gz.anim.jump.airborne ? '躍起' : gz.anim.breath.state !== 'idle' ? '原子吐息' : gzForm;
+          gzStateTag.style.color = gz.anim.overheatMode ? '#ff8b52' : '#9ed9ff';
+
+          const kgForm = kg.anim.flight.airborne
+            ? (kg.anim.wingsSpread ? '🦅 展翅滑翔 (+50%速)' : '🐾 四足彈躍')
+            : (kg.anim.wingsSpread ? '🦅 展翅空戰 (步-10% / 飛+50%)' : '🐾 趴地獵殺 (+30%移速)');
+          kgStateTag.textContent = kg.anim.down.active
+            ? (kg.anim.down.fatal ? '戰敗倒地' : '擊倒趴下')
+            : kg.anim.bite.active ? '三頭蛇撲撕咬' : kg.anim.beam.state !== 'idle' ? '引力射線' : kgForm;
+          kgStateTag.style.color = kg.anim.wingsSpread ? '#ffe484' : '#7ef0b5';
+
+          const isGz = st.playerRole === 'godzilla';
+          cardGz.classList.toggle('active-role', isGz);
+          cardKg.classList.toggle('active-role', !isGz);
+          btnTestGz.classList.toggle('active', isGz);
+          btnTestKg.classList.toggle('active', !isGz);
+          btnTestAI.textContent = st.aiEnabled ? 'AI 對手：開啟' : 'AI 對手：木樁';
+
+          const p = (isGz ? gz.anim : kg.anim).pos;
+          const locName = env.isWaterAt(p[0], p[2]) ? '東京灣海域' : '1949 銀座';
+          modeTitlePill.textContent = `${st.gameMode === 'test' ? '測試模式' : '對戰模式'} ｜ ${locName}`;
+
+          crosshairLayer.style.display = (st.cameraMode === 'follow' && !st.paused) ? 'flex' : 'none';
+          crosshairLayer.classList.toggle('role-kg', !isGz);
+          crosshairLayer.classList.toggle('locked', !!st.aim.lockedOnEnemy);
+          crosshairLayer.classList.toggle('firing', st.aim.breathMode === 'firing');
+          mouseLeadRing.style.transform = `translate(${st.aim.leadOffsetPx[0].toFixed(1)}px, ${st.aim.leadOffsetPx[1].toFixed(1)}px)`;
+          hitMarkerX.style.opacity = st.aim.hitMarker.toFixed(2);
+          if (st.aim.breathMode === 'firing') {
+            aimModeBadge.textContent = isGz ? '原子吐息・低速轉向' : '引力射線・低速轉向';
+            aimModeBadge.style.color = '#ffd966';
+          } else if (st.aim.breathMode === 'charging') {
+            aimModeBadge.textContent = '蓄能中・轉向減速';
+            aimModeBadge.style.color = '#9be6ff';
+          } else if (st.aim.lockedOnEnemy) {
+            aimModeBadge.textContent = '鎖定目標';
+            aimModeBadge.style.color = '#ff7b61';
+          } else {
+            aimModeBadge.textContent = st.aim.pointerLocked ? '準心瞄準 (Esc 解鎖)' : '點擊鎖定準心';
+            aimModeBadge.style.color = '#c7d2de';
+          }
+
+          if (st.winner) {
+            winBanner.style.display = 'block';
+            winTitle.textContent = st.winner === 'godzilla' ? '哥吉拉 稱霸銀座' : '王者基多拉 君臨東京灣';
+          } else {
+            winBanner.style.display = 'none';
+          }
+        }
+      });
+
+      // Sync initial screen state (e.g. if URL passed ?demo=... or ?mode=...&paused=1)
+      syncScreens(arena.state.gameMode);
+      syncPauseOverlay(arena.state.paused, arena.state);
+
+      const openCharPicker = (mode) => {
+        pendingMode = mode;
+        pickHeading.textContent = mode === 'test' ? '測試模式 — 選擇初始怪獸（場內可隨時自由切換）' : '對戰模式 — 選擇出擊怪獸';
+        menuMain.classList.add('hidden-el');
+        menuCharPick.classList.remove('hidden-el');
+      };
+
+      const startSelected = (role) => {
+        arena.audio.unlock();
+        arena.enterMode(pendingMode, role);
+        syncScreens(arena.state.gameMode);
+      };
+
+      document.getElementById('btnMenuBattle').onclick = () => openCharPicker('battle');
+      document.getElementById('btnMenuTest').onclick = () => openCharPicker('test');
+      document.getElementById('btnPickGz').onclick = () => startSelected('godzilla');
+      document.getElementById('btnPickKg').onclick = () => startSelected('ghidorah');
+      document.getElementById('btnPickBack').onclick = () => {
+        menuCharPick.classList.add('hidden-el');
+        menuMain.classList.remove('hidden-el');
+      };
+
+      const goTitle = () => {
+        arena.returnToTitle();
+        menuCharPick.classList.add('hidden-el');
+        menuMain.classList.remove('hidden-el');
+        syncScreens('title');
+      };
+
+      document.getElementById('btnOpenPause').onclick = () => arena.setPaused(!arena.state.paused);
+      document.getElementById('btnPauseResume').onclick = () => { arena.setPaused(false); canvas.focus(); };
+      btnPauseGz.onclick = () => { arena.setPlayerRole('godzilla'); arena.setPaused(false); canvas.focus(); };
+      btnPauseKg.onclick = () => { arena.setPlayerRole('ghidorah'); arena.setPaused(false); canvas.focus(); };
+      document.getElementById('btnPauseRestart').onclick = () => { arena.resetMatch(); arena.setPaused(false); canvas.focus(); };
+      btnPauseSwitchMode.onclick = () => {
+        const nextMode = arena.state.gameMode === 'test' ? 'battle' : 'test';
+        arena.enterMode(nextMode, arena.state.playerRole);
+        syncScreens(arena.state.gameMode);
+      };
+      document.getElementById('btnPauseToTitle').onclick = goTitle;
+      document.getElementById('btnWinTitle').onclick = goTitle;
+      document.getElementById('btnResetTop').onclick = () => { arena.resetMatch(); canvas.focus(); };
+      document.getElementById('btnRematch').onclick = () => { arena.resetMatch(); canvas.focus(); };
+      document.getElementById('btnMute').onclick = (e) => {
+        arena.audio.enabled = !arena.audio.enabled;
+        e.currentTarget.textContent = arena.audio.enabled ? '🔊' : '🔇';
+        canvas.focus();
+      };
+
+      // Test Mode Free Sandbox Controls
+      btnTestGz.onclick = () => { arena.setPlayerRole('godzilla'); canvas.focus(); };
+      btnTestKg.onclick = () => { arena.setPlayerRole('ghidorah'); canvas.focus(); };
+      btnTestAI.onclick = () => { arena.state.aiEnabled = !arena.state.aiEnabled; canvas.focus(); };
+      document.getElementById('btnTestBite').onclick = () => { arena.triggerPlayerBite(); canvas.focus(); };
+      document.getElementById('btnTestBeam').onclick = () => { arena.triggerPlayerBreath(); canvas.focus(); };
+      document.getElementById('btnTestJump').onclick = () => { arena.triggerPlayerJumpOrFlap(); canvas.focus(); };
+      document.getElementById('btnTestStance').onclick = () => { arena.toggleWingsOrEmber(); canvas.focus(); };
+      document.getElementById('btnTestDown').onclick = () => { arena.triggerTestKnockdown(); canvas.focus(); };
+    })();
+  </script>
+</body>
+</html>
