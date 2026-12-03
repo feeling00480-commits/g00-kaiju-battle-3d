@@ -2,12 +2,13 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>G -0.0 ｜ 1949 焦土銀座與東京灣 怪獸大決戰</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
     html, body {
       width: 100%; height: 100%; overflow: hidden; background: #0a0c10;
+      touch-action: none; overscroll-behavior: none;
       font-family: "Noto Serif TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
       color: #f8f6f2;
     }
@@ -208,6 +209,128 @@
       pointer-events: none; text-align: center;
     }
     kbd { background: rgba(255,255,255,0.14); padding: 1px 5px; border-radius: 3px; color: #ffffff; font-family: ui-monospace, monospace; }
+
+    /* ==================== Pause Key-Settings Sub-Panel ==================== */
+    #pauseMainView, #pauseControlsPanel {
+      display: flex; flex-direction: column; align-items: center; gap: 8px; max-height: 86vh; overflow-y: auto;
+      padding: 6px 14px;
+    }
+    .key-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(220px, 280px)); gap: 10px;
+      margin: 6px 0; text-align: left;
+    }
+    .key-card {
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.75; color: rgba(255,255,255,0.88);
+    }
+    .key-card h4 {
+      font-size: 12px; letter-spacing: 0.14em; color: #ffe28a; margin-bottom: 6px;
+      border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 4px;
+    }
+    .key-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .key-row span:last-child { color: rgba(255,255,255,0.72); text-align: right; }
+
+    /* ==================== Mobile Translucent Graphical SVG Touch HUD ==================== */
+    #touchControls {
+      position: fixed; inset: 0; z-index: 22; pointer-events: none; display: none;
+    }
+    #touchControls.visible { display: block; }
+
+    /* Left-Bottom Floating Virtual Analog Joystick */
+    #joyZone {
+      position: fixed; left: 0; bottom: 0; width: 44vw; height: 52vh; max-width: 300px; max-height: 260px;
+      pointer-events: auto; touch-action: none;
+    }
+    #joyBase {
+      position: absolute; left: max(22px, env(safe-area-inset-left, 22px)); bottom: max(24px, env(safe-area-inset-bottom, 24px));
+      width: 118px; height: 118px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,255,0.05) 35%, rgba(255,255,255,0.13) 100%);
+      border: 1.5px solid rgba(255,255,255,0.28);
+      box-shadow: 0 4px 18px rgba(0,0,0,0.35), inset 0 0 12px rgba(255,255,255,0.08);
+      backdrop-filter: blur(4px);
+      display: flex; align-items: center; justify-content: center;
+      transition: border-color 0.15s ease;
+    }
+    #joyBase.active { border-color: rgba(125, 225, 255, 0.72); }
+    #joyKnob {
+      width: 48px; height: 48px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.58), rgba(180,210,235,0.28));
+      border: 1.5px solid rgba(255,255,255,0.65);
+      box-shadow: 0 2px 10px rgba(0,0,0,0.45);
+      transform: translate(0px, 0px);
+    }
+
+    /* Right-Bottom Semi-Transparent Circular SVG Skill Icon Cluster */
+    #skillCluster {
+      position: fixed; right: max(18px, env(safe-area-inset-right, 18px)); bottom: max(20px, env(safe-area-inset-bottom, 20px));
+      width: 214px; height: 196px; pointer-events: none;
+    }
+    .tbtn {
+      position: absolute; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.34);
+      background: radial-gradient(circle at 32% 28%, rgba(255,255,255,0.18), rgba(14,18,26,0.46));
+      backdrop-filter: blur(5px);
+      color: rgba(255,255,255,0.92);
+      display: flex; align-items: center; justify-content: center;
+      pointer-events: auto; touch-action: none; cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.38), inset 0 0 10px rgba(255,255,255,0.08);
+      transition: transform 0.08s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+    .tbtn svg { width: 56%; height: 56%; pointer-events: none; filter: drop-shadow(0 1px 4px rgba(0,0,0,0.65)); }
+    .tbtn:active, .tbtn.pressed { transform: scale(0.91); border-color: rgba(255,255,255,0.85); background: rgba(255,255,255,0.26); }
+    .tbtn.on-cd { opacity: 0.42; border-color: rgba(255,255,255,0.16); }
+    .tbtn .cd-num {
+      position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+      font-size: 14px; font-weight: 700; color: #ffffff; text-shadow: 0 1px 6px #000;
+      background: rgba(8,10,14,0.45); border-radius: 50%; pointer-events: none;
+    }
+    .tbtn.on-cd .cd-num { display: flex; }
+
+    /* Fan Positions for Ergonomic Right-Thumb Arc */
+    #tbtnBite   { width: 70px; height: 70px; right: 4px;   bottom: 6px;   border-color: rgba(255,235,190,0.52); }
+    #tbtnBreath { width: 64px; height: 64px; right: 86px;  bottom: 10px;  border-color: rgba(110,224,255,0.62); }
+    #tbtnBreath.role-kg { border-color: rgba(255,214,88,0.68); }
+    #tbtnSkillE { width: 54px; height: 54px; right: 148px; bottom: 56px; }
+    #tbtnSkillQ { width: 54px; height: 54px; right: 102px; bottom: 96px; }
+    #tbtnJump   { width: 52px; height: 52px; right: 36px;  bottom: 92px; }
+    #tbtnForm   { width: 44px; height: 44px; right: 2px;   bottom: 146px; }
+    #tbtnForm.active-form { border-color: rgba(255, 130, 60, 0.88); box-shadow: 0 0 14px rgba(255, 110, 40, 0.45); }
+
+    /* Upper-Right Soft Lock-On & Fullscreen Icon Pills */
+    #touchTopRight {
+      position: fixed; right: max(16px, env(safe-area-inset-right, 16px)); top: 82px;
+      display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+    }
+    .tbtn-mini {
+      position: relative; width: 42px; height: 42px;
+    }
+    .tbtn-mini.lock-active {
+      border-color: rgba(110, 224, 255, 0.88);
+      box-shadow: 0 0 12px rgba(90, 215, 255, 0.42);
+      color: #8be8ff;
+    }
+
+    /* Non-blocking Portrait Orientation Hint */
+    #portraitHint {
+      display: none; position: fixed; top: 68px; left: 50%; transform: translateX(-50%); z-index: 32;
+      background: rgba(10,12,18,0.78); border: 1px solid rgba(255,220,120,0.45);
+      border-radius: 999px; padding: 5px 14px; font-size: 11px; color: #ffe8a8;
+      backdrop-filter: blur(6px); pointer-events: auto; cursor: pointer; white-space: nowrap;
+    }
+
+    @media (max-width: 820px) {
+      .hud-top { top: 8px; left: 10px; right: 10px; gap: 8px; }
+      .fighter-strip { padding: 5px 8px; }
+      .fighter-row { font-size: 11px; margin-bottom: 3px; }
+      .fighter-state { display: none; }
+      .sub-row { font-size: 9px; }
+      #skillInfoGz, #skillInfoKg { display: none; }
+      .mode-pill { font-size: 10px; padding: 2px 8px; }
+      .ghost-btn { font-size: 10px; padding: 3px 7px; }
+      .key-grid { grid-template-columns: 1fr; }
+    }
+    @media (orientation: portrait) and (max-width: 760px) {
+      #portraitHint.show-portrait { display: inline-flex; align-items: center; gap: 6px; }
+    }
   </style>
 </head>
 <body>
@@ -304,49 +427,111 @@
       </div>
     </div>
 
-    <!-- ESC In-Game Pause Menu -->
+    <!-- ESC In-Game Pause & Settings Menu -->
     <div id="pauseOverlay">
-      <div class="pause-title">暫停選單</div>
-      <div id="pauseModeInfo" class="pause-sub">對戰模式 ｜ 按 ESC 繼續遊戲</div>
-      <div class="menu-divider" style="margin: 2px 0 6px;"></div>
+      <div id="pauseMainView">
+        <div class="pause-title">設定選單</div>
+        <div id="pauseModeInfo" class="pause-sub">對戰模式 ｜ 按 ESC 繼續遊戲</div>
+        <div class="menu-divider" style="margin: 2px 0 6px;"></div>
 
-      <button id="btnPauseResume" class="menu-link">繼續遊戲</button>
+        <button id="btnPauseResume" class="menu-link">繼續遊戲</button>
 
-      <div id="pauseRoleHeading" class="pause-sub" style="margin-top:4px;">切換角色（自動重新開局）</div>
-      <div class="pause-role-row">
-        <button id="btnPauseGz" class="menu-link sub-sm is-active">哥吉拉</button>
-        <span style="color:rgba(255,255,255,0.35);">｜</span>
-        <button id="btnPauseKg" class="menu-link sub-sm">王者基多拉</button>
+        <div id="pauseRoleHeading" class="pause-sub" style="margin-top:4px;">切換角色（自動重新開局）</div>
+        <div class="pause-role-row">
+          <button id="btnPauseGz" class="menu-link sub-sm is-active">哥吉拉</button>
+          <span style="color:rgba(255,255,255,0.35);">｜</span>
+          <button id="btnPauseKg" class="menu-link sub-sm">王者基多拉</button>
+        </div>
+
+        <button id="btnPauseTrainAI" class="menu-link sub-sm hidden-el">訓練 AI 對手：關閉（點此開啟互打不死）</button>
+        <button id="btnPauseCrosshair" class="menu-link sub-sm">輔助準心：關閉（純淨電影畫面）</button>
+        <button id="btnPauseSoftLock" class="menu-link sub-sm">鏡頭軟鎖定對手：關閉</button>
+        <button id="btnPauseTouchToggle" class="menu-link sub-sm">觸控按鍵：自動偵測</button>
+        <button id="btnPauseOpenControls" class="menu-link sub-sm" style="color:#ffe28a;">按鍵設定 / 操作說明</button>
+
+        <div style="display:flex; flex-direction:column; gap:6px; width:260px; margin:4px 0; padding:8px 12px; border-radius:6px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14);">
+          <label style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12px; color:rgba(255,255,255,0.88); letter-spacing:0.08em;">
+            <span>BGM 音量</span>
+            <input id="rngBgmVol" type="range" min="0" max="100" value="35" style="flex:1; accent-color:#ffe28a; cursor:pointer;" />
+            <span id="lblBgmVol" style="width:36px; text-align:right; color:#ffe28a;">35%</span>
+          </label>
+          <label style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12px; color:rgba(255,255,255,0.88); letter-spacing:0.08em;">
+            <span>音效音量</span>
+            <input id="rngSfxVol" type="range" min="0" max="100" value="85" style="flex:1; accent-color:#7be0ff; cursor:pointer;" />
+            <span id="lblSfxVol" style="width:36px; text-align:right; color:#7be0ff;">85%</span>
+          </label>
+        </div>
+
+        <button id="btnPauseRestart" class="menu-link">重新開局</button>
+
+        <div class="pause-sub" style="margin-top:4px;">切換遊戲模式</div>
+        <div class="pause-role-row">
+          <button id="btnPauseModeBattle" class="menu-link sub-sm">對戰模式</button>
+          <span style="color:rgba(255,255,255,0.35);">｜</span>
+          <button id="btnPauseModeTraining" class="menu-link sub-sm">訓練模式</button>
+          <span style="color:rgba(255,255,255,0.35);">｜</span>
+          <button id="btnPauseModeShowcase" class="menu-link sub-sm">展示模式</button>
+        </div>
+
+        <button id="btnPauseToTitle" class="menu-link sub-sm" style="margin-top:4px;">回到主選單</button>
       </div>
 
-      <button id="btnPauseTrainAI" class="menu-link sub-sm hidden-el">訓練 AI 對手：關閉（點此開啟互打不死）</button>
-      <button id="btnPauseCrosshair" class="menu-link sub-sm">輔助準心：關閉（純淨電影畫面）</button>
-
-      <div style="display:flex; flex-direction:column; gap:6px; width:260px; margin:4px 0; padding:8px 12px; border-radius:6px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14);">
-        <label style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12px; color:rgba(255,255,255,0.88); letter-spacing:0.08em;">
-          <span>BGM 音量</span>
-          <input id="rngBgmVol" type="range" min="0" max="100" value="35" style="flex:1; accent-color:#ffe28a; cursor:pointer;" />
-          <span id="lblBgmVol" style="width:36px; text-align:right; color:#ffe28a;">35%</span>
-        </label>
-        <label style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12px; color:rgba(255,255,255,0.88); letter-spacing:0.08em;">
-          <span>音效音量</span>
-          <input id="rngSfxVol" type="range" min="0" max="100" value="85" style="flex:1; accent-color:#7be0ff; cursor:pointer;" />
-          <span id="lblSfxVol" style="width:36px; text-align:right; color:#7be0ff;">85%</span>
-        </label>
+      <!-- Dedicated Controls / Keybindings Sub-Panel (keeps Battle HUD 100% clean!) -->
+      <div id="pauseControlsPanel" class="hidden-el">
+        <div class="pause-title">按鍵設定與操作說明</div>
+        <div class="menu-divider" style="margin: 2px 0 6px;"></div>
+        <div class="key-grid">
+          <div class="key-card">
+            <h4>PC 鍵盤與滑鼠</h4>
+            <div class="key-row"><span><kbd>WASD</kbd></span><span>移動平移</span></div>
+            <div class="key-row"><span><b>滑鼠移動</b></span><span>控制鏡頭與吐息瞄準</span></div>
+            <div class="key-row"><span><kbd>左鍵</kbd></span><span>重咬 / 三頭蛇撲</span></div>
+            <div class="key-row"><span><kbd>右鍵</kbd></span><span>原子吐息 / 引力光線</span></div>
+            <div class="key-row"><span><kbd>E</kbd></span><span>護胸衝撞 / 展翅側閃</span></div>
+            <div class="key-row"><span><kbd>Q</kbd></span><span>重型甩尾 / 單首藍引力場</span></div>
+            <div class="key-row"><span><kbd>Space</kbd></span><span>跳躍 / 連按拍翼飛行</span></div>
+            <div class="key-row"><span><kbd>F</kbd></span><span>過載紅光 / 展翅趴地切換</span></div>
+            <div class="key-row"><span><kbd>R</kbd> / <kbd>ESC</kbd></span><span>重置開局 / 設定選單</span></div>
+          </div>
+          <div class="key-card">
+            <h4>手機觸控操作</h4>
+            <div class="key-row"><span><b>左下搖桿</b></span><span>360° 移動</span></div>
+            <div class="key-row"><span><b>右半螢幕滑動</b></span><span>旋轉鏡頭與微調瞄準</span></div>
+            <div class="key-row"><span><b>尖牙大鍵</b></span><span>啃咬近戰</span></div>
+            <div class="key-row"><span><b>射線鍵（可按住拖曳）</b></span><span>吐息／引力線並拖曳掃射</span></div>
+            <div class="key-row"><span><b>盾牌 / 翼閃鍵</b></span><span>防禦衝撞 / 無敵側閃</span></div>
+            <div class="key-row"><span><b>旋尾 / 漩渦鍵</b></span><span>重型甩尾 / 藍引力場</span></div>
+            <div class="key-row"><span><b>上升 / 雙翼鍵</b></span><span>跳躍 / 拍翼飛行</span></div>
+            <div class="key-row"><span><b>右上準心鈕</b></span><span>軟鎖定對手（吐息時自動交由手動微調）</span></div>
+            <div class="key-row"><span><b>展示模式</b></span><span>單指 360° 旋轉 · 雙指捏合縮放</span></div>
+          </div>
+        </div>
+        <button id="btnPauseBackFromControls" class="menu-link sub-sm" style="margin-top:4px;">返回設定選單</button>
       </div>
+    </div>
 
-      <button id="btnPauseRestart" class="menu-link">重新開局</button>
-
-      <div class="pause-sub" style="margin-top:4px;">切換遊戲模式</div>
-      <div class="pause-role-row">
-        <button id="btnPauseModeBattle" class="menu-link sub-sm">對戰模式</button>
-        <span style="color:rgba(255,255,255,0.35);">｜</span>
-        <button id="btnPauseModeTraining" class="menu-link sub-sm">訓練模式</button>
-        <span style="color:rgba(255,255,255,0.35);">｜</span>
-        <button id="btnPauseModeShowcase" class="menu-link sub-sm">展示模式</button>
+    <!-- Mobile Translucent Graphical SVG Touch Controls (Hidden on PC unless toggled in Settings) -->
+    <div id="portraitHint" title="點擊關閉提示">📱 建議橫置手機獲得最佳視野 ✕</div>
+    <div id="touchControls">
+      <div id="joyZone">
+        <div id="joyBase"><div id="joyKnob"></div></div>
       </div>
-
-      <button id="btnPauseToTitle" class="menu-link sub-sm" style="margin-top:4px;">回到主選單</button>
+      <div id="touchTopRight">
+        <button id="tbtnLock" class="tbtn tbtn-mini lock-active" aria-label="軟鎖定對手">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" fill="currentColor" />
+            <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+          </svg>
+        </button>
+      </div>
+      <div id="skillCluster">
+        <button id="tbtnBite" class="tbtn" aria-label="啃咬"></button>
+        <button id="tbtnBreath" class="tbtn" aria-label="吐息"></button>
+        <button id="tbtnSkillE" class="tbtn" aria-label="防禦或閃避"></button>
+        <button id="tbtnSkillQ" class="tbtn" aria-label="甩尾或引力場"></button>
+        <button id="tbtnJump" class="tbtn" aria-label="跳躍或拍翼"></button>
+        <button id="tbtnForm" class="tbtn" aria-label="切換型態"></button>
+      </div>
     </div>
 
     <!-- Bottom Minimal Control Strip + Training Mode Dock + Showcase Studio Dock -->
@@ -399,10 +584,6 @@
           <button id="btnShowRotate" class="ghost-btn">自動旋轉</button>
         </div>
       </div>
-
-      <div id="hintStrip" class="hint-strip">
-        <kbd>ESC</kbd> 選單 · <kbd>WASD</kbd> 平移 · <b>滑鼠</b>控視角 · <kbd>左鍵</kbd> 啃咬 · <kbd>右鍵</kbd> 吐息/射線 · <kbd>E</kbd> 架盾防禦/側身無敵閃避 · <kbd>Q</kbd> 迴旋甩尾/藍色引力波 · <kbd>Space</kbd> 跳起/拍翼飛行 · <kbd>F</kbd> 切換型態
-      </div>
     </div>
   </div>
 
@@ -424,7 +605,18 @@
       const showcaseDock = document.getElementById('showcaseDock');
       const modeTitlePill = document.getElementById('modeTitlePill');
       const showcaseSpecLine = document.getElementById('showcaseSpecLine');
-      const hintStrip = document.getElementById('hintStrip');
+      const touchControls = document.getElementById('touchControls');
+      const portraitHint = document.getElementById('portraitHint');
+      const joyZone = document.getElementById('joyZone');
+      const joyBase = document.getElementById('joyBase');
+      const joyKnob = document.getElementById('joyKnob');
+      const tbtnLock = document.getElementById('tbtnLock');
+      const tbtnBite = document.getElementById('tbtnBite');
+      const tbtnBreath = document.getElementById('tbtnBreath');
+      const tbtnSkillE = document.getElementById('tbtnSkillE');
+      const tbtnSkillQ = document.getElementById('tbtnSkillQ');
+      const tbtnJump = document.getElementById('tbtnJump');
+      const tbtnForm = document.getElementById('tbtnForm');
 
       const canvas = document.getElementById('battleCanvas');
       const hpGz = document.getElementById('hpGz');
@@ -470,12 +662,16 @@
       const btnResetTop = document.getElementById('btnResetTop');
 
       const pauseOverlay = document.getElementById('pauseOverlay');
+      const pauseMainView = document.getElementById('pauseMainView');
+      const pauseControlsPanel = document.getElementById('pauseControlsPanel');
       const pauseModeInfo = document.getElementById('pauseModeInfo');
       const pauseRoleHeading = document.getElementById('pauseRoleHeading');
       const btnPauseGz = document.getElementById('btnPauseGz');
       const btnPauseKg = document.getElementById('btnPauseKg');
       const btnPauseTrainAI = document.getElementById('btnPauseTrainAI');
       const btnPauseCrosshair = document.getElementById('btnPauseCrosshair');
+      const btnPauseSoftLock = document.getElementById('btnPauseSoftLock');
+      const btnPauseTouchToggle = document.getElementById('btnPauseTouchToggle');
       const btnPauseRestart = document.getElementById('btnPauseRestart');
       const btnPauseModeBattle = document.getElementById('btnPauseModeBattle');
       const btnPauseModeTraining = document.getElementById('btnPauseModeTraining');
@@ -483,15 +679,65 @@
 
       const titleRenderer = window.G00TitleScreen.createTitleRenderer(titleCanvas, { logoScale: 0.86, logoOffsetY: 0.08 });
 
-      const BATTLE_HINT = '<kbd>ESC</kbd> 選單 · <kbd>WASD</kbd> 平移 · <b>滑鼠</b>控視角 · <kbd>左鍵</kbd> 啃咬 · <kbd>右鍵</kbd> 吐息/射線 · <kbd>E</kbd> 護胸短衝防禦 / 側身無敵閃避 · <kbd>Q</kbd> 重型迴旋甩尾 / 單首藍引力射線 · <kbd>Space</kbd> 跳起/拍翼飛行 · <kbd>F</kbd> 切換型態';
-      const TRAINING_HINT = '<b>訓練模式（雙方不死・陷阱20s再生）</b> · <kbd>E</kbd> 護胸短衝/側閃 · <kbd>Q</kbd> 重甩尾/藍引力線 · <kbd>Tab</kbd> 換角重開 · 點擊下方切換 <b>AI 互打／木樁</b>';
-      const SHOWCASE_HINT = '<b>展示模式</b> · <b>左鍵拖曳</b> 360° 環繞 · <b>右鍵拖曳</b> 平移 · <b>滾輪</b> 特寫 · <kbd>1</kbd>~<kbd>5</kbd> 鏡頭 · <kbd>E</kbd>/<kbd>Q</kbd>/<kbd>F</kbd>/<kbd>Space</kbd> 動作展示 · <kbd>ESC</kbd> 選單';
-
       let pendingMode = 'battle';
+      let touchPref = 'auto'; // 'auto' | 'on' | 'off'
+      let portraitDismissed = false;
+      let lastTouchIconRole = '';
+
+      // Crisp Minimalist SVG Skill Icons for Mobile Translucent Buttons
+      const SVG_ICONS = {
+        gzBite: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9c3-4 13-4 16 0"/><path d="M6 9l2 4 2-3 2 4 2-4 2 3 2-4"/><path d="M5 17c3 3 11 3 14 0"/><path d="M7 16l2-3 3 2 3-2 2 3"/></svg>',
+        kgBite: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l3-9 2 3M12 18V5l-2 3m2-3l2 3M20 17l-3-9-2 3"/><path d="M6 19h12"/></svg>',
+        gzBreath: '<svg viewBox="0 0 24 24" fill="none" stroke="#8be8ff" stroke-width="2" stroke-linecap="round"><path d="M3 12h11"/><path d="M14 7l7 5-7 5"/><path d="M4 7l6 2M4 17l6-2"/><circle cx="14" cy="12" r="2.2" fill="#8be8ff"/></svg>',
+        kgBeam: '<svg viewBox="0 0 24 24" fill="none" stroke="#ffe169" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 13h7l-2 9 11-12h-7l0-8z"/></svg>',
+        gzGuard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.3 8.2-8 9.5C7.3 20.2 4 16.5 4 12V6l8-3z"/><path d="M9 12h6M12 9v6"/></svg>',
+        kgEvade: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16c4-2 7-6 9-11 2 4 5 7 9 8"/><path d="M5 20l5-4m4 3l5-3"/><path d="M15 6l5 1-3 4"/></svg>',
+        gzTail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M19 15a7 7 0 1 1-4-10"/><path d="M15 5l4 0-1 4"/><path d="M9 13c1.5 1.5 4 1.5 5.5 0"/></svg>',
+        kgGrav: '<svg viewBox="0 0 24 24" fill="none" stroke="#7ce4ff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3" fill="#7ce4ff"/><path d="M12 3a9 9 0 0 1 8.5 6M12 21a9 9 0 0 1-8.5-6"/><path d="M5.5 6.5A9 9 0 0 1 18 5.2M18.5 17.5A9 9 0 0 1 6 18.8"/></svg>',
+        gzJump: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/><path d="M7 20h10"/></svg>',
+        kgFlap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14C9.5 9.5 5.5 7 2 7c1 5 4 8.5 10 9 6-.5 9-4 10-9-3.5 0-7.5 2.5-10 7z"/><path d="M12 18v-4"/></svg>',
+        gzForm: '<svg viewBox="0 0 24 24" fill="none" stroke="#ff8647" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c2.5 3.5 6 6.2 6 10.5a6 6 0 1 1-12 0C6 9 8.5 6.5 9.5 4.5c.8 1.6 2 2.2 2.5 2.5C12.5 5.2 12.2 3.5 12 2z"/></svg>',
+        kgForm: '<svg viewBox="0 0 24 24" fill="none" stroke="#ffe169" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10l6-3 4 4 4-4 6 3-4 6-6-2-6 2-4-6z"/></svg>'
+      };
+
+      const setBtnIcon = (el, svgHtml) => {
+        el.innerHTML = svgHtml + '<span class="cd-num"></span>';
+      };
+
+      const syncTouchIcons = (role) => {
+        if (lastTouchIconRole === role) return;
+        lastTouchIconRole = role;
+        const isGz = (role === 'godzilla');
+        setBtnIcon(tbtnBite, isGz ? SVG_ICONS.gzBite : SVG_ICONS.kgBite);
+        setBtnIcon(tbtnBreath, isGz ? SVG_ICONS.gzBreath : SVG_ICONS.kgBeam);
+        tbtnBreath.classList.toggle('role-kg', !isGz);
+        setBtnIcon(tbtnSkillE, isGz ? SVG_ICONS.gzGuard : SVG_ICONS.kgEvade);
+        setBtnIcon(tbtnSkillQ, isGz ? SVG_ICONS.gzTail : SVG_ICONS.kgGrav);
+        setBtnIcon(tbtnJump, isGz ? SVG_ICONS.gzJump : SVG_ICONS.kgFlap);
+        setBtnIcon(tbtnForm, isGz ? SVG_ICONS.gzForm : SVG_ICONS.kgForm);
+      };
+
+      const setCooldownVisual = (el, cdSec) => {
+        const onCd = cdSec > 0.08;
+        el.classList.toggle('on-cd', onCd);
+        const span = el.querySelector('.cd-num');
+        if (span) span.textContent = onCd ? (cdSec >= 10 ? Math.ceil(cdSec) : cdSec.toFixed(1)) : '';
+      };
+
+      const shouldShowTouchHUD = (st) => {
+        if (st.gameMode === 'title' || st.gameMode === 'showcase' || st.paused) return false;
+        if (touchPref === 'on') return true;
+        if (touchPref === 'off') return false;
+        return !!st.isTouchDevice;
+      };
 
       const syncPauseOverlay = (paused, st) => {
         const showPause = !!paused && st.gameMode !== 'title';
         pauseOverlay.classList.toggle('open', showPause);
+        if (!showPause) {
+          pauseControlsPanel.classList.add('hidden-el');
+          pauseMainView.classList.remove('hidden-el');
+        }
         if (showPause) {
           const isGz = st.playerRole === 'godzilla';
           const isShowcase = st.gameMode === 'showcase';
@@ -499,21 +745,32 @@
           btnPauseGz.classList.toggle('is-active', isGz);
           btnPauseKg.classList.toggle('is-active', !isGz);
           const mName = isShowcase ? '展示模式' : (isTraining ? '訓練模式（不死）' : '對戰模式');
-          pauseModeInfo.textContent = `${mName} ｜ 目前怪獸：${isGz ? '哥吉拉' : '王者基多拉'} ｜ 按 ESC 繼續`;
+          pauseModeInfo.textContent = `${mName} ｜ 目前怪獸：${isGz ? '哥吉拉' : '王者基多拉'}`;
           pauseRoleHeading.textContent = isShowcase ? '切換展示怪獸' : '切換操控角色（自動重新開局）';
           btnPauseRestart.textContent = isShowcase ? '重置展示姿勢' : '重新開局';
 
           btnPauseCrosshair.classList.toggle('hidden-el', isShowcase);
           btnPauseCrosshair.textContent = st.showCrosshair
-            ? '輔助準心：開啟（點此關閉還原純淨畫面）'
-            : '輔助準心：關閉（純淨電影畫面・點此開啟）';
+            ? '輔助準心：開啟'
+            : '輔助準心：關閉';
           btnPauseCrosshair.classList.toggle('is-active', !!st.showCrosshair);
+
+          btnPauseSoftLock.classList.toggle('hidden-el', isShowcase);
+          btnPauseSoftLock.textContent = st.softLockOn
+            ? '鏡頭軟鎖定對手：開啟（吐息自動轉手動）'
+            : '鏡頭軟鎖定對手：關閉（全手動）';
+          btnPauseSoftLock.classList.toggle('is-active', !!st.softLockOn);
+
+          btnPauseTouchToggle.textContent = touchPref === 'on'
+            ? '觸控按鍵：強制顯示'
+            : (touchPref === 'off' ? '觸控按鍵：隱藏' : '觸控按鍵：自動偵測');
+          btnPauseTouchToggle.classList.toggle('is-active', touchPref === 'on');
 
           btnPauseTrainAI.classList.toggle('hidden-el', !isTraining);
           if (isTraining) {
             btnPauseTrainAI.textContent = st.aiEnabled
-              ? '訓練 AI 對手：開啟（互打不死・點此改木樁）'
-              : '訓練 AI 對手：關閉（木樁・點此開啟互打不死）';
+              ? '訓練 AI 對手：開啟（互打不死）'
+              : '訓練 AI 對手：關閉（木樁）';
             btnPauseTrainAI.classList.toggle('is-active', st.aiEnabled);
           }
 
@@ -521,6 +778,7 @@
           btnPauseModeTraining.classList.toggle('is-active', isTraining);
           btnPauseModeShowcase.classList.toggle('is-active', isShowcase);
         }
+        touchControls.classList.toggle('visible', shouldShowTouchHUD(st));
       };
 
       const syncScreens = (mode) => {
@@ -538,8 +796,9 @@
 
         trainingDock.style.display = isTraining ? 'flex' : 'none';
         showcaseDock.style.display = isShowcase ? 'flex' : 'none';
-        btnResetTop.textContent = isShowcase ? '重置姿勢 (R)' : '重置 (R)';
-        hintStrip.innerHTML = isShowcase ? SHOWCASE_HINT : (isTraining ? TRAINING_HINT : BATTLE_HINT);
+        btnResetTop.textContent = isShowcase ? '重置姿勢' : '重置';
+        touchControls.classList.toggle('visible', shouldShowTouchHUD(arena.state));
+        portraitHint.classList.toggle('show-portrait', !isTitle && !portraitDismissed && !!arena.state.isTouchDevice);
       };
 
       const arena = window.KaijuBattleArena.createBattleArena(canvas, {
@@ -682,6 +941,22 @@
           } else {
             winBanner.style.display = 'none';
           }
+
+          // Update Mobile Semi-Transparent SVG Skill Icons & Cooldowns
+          const showTouch = shouldShowTouchHUD(st);
+          touchControls.classList.toggle('visible', showTouch);
+          if (showTouch) {
+            syncTouchIcons(st.playerRole);
+            tbtnLock.classList.toggle('lock-active', !!st.softLockOn);
+            const myAnim = isGz ? gz.anim : kg.anim;
+            const eCd = isGz ? (myAnim.guard ? myAnim.guard.cooldownLeft : 0) : (myAnim.evade ? myAnim.evade.cooldownLeft : 0);
+            const qCd = isGz ? (myAnim.tailWhip ? myAnim.tailWhip.cooldownLeft : 0) : (myAnim.gravWave ? myAnim.gravWave.cooldownLeft : 0);
+            const bCd = isGz ? (myAnim.breath ? myAnim.breath.cooldownLeft : 0) : (myAnim.beam ? myAnim.beam.cooldownLeft : 0);
+            setCooldownVisual(tbtnSkillE, eCd);
+            setCooldownVisual(tbtnSkillQ, qCd);
+            setCooldownVisual(tbtnBreath, bCd);
+            tbtnForm.classList.toggle('active-form', isGz ? !!myAnim.overheatMode : !!myAnim.wingsSpread);
+          }
         }
       });
 
@@ -742,6 +1017,143 @@
         arena.setShowCrosshair(!arena.state.showCrosshair);
         syncPauseOverlay(arena.state.paused, arena.state);
       };
+      btnPauseSoftLock.onclick = () => {
+        arena.setSoftLockOn(!arena.state.softLockOn);
+        syncPauseOverlay(arena.state.paused, arena.state);
+      };
+      btnPauseTouchToggle.onclick = () => {
+        touchPref = touchPref === 'auto' ? 'on' : (touchPref === 'on' ? 'off' : 'auto');
+        syncPauseOverlay(arena.state.paused, arena.state);
+      };
+      document.getElementById('btnPauseOpenControls').onclick = () => {
+        pauseMainView.classList.add('hidden-el');
+        pauseControlsPanel.classList.remove('hidden-el');
+      };
+      document.getElementById('btnPauseBackFromControls').onclick = () => {
+        pauseControlsPanel.classList.add('hidden-el');
+        pauseMainView.classList.remove('hidden-el');
+      };
+      portraitHint.onclick = () => {
+        portraitDismissed = true;
+        portraitHint.classList.remove('show-portrait');
+      };
+
+      // ==================== Mobile Multi-Touch Joystick & SVG Skill Button Bindings ====================
+      syncTouchIcons(arena.state.playerRole);
+      let joyTouchId = null;
+      let joyOrigin = { x: 0, y: 0 };
+      const joyMaxR = 44;
+      const updateJoyFromPoint = (cx, cy) => {
+        let dx = cx - joyOrigin.x;
+        let dy = cy - joyOrigin.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > joyMaxR) {
+          dx = (dx / dist) * joyMaxR;
+          dy = (dy / dist) * joyMaxR;
+        }
+        joyKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+        const dead = 6;
+        const nx = dist > dead ? dx / joyMaxR : 0;
+        const ny = dist > dead ? -dy / joyMaxR : 0;
+        arena.setTouchMove(ny, nx);
+      };
+      joyZone.addEventListener('touchstart', (e) => {
+        if (joyTouchId !== null || arena.state.paused) return;
+        arena.audio.unlock();
+        const t = e.changedTouches[0];
+        joyTouchId = t.identifier;
+        const rect = joyBase.getBoundingClientRect();
+        joyOrigin = { x: rect.left + rect.width * 0.5, y: rect.top + rect.height * 0.5 };
+        joyBase.classList.add('active');
+        updateJoyFromPoint(t.clientX, t.clientY);
+        if (e.cancelable) e.preventDefault();
+      }, { passive: false });
+      joyZone.addEventListener('touchmove', (e) => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === joyTouchId) {
+            updateJoyFromPoint(t.clientX, t.clientY);
+            if (e.cancelable) e.preventDefault();
+            break;
+          }
+        }
+      }, { passive: false });
+      const releaseJoy = (e) => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === joyTouchId) {
+            joyTouchId = null;
+            joyBase.classList.remove('active');
+            joyKnob.style.transform = 'translate(0px, 0px)';
+            arena.setTouchMove(0, 0);
+            break;
+          }
+        }
+      };
+      joyZone.addEventListener('touchend', releaseJoy, { passive: true });
+      joyZone.addEventListener('touchcancel', releaseJoy, { passive: true });
+
+      const bindTouchTap = (el, fn) => {
+        el.addEventListener('touchstart', (e) => {
+          arena.audio.unlock();
+          el.classList.add('pressed');
+          fn();
+          if (e.cancelable) e.preventDefault();
+        }, { passive: false });
+        const end = () => el.classList.remove('pressed');
+        el.addEventListener('touchend', end, { passive: true });
+        el.addEventListener('touchcancel', end, { passive: true });
+        el.addEventListener('click', (e) => {
+          if (e.detail === 0 || !('ontouchstart' in window)) { arena.audio.unlock(); fn(); }
+        });
+      };
+
+      bindTouchTap(tbtnBite, () => arena.triggerPlayerBite());
+      bindTouchTap(tbtnSkillE, () => arena.triggerPlayerSkillE());
+      bindTouchTap(tbtnSkillQ, () => arena.triggerPlayerSkillQ());
+      bindTouchTap(tbtnJump, () => arena.triggerPlayerJumpOrFlap());
+      bindTouchTap(tbtnForm, () => arena.toggleWingsOrEmber());
+      bindTouchTap(tbtnLock, () => {
+        arena.setSoftLockOn(!arena.state.softLockOn);
+        tbtnLock.classList.toggle('lock-active', !!arena.state.softLockOn);
+      });
+
+      // Breath / Gravity Beam Icon Button: Tap to fire AND Drag thumb directly on button to sweep/aim!
+      let breathTouchId = null;
+      let breathLast = { x: 0, y: 0 };
+      tbtnBreath.addEventListener('touchstart', (e) => {
+        arena.audio.unlock();
+        tbtnBreath.classList.add('pressed');
+        arena.triggerPlayerBreath();
+        const t = e.changedTouches[0];
+        breathTouchId = t.identifier;
+        breathLast = { x: t.clientX, y: t.clientY };
+        if (e.cancelable) e.preventDefault();
+      }, { passive: false });
+      tbtnBreath.addEventListener('touchmove', (e) => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === breathTouchId) {
+            const dx = t.clientX - breathLast.x;
+            const dy = t.clientY - breathLast.y;
+            breathLast = { x: t.clientX, y: t.clientY };
+            arena.applyTouchLook(dx * 1.15, dy * 1.15);
+            if (e.cancelable) e.preventDefault();
+            break;
+          }
+        }
+      }, { passive: false });
+      const endBreathTouch = (e) => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === breathTouchId) {
+            breathTouchId = null;
+            tbtnBreath.classList.remove('pressed');
+            break;
+          }
+        }
+      };
+      tbtnBreath.addEventListener('touchend', endBreathTouch, { passive: true });
+      tbtnBreath.addEventListener('touchcancel', endBreathTouch, { passive: true });
+      tbtnBreath.addEventListener('click', (e) => {
+        if (e.detail === 0 || !('ontouchstart' in window)) { arena.audio.unlock(); arena.triggerPlayerBreath(); }
+      });
       btnPauseRestart.onclick = () => { arena.resetMatch(); arena.setPaused(false); canvas.focus(); };
       btnPauseModeBattle.onclick = () => switchGameMode('battle');
       btnPauseModeTraining.onclick = () => switchGameMode('training');

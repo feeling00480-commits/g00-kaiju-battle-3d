@@ -1724,10 +1724,19 @@
     // ======================== Match & Fighter State ========================
     const normalizeMode = (m) => (m === 'test' ? 'training' : (m === 'training' || m === 'showcase' || m === 'battle' ? m : 'title'));
 
+    const isTouchDevice = (typeof window !== 'undefined') && (
+      ('ontouchstart' in window) ||
+      (navigator.maxTouchPoints > 0) ||
+      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+      (typeof window.location !== 'undefined' && /[?&]touch=1/.test(window.location.search))
+    );
+
     const state = {
       gameMode: normalizeMode(opts.initialMode || 'title'), // 'title' | 'battle' | 'training' | 'showcase'
       paused: false,
       showCrosshair: false, // Hidden by default for clean G -1.0 cinema look; optional toggle in ESC menu!
+      softLockOn: isTouchDevice, // Default ON on mobile/touch: soft-tracks foe for melee, yields to manual aim during Breath/Beam!
+      isTouchDevice,
       playerRole: opts.initialRole || 'godzilla', // 'godzilla' | 'ghidorah'
       aiEnabled: opts.aiEnabled !== undefined ? opts.aiEnabled : true,
       cameraMode: opts.cameraMode || 'follow', // 'follow' | 'free' | 'cinematic'
@@ -2110,7 +2119,98 @@
     }
 
     const keys = {};
+    const touchMove = { fwd: 0, right: 0 };
+    let manualLookTimer = 0;
     let suppressUnlockPause = false;
+
+    function setTouchMove(fwd, right) {
+      touchMove.fwd = clamp(Number(fwd) || 0, -1, 1);
+      touchMove.right = clamp(Number(right) || 0, -1, 1);
+    }
+
+    function applyTouchLook(dx, dy) {
+      if (state.gameMode === 'title' || state.paused) return;
+      audio.unlock();
+      if (state.gameMode === 'showcase') {
+        showcaseCamLerp = null;
+        cam.yaw -= dx * 0.0075;
+        cam.wantYaw = cam.yaw;
+        cam.pitch = clamp(cam.pitch + dy * 0.0060, -0.35, 1.05);
+        cam.wantPitch = cam.pitch;
+        return;
+      }
+      if (state.cameraMode === 'follow') {
+        const bMode = getPlayerBreathMode();
+        const sens = bMode === 'firing' ? 0.0032 : bMode === 'charging' ? 0.0040 : 0.0052;
+        cam.wantYaw -= dx * sens;
+        cam.wantPitch = clamp(cam.wantPitch + dy * sens * 0.80, -0.14, 0.68);
+        manualLookTimer = 0.85;
+      } else {
+        cam.yaw -= dx * 0.0065;
+        cam.pitch = clamp(cam.pitch + dy * 0.0055, -0.18, 1.05);
+      }
+    }
+
+    function applyTouchZoom(delta) {
+      if (state.gameMode === 'title' || state.paused) return;
+      if (state.gameMode === 'showcase') {
+        showcaseCamLerp = null;
+        cam.dist = clamp(cam.dist + delta, 2.05, 19.5);
+      } else {
+        cam.dist = clamp(cam.dist + delta, 5.2, 24.0);
+      }
+    }
+
+    function setSoftLockOn(flag) {
+      state.softLockOn = !!flag;
+      return state.softLockOn;
+    }
+
+    // Native Canvas Touch Camera Look (Right Half in Battle/Training, Full Canvas Orbit + Pinch-Zoom in Showcase!)
+    const canvasTouches = new Map();
+    let pinchStartDist = 0;
+    canvas.addEventListener('touchstart', (e) => {
+      if (state.gameMode === 'title' || state.paused) return;
+      audio.unlock();
+      for (const t of e.changedTouches) {
+        canvasTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
+      }
+      if (canvasTouches.size === 2) {
+        const pts = Array.from(canvasTouches.values());
+        pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      }
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+    canvas.addEventListener('touchmove', (e) => {
+      if (state.gameMode === 'title' || state.paused) return;
+      if (canvasTouches.size === 2) {
+        for (const t of e.changedTouches) {
+          if (canvasTouches.has(t.identifier)) canvasTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
+        }
+        const pts = Array.from(canvasTouches.values());
+        const dNow = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (pinchStartDist > 10) {
+          applyTouchZoom((pinchStartDist - dNow) * 0.024);
+        }
+        pinchStartDist = dNow;
+      } else if (canvasTouches.size === 1) {
+        for (const t of e.changedTouches) {
+          const prev = canvasTouches.get(t.identifier);
+          if (!prev) continue;
+          const dx = t.clientX - prev.x;
+          const dy = t.clientY - prev.y;
+          canvasTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
+          applyTouchLook(dx, dy);
+        }
+      }
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+    const endCanvasTouch = (e) => {
+      for (const t of e.changedTouches) canvasTouches.delete(t.identifier);
+      if (canvasTouches.size < 2) pinchStartDist = 0;
+    };
+    canvas.addEventListener('touchend', endCanvasTouch, { passive: true });
+    canvas.addEventListener('touchcancel', endCanvasTouch, { passive: true });
 
     function setPaused(flag) {
       if (state.gameMode === 'title') {
@@ -2119,6 +2219,9 @@
       }
       state.paused = !!flag;
       for (const k in keys) keys[k] = false;
+      touchMove.fwd = 0;
+      touchMove.right = 0;
+      canvasTouches.clear();
       hoverTrack.hasPrev = false;
       if (state.paused && document.pointerLockElement === canvas && document.exitPointerLock) {
         suppressUnlockPause = true;
@@ -3103,13 +3206,30 @@
         return;
       }
 
-      // 1) Update Damped / Decelerated Mouse-ONLY Follow Camera Orientation!
-      //    WASD does NOT affect camera rotation at all — camera is 100% mouse-controlled!
+      // 1) Update Damped Follow Camera Orientation (+ Mobile Soft Lock-On that yields during Breath/Beam!)
       const bMode = getPlayerBreathMode();
       state.aim.breathMode = bMode;
       state.aim.hitMarker = Math.max(0, state.aim.hitMarker - dt * 4.2);
+      if (manualLookTimer > 0) manualLookTimer = Math.max(0, manualLookTimer - dt);
 
       if (state.cameraMode === 'follow') {
+        // Soft Lock-On: gently keeps enemy kaiju in frame for movement & melee,
+        // but pauses during Atomic Breath / Gravity Beams so player manually adjusts aim!
+        if (state.softLockOn && !state.winner && bMode === 'normal' && manualLookTimer <= 0) {
+          const meAnim = state.playerRole === 'godzilla' ? gzAnim : kgAnim;
+          const foeAnim = state.playerRole === 'godzilla' ? kgAnim : gzAnim;
+          const dxF = foeAnim.pos[0] - meAnim.pos[0];
+          const dzF = foeAnim.pos[2] - meAnim.pos[2];
+          const hDist = Math.hypot(dxF, dzF);
+          if (hDist > 1.2) {
+            const targetCamYaw = Math.atan2(dxF, dzF) + Math.PI;
+            const yDiff = Math.atan2(Math.sin(targetCamYaw - cam.wantYaw), Math.cos(targetCamYaw - cam.wantYaw));
+            cam.wantYaw += yDiff * (1.0 - Math.exp(-3.2 * dt));
+            const targetPitch = clamp(0.19 - Math.atan2((foeAnim.pos[1] - meAnim.pos[1]) * 0.50, Math.max(4.5, hDist)), -0.02, 0.34);
+            cam.wantPitch = lerp(cam.wantPitch, targetPitch, 1.0 - Math.exp(-2.2 * dt));
+          }
+        }
+
         const camDamp = bMode === 'firing' ? 3.10 : bMode === 'charging' ? 4.10 : 5.20;
         const maxYawRate = bMode === 'firing' ? 1.05 : bMode === 'charging' ? 1.65 : 2.65;
         const maxPitchRate = bMode === 'firing' ? 0.72 : bMode === 'charging' ? 1.15 : 1.85;
@@ -3129,9 +3249,11 @@
         state.aim.leadOffsetPx[1] = 0;
       }
 
-      // 2) Pure Camera-Relative WASD Translation (W/S Forward-Back, A/D Strafe Left-Right; zero camera rotation!)
-      const moveFwd = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0);
-      const moveRight = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
+      // 2) Pure Camera-Relative WASD + Virtual Touch Joystick Translation!
+      const kbFwd = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0);
+      const kbRight = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
+      const moveFwd = clamp(kbFwd + touchMove.fwd, -1, 1);
+      const moveRight = clamp(kbRight + touchMove.right, -1, 1);
       const camFwdX = -Math.sin(cam.yaw), camFwdZ = -Math.cos(cam.yaw);
       const camRightX = Math.cos(cam.yaw), camRightZ = -Math.sin(cam.yaw);
       let wmx = camFwdX * moveFwd + camRightX * moveRight;
@@ -3881,7 +4003,7 @@
     const sunDir = v3.norm([-0.52, 0.68, 0.52]);
 
     function renderFrame(nowSec) {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.35 : 2.0);
       const cw = Math.max(1, Math.floor(canvas.clientWidth * dpr));
       const ch = Math.max(1, Math.floor(canvas.clientHeight * dpr));
       if (canvas.width !== cw || canvas.height !== ch) {
@@ -4651,6 +4773,10 @@
       setPlayerRole,
       setAIEnabled,
       setShowCrosshair,
+      setSoftLockOn,
+      setTouchMove,
+      applyTouchLook,
+      applyTouchZoom,
       setShowcasePreset,
       toggleShowcaseWalk: () => { state.showcase.demoWalk = !state.showcase.demoWalk; return state.showcase.demoWalk; },
       toggleShowcaseAutoRotate: () => { state.showcase.autoRotate = !state.showcase.autoRotate; return state.showcase.autoRotate; },
