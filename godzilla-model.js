@@ -706,13 +706,13 @@
       })), 10, true, true);
     }
 
-    // DEAD-AHEAD BINOCULAR GOLDEN EYES WITH CENTERED BLACK CIRCULAR PUPIL
+    // FIERCE SMALL KAIJU EYES (-30% radius, tucked menacingly beneath brow ridge — Ref 5!)
     for (const side of [-1, 1]) {
-      const eyeCenter = [headOrigin[0] + side * 0.130, headOrigin[1] + 0.092, headOrigin[2] + 0.194];
-      const gazeFwd = v3.norm([side * 0.32, -0.02, 0.95]);
+      const eyeCenter = [headOrigin[0] + side * 0.135, headOrigin[1] + 0.088, headOrigin[2] + 0.204];
+      const gazeFwd = v3.norm([side * 0.42, -0.02, 0.91]);
       const gazeRight = v3.norm(v3.cross([0, 1, 0], gazeFwd));
       const gazeUp = v3.norm(v3.cross(gazeFwd, gazeRight));
-      const eyeR = 0.026;
+      const eyeR = 0.0182;
 
       const eyeStations = [];
       const uS = 10, vS = 12;
@@ -1380,11 +1380,11 @@
         beamDirWorld: [0, -0.04, 1]
       };
 
-      // New Melee Predator Lunge & Jaw-Rip Bite (Left Click)
+      // Heavy Colossal Predator Lunge & Full-Torso Wrench Bite (Left Click)
       this.bite = {
         active: false,
         timer: 0,
-        duration: 1.05,
+        duration: 1.48,
         cooldownLeft: 0,
         clampTriggered: false,
         ripTriggered: false
@@ -1410,10 +1410,18 @@
         duration: 2.95
       };
 
+      this.groundY = 0;
+      this.waterDepth = 0;
+      this.guard = { active: false, timer: 0, raiseDur: 0.22, holdDur: 1.00, recoverDur: 0.34, duration: 1.56, bashEmitted: false, brakeEmitted: false, cooldownLeft: 0, cooldown: 6.0, blend: 0 };
+      this.tailWhip = { active: false, timer: 0, duration: 2.36, hitEmitted: false, plantEmitted: false, cooldownLeft: 0, cooldown: 9.0, spinAngle: 0 };
+      this.gravLift = { active: false, timer: 0, liftDuration: 1.50, slamming: false, blend: 0 };
+      this.freeze = { active: false, timer: 0, duration: 2.0, immuneTimer: 0, dmgAccum: 0, level: 0 };
+
       // F-Key Tactical Form Toggle:
-      //   overheatMode = false (Default — 普通防禦型態): +30% Defense (-30% incoming damage, -25% stagger)
+      //   overheatMode = false (Default — 普通防禦型態): Zero chest red glow (unless in 2s post-Atomic-Breath window)
       //   overheatMode = true  (過載灼傷型態): Blazing chest charcoal ember glow, -34% Atomic Breath recovery time, +12% attack!
       this.overheatMode = false;
+      this.postBreathEmberTimer = 0;
 
       this.arenaLimit = 36;
       this.update(0.016, {}, []);
@@ -1430,20 +1438,109 @@
       return this.toggleOverheatMode();
     }
 
-    triggerAtomicBreath() {
-      if (this.down.active || this.bite.active || this.breath.state !== 'idle' || this.breath.cooldownLeft > 0.01) {
+    triggerGuard() {
+      if (this.down.active || this.gravLift.active || this.freeze.active || this.guard.active || this.guard.cooldownLeft > 0 || this.tailWhip.active || this.bite.active || this.breath.state === 'firing') {
         return false;
       }
-      // Overheat Scorch Mode accelerates charge (-16%) and recovery (-34%)!
+      if (this.breath.state === 'charging') {
+        this.breath.state = 'idle';
+        this.breath.timer = 0;
+      }
+      this.guard.active = true;
+      this.guard.timer = 0;
+      this.guard.bashEmitted = false;
+      this.guard.brakeEmitted = false;
+      return true;
+    }
+
+    isGuarding() {
+      return this.guard.active && this.guard.timer >= 0.05 && this.guard.timer <= (this.guard.raiseDur + this.guard.holdDur);
+    }
+
+    isPerfectGuardWindow() {
+      return this.guard.active && this.guard.timer >= 0.04 && this.guard.timer <= 0.42;
+    }
+
+    onPerfectGuard() {
+      this.guard.cooldownLeft = Math.max(0, this.guard.cooldownLeft - 1.5);
+      if (this.guard.active) {
+        this.guard.perfectTriggered = true;
+      }
+    }
+
+    triggerTailWhip() {
+      if (this.down.active || this.gravLift.active || this.freeze.active || this.tailWhip.active || this.tailWhip.cooldownLeft > 0 || this.guard.active || this.bite.active || this.breath.state !== 'idle') {
+        return false;
+      }
+      this.tailWhip.active = true;
+      this.tailWhip.timer = 0;
+      this.tailWhip.hitEmitted = false;
+      this.tailWhip.plantEmitted = false;
+      this.tailWhip.spinAngle = 0;
+      return true;
+    }
+
+    triggerGravitySuspension(liftDur = 1.50) {
+      if (this.isGuarding()) return false;
+      this.bite.active = false;
+      this.guard.active = false;
+      this.tailWhip.active = false;
+      this.tailWhip.spinAngle = 0;
+      this.breath.state = 'idle';
+      this.breath.beamPower = 0;
+      this.breath.mouthGlow = 0;
+      this.breath.dorsalIntensity = 0;
+      this.down.active = false;
+      this.down.blend = 0;
+      this.gravLift = { active: true, timer: 0, liftDuration: liftDur, slamming: false, blend: 0 };
+      this.jump.airborne = false;
+      this.jump.velY = 0;
+      return true;
+    }
+
+    forceGravitySlam() {
+      if (this.gravLift && this.gravLift.active && !this.gravLift.slamming) {
+        this.gravLift.slamming = true;
+        this.jump.velY = -20.5;
+      }
+    }
+
+    triggerFreeze(dur = 2.0) {
+      if (this.freeze.immuneTimer > 0 || this.isGuarding()) return false;
+      const effDur = this.overheatMode ? Math.min(dur, 1.30) : dur;
+      this.freeze.active = true;
+      this.freeze.timer = effDur;
+      this.freeze.duration = effDur;
+      this.freeze.dmgAccum = 0;
+      this.freeze.level = 1.0;
+      if (this.breath.state === 'charging') this.breath.state = 'idle';
+      this.bite.active = false;
+      this.tailWhip.active = false;
+      return true;
+    }
+
+    breakFreeze() {
+      this.freeze.active = false;
+      this.freeze.timer = 0;
+      this.freeze.dmgAccum = 0;
+      this.freeze.immuneTimer = 5.0;
+      this.freeze.level = 0;
+    }
+
+    triggerAtomicBreath() {
+      if (this.freeze.active || this.gravLift.active || this.guard.active || this.tailWhip.active || this.down.active || this.bite.active || this.breath.state !== 'idle' || this.breath.cooldownLeft > 0.01) {
+        return false;
+      }
+      // Overheat Scorch Mode accelerates charge (-16%) and recovery; post-blast red glow lasts 2.0s!
       this.breath.chargeDuration = this.overheatMode ? 0.80 : 0.95;
-      this.breath.coolDuration = this.overheatMode ? 1.60 : 2.45;
+      this.breath.coolDuration = 2.00;
       this.breath.state = 'charging';
       this.breath.timer = 0;
       return true;
     }
 
     triggerBite() {
-      if (this.down.active || this.bite.active || this.bite.cooldownLeft > 0.01 || this.breath.state === 'charging' || this.breath.state === 'firing') {
+      if (this.freeze.active || this.gravLift.active || this.guard.active || this.tailWhip.active || this.down.active || this.bite.active || this.bite.cooldownLeft > 0.01 || this.breath.state === 'charging' || this.breath.state === 'firing') {
         return false;
       }
       if (this.breath.state === 'cooling') {
@@ -1458,7 +1555,7 @@
     }
 
     triggerJump() {
-      if (this.down.active || this.jump.airborne || this.jump.cooldownLeft > 0.01 || this.breath.state === 'firing') {
+      if (this.freeze.active || this.gravLift.active || this.guard.active || this.tailWhip.active || this.down.active || this.jump.airborne || this.jump.cooldownLeft > 0.01 || this.breath.state === 'firing') {
         return false;
       }
       this.jump.airborne = true;
@@ -1469,7 +1566,7 @@
     }
 
     hasSuperArmor() {
-      return this.bite.active && !this.down.active && this.bite.timer >= 0.04 && this.bite.timer <= 0.80;
+      return (this.bite.active && !this.down.active && this.bite.timer >= 0.06 && this.bite.timer <= 1.12) || this.isGuarding();
     }
 
     triggerFlinch(amount = 1.0) {
@@ -1485,8 +1582,11 @@
       this.breath.mouthGlow = 0;
       this.breath.dorsalIntensity = 0;
       this.bite.active = false;
+      this.guard.active = false;
+      this.tailWhip.active = false;
       this.down.active = true;
       this.down.fatal = !!isFatal;
+      this.down.duration = 2.95;
       this.down.timer = 0;
       this.down.crashTriggered = false;
       return true;
@@ -1499,7 +1599,16 @@
       this.down.blend = 0;
       this.flinch = 0;
       this.overheatMode = false;
+      this.postBreathEmberTimer = 0;
       this.breath.previewEmberLock = false;
+      this.breath.chestEmber = 0;
+
+      this.groundY = 0;
+      this.waterDepth = 0;
+      this.guard = { active: false, timer: 0, raiseDur: 0.22, holdDur: 1.00, recoverDur: 0.34, duration: 1.56, bashEmitted: false, brakeEmitted: false, cooldownLeft: 0, cooldown: 6.0, blend: 0 };
+      this.tailWhip = { active: false, timer: 0, duration: 2.36, hitEmitted: false, plantEmitted: false, cooldownLeft: 0, cooldown: 9.0, spinAngle: 0 };
+      this.gravLift = { active: false, timer: 0, liftDuration: 1.50, slamming: false, blend: 0 };
+      this.freeze = { active: false, timer: 0, duration: 2.0, immuneTimer: 0, dmgAccum: 0, level: 0 };
     }
 
     getBreathStatus() {
@@ -1520,12 +1629,178 @@
       input = input || {};
       obstacles = obstacles || [];
       const stompEvents = [];
-      const combatEvents = { stomps: stompEvents, biteHits: [], slams: [] };
+      const combatEvents = { stomps: stompEvents, biteHits: [], slams: [], tailWhipHits: [], guardChargeHits: [] };
 
       if (this.bite.cooldownLeft > 0) this.bite.cooldownLeft = Math.max(0, this.bite.cooldownLeft - dt);
       if (this.jump.cooldownLeft > 0) this.jump.cooldownLeft = Math.max(0, this.jump.cooldownLeft - dt);
+      if (this.guard.cooldownLeft > 0) this.guard.cooldownLeft = Math.max(0, this.guard.cooldownLeft - dt);
+      if (this.tailWhip.cooldownLeft > 0) this.tailWhip.cooldownLeft = Math.max(0, this.tailWhip.cooldownLeft - dt);
+      if (this.freeze.immuneTimer > 0) this.freeze.immuneTimer = Math.max(0, this.freeze.immuneTimer - dt);
+
       this.flinch = Math.max(0, this.flinch - dt * 2.8);
       this.jump.landSquash = Math.max(0, this.jump.landSquash - dt * 3.8);
+
+      const groundY = (input && typeof input.groundY === 'number') ? input.groundY : 0.0;
+      const waterDepth = (input && typeof input.waterDepth === 'number') ? Math.max(0, input.waterDepth) : 0.0;
+      this.groundY = groundY;
+      this.waterDepth = waterDepth;
+
+      if (!this.jump.airborne && !this.gravLift.active) {
+        this.pos[1] = lerp(this.pos[1], groundY, 1 - Math.exp(-14 * dt));
+      }
+
+      const waterSlow = 1.0 - clamp(waterDepth / 1.75, 0, 1) * 0.32;
+
+      if (this.freeze.active) {
+        this.freeze.timer -= dt;
+        this.freeze.level = lerp(this.freeze.level, 1.0, 1 - Math.exp(-12 * dt));
+        if (this.freeze.timer <= 0) {
+          this.breakFreeze();
+        } else {
+          const prevY = this.pos[1];
+          if (this.jump.airborne || this.pos[1] > groundY + 0.001) {
+            this.pos[1] += this.jump.velY * dt;
+            this.jump.velY -= 17.8 * dt;
+            if (this.pos[1] <= groundY) {
+              this.pos[1] = groundY;
+              this.jump.velY = 0;
+              this.jump.airborne = false;
+            }
+          }
+          const dpy = this.pos[1] - prevY;
+          if (Math.abs(dpy) > 1e-6) {
+            for (let i = 0; i < BONE.COUNT; i++) {
+              this.worldMatrices[i][13] += dpy;
+              m4.mul(this.worldMatrices[i], this.skeleton.invBind[i], this.skinMatrices.subarray(i * 16, i * 16 + 16));
+            }
+          }
+          this.lastCombatEvents = combatEvents;
+          return stompEvents;
+        }
+      } else {
+        this.freeze.level = Math.max(0, this.freeze.level - dt * 3.5);
+      }
+
+      if (this.gravLift.active) {
+        this.gravLift.timer += dt;
+        if (!this.gravLift.slamming) {
+          if (this.gravLift.timer < this.gravLift.liftDuration) {
+            const floatTargetY = groundY + 2.95 + 0.14 * Math.sin(this.gravLift.timer * 7.8);
+            this.pos[1] = lerp(this.pos[1], floatTargetY, 1 - Math.exp(-4.6 * dt));
+            this.gravLift.blend = lerp(this.gravLift.blend, 1.0, 1 - Math.exp(-8.5 * dt));
+          } else {
+            this.gravLift.slamming = true;
+            this.jump.velY = -20.5;
+          }
+        } else {
+          this.gravLift.blend = lerp(this.gravLift.blend, 0.25, 1 - Math.exp(-7.0 * dt));
+          this.pos[1] += this.jump.velY * dt;
+          this.jump.velY -= 30.0 * dt;
+          if (this.pos[1] <= groundY + 0.02) {
+            this.pos[1] = groundY;
+            this.jump.velY = 0;
+            this.jump.airborne = false;
+            this.gravLift.active = false;
+            this.gravLift.slamming = false;
+            this.gravLift.blend = 0.0;
+            combatEvents.slams.push({ pos: [this.pos[0], groundY + 0.02, this.pos[2]], intensity: 1.90, type: 'gravitySlam' });
+            this.triggerKnockdown(false);
+            this.down.duration = 2.05;
+            this.down.timer = 0.28;
+            this.down.blend = 0.88;
+            this.down.crashTriggered = true;
+          }
+        }
+      } else if (this.gravLift.blend > 0.0001) {
+        this.gravLift.blend = lerp(this.gravLift.blend, 0.0, 1 - Math.exp(-12.0 * dt));
+        if (this.gravLift.blend < 0.005) this.gravLift.blend = 0.0;
+      }
+
+      let guardPlant = 0, guardPlow = 0, guardBrake = 0;
+      if (this.guard.active) {
+        this.guard.timer += dt;
+        const gt = this.guard.timer;
+        // Heavy arm raise (7.5 rate instead of snappy 18!) & deliberate heavy lower
+        this.guard.blend = (gt < this.guard.raiseDur + this.guard.holdDur)
+          ? lerp(this.guard.blend, 1.0, 1 - Math.exp(-8.5 * dt))
+          : lerp(this.guard.blend, 0.0, 1 - Math.exp(-6.5 * dt));
+        // 0.00s~0.24s: Deep 20,000-ton knee-sink brace before plowing forward!
+        guardPlant = smoothstep(0.0, 0.16, gt) * (1.0 - smoothstep(0.20, 0.36, gt));
+        // 0.20s~0.94s: Heavy shoulder-first bull-plow lean
+        guardPlow = smoothstep(0.18, 0.42, gt) * (1.0 - smoothstep(0.84, 1.24, gt));
+        // 0.88s~1.48s: Heavy braking ground-skid compression as mass grinds to a halt!
+        guardBrake = smoothstep(0.86, 1.04, gt) * (1.0 - smoothstep(1.18, 1.54, gt));
+
+        if (gt >= 0.40 && !this.guard.bashEmitted) {
+          this.guard.bashEmitted = true;
+          combatEvents.guardChargeHits.push({
+            pos: [this.pos[0] + Math.sin(this.yaw) * 1.25, this.pos[1] + 1.75, this.pos[2] + Math.cos(this.yaw) * 1.25],
+            dir: [Math.sin(this.yaw), 0, Math.cos(this.yaw)],
+            radius: 3.5,
+            dmg: 45,
+            stagger: 42,
+            knockback: 3.8
+          });
+        }
+        if (gt >= 0.94 && !this.guard.brakeEmitted) {
+          this.guard.brakeEmitted = true;
+          combatEvents.slams.push({ pos: [this.pos[0], groundY + 0.02, this.pos[2]], intensity: 1.05, type: 'heavyStep' });
+        }
+        if (gt >= this.guard.duration) {
+          this.guard.active = false;
+          this.guard.cooldownLeft = this.guard.perfectTriggered ? (this.guard.cooldown - 1.5) : this.guard.cooldown;
+          this.guard.perfectTriggered = false;
+        }
+      } else {
+        this.guard.blend = lerp(this.guard.blend, 0.0, 1 - Math.exp(-7.5 * dt));
+      }
+
+      // Godzilla -1.0 / -0.0 Colossal 20,000-Ton Spinning Tail Whip (2.36s total, deep coil + inertia overshoot + heavy settle!)
+      let twBrace = 0, twRoar = 0, twSweepEnv = 0, twOvershoot = 0;
+      if (this.tailWhip.active) {
+        this.tailWhip.timer += dt;
+        const u = clamp(this.tailWhip.timer / this.tailWhip.duration, 0, 1);
+        if (u < 0.26) {
+          // 0.00s ~ 0.61s: Heavy wide-planted roaring crouch & deep counter-coil (-0.68 rad)
+          const wu = smoothstep(0.0, 0.26, u);
+          this.tailWhip.spinAngle = lerp(0, -0.68, wu * wu * (3.0 - 2.0 * wu));
+          twBrace = wu;
+          twRoar = smoothstep(0.06, 0.26, u);
+          twSweepEnv = wu * 0.30;
+        } else if (u < 0.71) {
+          // 0.61s ~ 1.68s: Colossal 1.07s momentum sweep with real heavy slow-in & rotational inertia overshoot (+0.22 rad)!
+          const su = (u - 0.26) / 0.45;
+          const eased = su * su * su * (su * (su * 6.0 - 15.0) + 10.0); // Quintic heavy-mass ease!
+          this.tailWhip.spinAngle = lerp(-0.68, 2 * Math.PI + 0.22, eased);
+          twBrace = 1.0;
+          twRoar = 1.0 - smoothstep(0.58, 0.71, u) * 0.40;
+          twSweepEnv = 0.30 + 0.70 * Math.sin(su * Math.PI * 0.88);
+          twOvershoot = smoothstep(0.55, 0.71, u);
+        } else {
+          // 1.68s ~ 2.36s: Heavy counter-balance stomp & slow mass settle (0.68s)
+          const ru = smoothstep(0.71, 1.0, u);
+          this.tailWhip.spinAngle = lerp(2 * Math.PI + 0.22, 2 * Math.PI, ru);
+          twBrace = 1.0 - ru;
+          twRoar = (1.0 - ru) * 0.55;
+          twSweepEnv = (1.0 - ru) * 0.82;
+          twOvershoot = 1.0 - ru;
+          if (!this.tailWhip.plantEmitted && u >= 0.73) {
+            this.tailWhip.plantEmitted = true;
+            combatEvents.slams.push({ pos: [this.pos[0], groundY + 0.02, this.pos[2]], intensity: 1.15, type: 'heavyStep' });
+          }
+        }
+
+        if (this.tailWhip.timer >= 1.08 && !this.tailWhip.hitEmitted) {
+          this.tailWhip.hitEmitted = true;
+          combatEvents.tailWhipHits.push({ pos: [this.pos[0], this.pos[1] + 1.65, this.pos[2]], radius: 5.9, dmg: 62, stagger: 70, knockback: 4.8, liftY: 1.35 });
+        }
+
+        if (this.tailWhip.timer >= this.tailWhip.duration) {
+          this.tailWhip.active = false;
+          this.tailWhip.spinAngle = 0;
+          this.tailWhip.cooldownLeft = this.tailWhip.cooldown;
+        }
+      }
 
       // Update Knockdown / Collapse state
       let downReel = 0;
@@ -1533,9 +1808,10 @@
         this.down.timer += dt;
         const t = this.down.timer;
         downReel = smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(0.22, 0.55, t));
-        const crashTarget = t < 0.25 ? 0.0 : smoothstep(0.25, 0.82, t);
-        if (!this.down.fatal && t > 2.05) {
-          const rec = 1.0 - smoothstep(2.05, this.down.duration, t);
+        const crashTarget = t < 0.25 ? 0.0 : smoothstep(0.25, 0.78, t);
+        const recStart = Math.min(2.05, this.down.duration - 0.60);
+        if (!this.down.fatal && t > recStart) {
+          const rec = 1.0 - smoothstep(recStart, this.down.duration, t);
           this.down.blend = rec;
           if (t >= this.down.duration) {
             this.down.active = false;
@@ -1544,9 +1820,9 @@
         } else {
           this.down.blend = lerp(this.down.blend, crashTarget, 1.0 - Math.exp(-12.0 * dt));
         }
-        if (!this.down.crashTriggered && t >= 0.72 && this.pos[1] <= 0.08) {
+        if (!this.down.crashTriggered && t >= 0.72 && this.pos[1] <= this.groundY + 0.08) {
           this.down.crashTriggered = true;
-          combatEvents.slams.push({ pos: [this.pos[0], 0.02, this.pos[2]], intensity: 1.45, type: 'knockdown' });
+          combatEvents.slams.push({ pos: [this.pos[0], this.groundY + 0.02, this.pos[2]], intensity: 1.45, type: 'knockdown' });
         }
       } else {
         this.down.blend = lerp(this.down.blend, 0, 1.0 - Math.exp(-8.0 * dt));
@@ -1562,31 +1838,34 @@
         }
       }
 
-      // Update Jump Vertical Physics
-      if (this.jump.airborne || this.pos[1] > 0.001) {
+      // Update Jump Vertical Physics (skip while levitating in Ghidorah's Gravity Field!)
+      if (!this.gravLift.active && (this.jump.airborne || this.pos[1] > groundY + 0.001)) {
         this.pos[1] += this.jump.velY * dt;
         this.jump.velY -= (this.down.active ? 24.0 : 17.8) * dt;
-        if (this.pos[1] <= 0) {
-          this.pos[1] = 0;
+        if (this.pos[1] <= groundY) {
+          this.pos[1] = groundY;
           const impactSpd = Math.abs(this.jump.velY);
           this.jump.velY = 0;
           this.jump.airborne = false;
           this.jump.fwdBoost = 0;
           if (impactSpd > 2.5) {
             this.jump.landSquash = clamp(impactSpd / 8.0, 0.4, 1.15);
-            combatEvents.slams.push({ pos: [this.pos[0], 0.02, this.pos[2]], intensity: 1.35, type: 'jumpLand' });
+            combatEvents.slams.push({ pos: [this.pos[0], groundY + 0.02, this.pos[2]], intensity: 1.35, type: 'jumpLand' });
           }
         }
       }
 
-      const downLock = this.down.active ? 0.0 : 1.0;
+      const downLock = (this.down.active || this.gravLift.active) ? 0.0 : 1.0;
       const breathTurnMult = this.breath.state === 'firing'
         ? 0.21
         : this.breath.state === 'charging'
           ? 0.44
           : 1.0;
-      const isFiringLock = breathTurnMult * downLock;
-      const maxMoveSpeed = 2.35 * (this.breath.state === 'firing' ? 0.25 : 1.0) * downLock;
+      const isFiringLock = breathTurnMult * downLock * (this.tailWhip.active ? 0.15 : 1.0);
+      let maxMoveSpeed = 2.35 * (this.breath.state === 'firing' ? 0.25 : 1.0) * downLock;
+      maxMoveSpeed *= waterSlow;
+      if (this.guard.active) maxMoveSpeed *= 0.30;
+      if (this.tailWhip.active) maxMoveSpeed *= 0.20;
       const maxTurnSpeed = 1.85 * isFiringLock;
 
       let desiredSpeed = 0;
@@ -1597,28 +1876,44 @@
         desiredSpeed = (input.forward || 0) * maxMoveSpeed;
       }
 
-      // Bite Super-Armor Forward Dash Burst (前衝霸體!) & Jump horizontal carry
+      // Heavy Kaiju Forward Momentum Curves (20,000-ton acceleration + plowing deceleration!)
       let lungeBurst = 0;
       if (this.bite.active && !this.down.active) {
         const bt = this.bite.timer;
-        if (bt > 0.08 && bt < 0.48) lungeBurst = 7.2 * Math.sin(((bt - 0.08) / 0.40) * Math.PI);
+        if (bt > 0.24 && bt < 0.82) {
+          const bu = (bt - 0.24) / 0.58;
+          lungeBurst = 5.6 * Math.sin(Math.pow(bu, 0.72) * Math.PI) * waterSlow;
+        }
+      } else if (this.guard.active && !this.down.active) {
+        const gt = this.guard.timer;
+        // Wait for initial 0.18s heavy foot-plant, then plow forward with thunderous momentum & heavy braking!
+        if (gt > 0.18 && gt < 0.96) {
+          const gu = (gt - 0.18) / 0.78;
+          lungeBurst = 5.8 * Math.sin(Math.pow(gu, 0.78) * Math.PI) * waterSlow;
+        }
       }
       if (this.jump.airborne && (input.forward || 0) > 0.1) {
         desiredSpeed += this.jump.fwdBoost * 0.65;
       }
 
       if (typeof input.aimYaw === 'number' && downLock > 0.01) {
+        // Single-stage damped tracking toward camera/crosshair aimYaw (prevents double-dt turn lag!)
         const aimDiff = Math.atan2(Math.sin(input.aimYaw - this.yaw), Math.cos(input.aimYaw - this.yaw));
-        const maxStep = maxTurnSpeed * dt;
-        this.targetYaw = this.yaw + clamp(aimDiff, -maxStep, maxStep);
+        const trackRate = this.breath.state === 'firing' ? 8.0 : this.breath.state === 'charging' ? 10.0 : 12.0;
+        const maxTrackSpeed = (this.breath.state === 'firing' ? 2.2 : 5.4) * downLock;
+        const rawStep = aimDiff * (1.0 - Math.exp(-trackRate * dt));
+        const yawStep = clamp(rawStep, -maxTrackSpeed * dt, maxTrackSpeed * dt);
+        this.yaw += yawStep;
+        this.targetYaw = this.yaw;
+        this.turnRate = lerp(this.turnRate, yawStep / dt, 1.0 - Math.exp(-8.0 * dt));
       } else {
         this.targetYaw += turnInput * maxTurnSpeed * dt;
+        const dampRate = this.breath.state === 'firing' ? 2.6 : this.breath.state === 'charging' ? 4.2 : 6.8;
+        const yawDiff = Math.atan2(Math.sin(this.targetYaw - this.yaw), Math.cos(this.targetYaw - this.yaw));
+        const yawStep = yawDiff * (1.0 - Math.exp(-dampRate * dt));
+        this.yaw += yawStep;
+        this.turnRate = lerp(this.turnRate, yawStep / dt, 1.0 - Math.exp(-8.0 * dt));
       }
-      const dampRate = this.breath.state === 'firing' ? 2.6 : this.breath.state === 'charging' ? 4.2 : 6.8;
-      const yawDiff = Math.atan2(Math.sin(this.targetYaw - this.yaw), Math.cos(this.targetYaw - this.yaw));
-      const yawStep = yawDiff * (1.0 - Math.exp(-dampRate * dt));
-      this.yaw += yawStep;
-      this.turnRate = lerp(this.turnRate, yawStep / dt, 1.0 - Math.exp(-8.0 * dt));
 
       const targetAimPitch = typeof input.aimPitch === 'number' ? clamp(input.aimPitch, -0.42, 0.42) : 0;
       const pitchRate = this.breath.state === 'firing' ? 2.1 : 5.5;
@@ -1678,7 +1973,8 @@
         this.pos[2] = resolvedZ;
       }
 
-      const airSuppress = clamp(1.0 - this.pos[1] * 1.4, 0, 1) * (1.0 - this.down.blend);
+      const relH = Math.max(0, this.pos[1] - groundY);
+      const airSuppress = clamp(1.0 - relH * 1.4, 0, 1) * (1.0 - this.down.blend) * (1.0 - this.gravLift.blend);
       const effectiveSpeed = (actualMovedDist / dt + Math.min(0.35, Math.abs(this.turnRate) * 0.28)) * airSuppress;
       const targetBlend = clamp(effectiveSpeed / (2.35 * 0.58), 0, 1);
       const blendRate = targetBlend > this.strideBlend ? 7.5 : 5.2;
@@ -1698,38 +1994,49 @@
       const breathIdle = Math.sin(this.time * 1.65);
       const sb = this.strideBlend * (1.0 - db);
       const doublePhase = this.walkPhase * 2.0;
-      const airBlend = clamp(this.pos[1] / 0.65, 0, 1);
+      const airBlend = clamp(relH / 0.65, 0, 1);
 
-      // Compute Godzilla Bite Pose Envelopes
-      let biteCoil = 0, biteLunge = 0, biteRip = 0, biteJaw = 0;
+      // Compute Colossal Godzilla Bite & Full-Torso Wrench Envelopes (1.48s weighty cadence — zero fast dog-shake!)
+      let biteCoil = 0, biteLunge = 0, biteCrunch = 0, biteRip = 0, biteJaw = 0;
       if (this.bite.active) {
         const bt = this.bite.timer;
-        biteCoil = smoothstep(0.0, 0.16, bt) * (1.0 - smoothstep(0.16, 0.28, bt));
-        biteLunge = smoothstep(0.18, 0.34, bt) * (1.0 - smoothstep(0.72, 1.02, bt));
-        const ripEnv = smoothstep(0.35, 0.44, bt) * (1.0 - smoothstep(0.76, 1.00, bt));
-        biteRip = Math.sin((bt - 0.35) * 32.0) * ripEnv;
-        const gape = smoothstep(0.02, 0.24, bt) * (1.0 - smoothstep(0.27, 0.34, bt));
-        const chomp = smoothstep(0.31, 0.36, bt) * (1.0 - smoothstep(0.78, 1.00, bt));
-        biteJaw = gape * 0.62 - chomp * 0.22;
+        // 0.00s~0.32s: Heavy rear-back anticipation coil
+        biteCoil = smoothstep(0.0, 0.24, bt) * (1.0 - smoothstep(0.26, 0.42, bt));
+        // 0.30s~1.12s: Heavy forward body surge
+        biteLunge = smoothstep(0.28, 0.50, bt) * (1.0 - smoothstep(1.06, 1.44, bt));
+        // 0.48s~0.68s: Heavy downward jaw-clamp impact compression!
+        biteCrunch = smoothstep(0.46, 0.53, bt) * (1.0 - smoothstep(0.58, 0.80, bt));
+        // 0.62s~1.18s: Slow, massive 1.8Hz full-torso kaiju neck-wrench (replaces fast 32 rad/s buzz!)
+        const ripEnv = smoothstep(0.60, 0.72, bt) * (1.0 - smoothstep(1.08, 1.42, bt));
+        biteRip = Math.sin((bt - 0.60) * 10.8) * ripEnv;
+        const gape = smoothstep(0.04, 0.36, bt) * (1.0 - smoothstep(0.44, 0.52, bt));
+        const chomp = smoothstep(0.48, 0.54, bt) * (1.0 - smoothstep(1.10, 1.44, bt));
+        biteJaw = gape * 0.68 - chomp * 0.24;
       }
 
       const flinchBack = Math.sin(clamp(this.flinch, 0, 1) * Math.PI * 0.5) * 0.24 + downReel * 0.38;
-      const pelvisBob = -0.070 * Math.cos(doublePhase) * sb
+      const pelvisBob = -0.082 * Math.cos(doublePhase) * sb
                       + 0.015 * breathIdle * (1 - sb * 0.5)
                       - 0.26 * this.jump.landSquash
+                      - 0.20 * biteCoil
+                      - 0.16 * biteCrunch
+                      - 0.26 * guardPlant
+                      - 0.22 * guardBrake
                       - 0.86 * db; // Drops pelvis from 1.44m down to ~0.58m when knocked down prone!
-      const lateralSway = 0.095 * Math.sin(this.walkPhase) * sb + 0.08 * db;
-      const hipRoll = -0.052 * Math.sin(this.walkPhase) * sb - clamp(this.turnRate * 0.04, -0.08, 0.08) + 0.26 * db;
-      const hipYawCounter = -0.060 * Math.sin(this.walkPhase) * sb - 0.14 * biteCoil + 0.10 * biteLunge;
+      const lateralSway = 0.095 * Math.sin(this.walkPhase) * sb + 0.16 * twOvershoot + 0.10 * biteRip + 0.08 * db;
+      const hipRoll = -0.058 * Math.sin(this.walkPhase) * sb - clamp(this.turnRate * 0.04, -0.08, 0.08) + 0.14 * twOvershoot + 0.08 * biteRip + 0.26 * db;
+      const hipYawCounter = -0.060 * Math.sin(this.walkPhase) * sb - 0.18 * biteCoil + 0.12 * biteLunge + 0.18 * biteRip;
 
-      m4.fromTRS(this.pos, 0, this.yaw, 0, this.worldMatrices[BONE.ROOT]);
+      m4.fromTRS(this.pos, 0, this.yaw + this.tailWhip.spinAngle, 0, this.worldMatrices[BONE.ROOT]);
 
+      const gb = this.guard.blend;
+      const gl = this.gravLift.blend;
       const pelvisRest = this.skeleton.defs[BONE.PELVIS].pos;
-      const pelvisPitch = 0.04 * sb - 0.12 * biteCoil + 0.22 * biteLunge + 0.12 * this.jump.landSquash - 0.08 * airBlend - flinchBack * 0.45 + 1.06 * db;
+      const pelvisPitch = 0.04 * sb - 0.16 * biteCoil + 0.24 * biteLunge + 0.08 * biteCrunch - 0.06 * guardPlant + 0.20 * guardPlow + 0.10 * guardBrake + 0.25 * twBrace + 0.12 * this.jump.landSquash - 0.08 * airBlend - flinchBack * 0.45 + 1.06 * db + 0.95 * gl;
       m4.mul(
         this.worldMatrices[BONE.ROOT],
         m4.fromTRS(
-          [pelvisRest[0] + lateralSway, pelvisRest[1] + pelvisBob, pelvisRest[2] - 0.12 * biteCoil + 0.38 * biteLunge - 0.22 * db],
+          [pelvisRest[0] + lateralSway, pelvisRest[1] + pelvisBob - 0.18 * gb - 0.26 * twBrace, pelvisRest[2] - 0.20 * biteCoil + 0.42 * biteLunge - 0.08 * guardPlant + 0.22 * guardPlow - 0.22 * db],
           pelvisPitch,
           hipYawCounter,
           hipRoll
@@ -1752,38 +2059,40 @@
 
       setLocalChain(
         BONE.SPINE,
-        (0.02 * breathIdle - 0.06 * chargeArch + 0.08 * fireBrace - 0.05 * emberBellows + 0.025 * Math.cos(doublePhase) * sb - 0.10 * biteCoil + 0.16 * biteLunge - flinchBack * 0.5) * (1.0 - db) + 0.08 * db,
-        turnSpineTwist * 0.5 + 0.03 * Math.sin(this.walkPhase) * sb - 0.10 * biteCoil + biteRip * 0.16,
+        (0.02 * breathIdle - 0.06 * chargeArch + 0.08 * fireBrace - 0.05 * emberBellows + 0.025 * Math.cos(doublePhase) * sb - 0.10 * biteCoil + 0.16 * biteLunge + 0.10 * twBrace - flinchBack * 0.5) * (1.0 - db) + 0.08 * db,
+        turnSpineTwist * 0.5 + 0.03 * Math.sin(this.walkPhase) * sb - 0.10 * biteCoil + biteRip * 0.16 + 0.14 * twBrace,
         0.025 * Math.sin(this.walkPhase) * sb
       );
       setLocalChain(
         BONE.CHEST,
-        (0.025 * breathIdle - 0.09 * chargeArch + 0.10 * fireBrace - 0.08 * emberBellows + recoilTremor - 0.10 * biteCoil + 0.16 * biteLunge - flinchBack * 0.4) * (1.0 - db) - 0.16 * db + 0.03 * breathIdle * db,
-        turnSpineTwist * 0.6 + 0.04 * Math.sin(this.walkPhase) * sb - 0.12 * biteCoil + biteRip * 0.22,
+        (0.025 * breathIdle - 0.09 * chargeArch + 0.10 * fireBrace - 0.08 * emberBellows + recoilTremor - 0.10 * biteCoil + 0.16 * biteLunge + 0.08 * twBrace - flinchBack * 0.4) * (1.0 - db) - 0.16 * db + 0.03 * breathIdle * db + 0.20 * gb,
+        turnSpineTwist * 0.6 + 0.04 * Math.sin(this.walkPhase) * sb - 0.12 * biteCoil + biteRip * 0.22 + 0.18 * twBrace,
         0.02 * Math.sin(this.walkPhase) * sb
       );
       const ap = (this.aimPitch || 0) * (1.0 - db);
       setLocalChain(
         BONE.NECK1,
-        (-0.02 * breathIdle - 0.11 * chargeArch + 0.06 * fireBrace - 0.07 * emberBellows + recoilTremor * 0.8 - 0.12 * biteCoil + 0.14 * biteLunge - flinchBack * 0.35 + ap * 0.28) * (1.0 - db) - 0.30 * db,
-        (turnSpineTwist * 0.7 - 0.03 * Math.sin(this.walkPhase) * sb) * headSteady + biteRip * 0.32,
+        (-0.02 * breathIdle - 0.11 * chargeArch + 0.06 * fireBrace - 0.07 * emberBellows + recoilTremor * 0.8 - 0.12 * biteCoil + 0.14 * biteLunge - 0.10 * twRoar - flinchBack * 0.35 + ap * 0.28) * (1.0 - db) - 0.30 * db + 0.08 * gb,
+        (turnSpineTwist * 0.7 - 0.03 * Math.sin(this.walkPhase) * sb) * headSteady + biteRip * 0.32 - 0.22 * twBrace,
         biteRip * 0.18
       );
       setLocalChain(
         BONE.NECK2,
-        (0.04 + 0.015 * Math.sin(this.time * 1.2) * headSteady - 0.09 * chargeArch + 0.03 * fireBrace - 0.06 * emberBellows + 0.08 * biteLunge + ap * 0.34) * (1.0 - db) - 0.28 * db,
-        turnSpineTwist * 0.7 * headSteady + biteRip * 0.36 + 0.18 * db,
+        (0.04 + 0.015 * Math.sin(this.time * 1.2) * headSteady - 0.09 * chargeArch + 0.03 * fireBrace - 0.06 * emberBellows + 0.08 * biteLunge - 0.12 * twRoar + ap * 0.34) * (1.0 - db) - 0.28 * db,
+        turnSpineTwist * 0.7 * headSteady + biteRip * 0.36 - 0.20 * twBrace + 0.18 * db,
         biteRip * 0.24 - 0.16 * db
       );
       setLocalChain(
         BONE.HEAD,
-        (0.06 + 0.02 * Math.sin(this.time * 1.6 + 0.6) * headSteady - 0.06 * chargeArch - 0.06 * fireBrace - 0.14 * emberBellows + recoilTremor - 0.14 * biteCoil - 0.08 * biteLunge - flinchBack * 0.4 + ap * 0.42) * (1.0 - db) - 0.26 * db,
-        Math.sin(this.time * 0.75) * 0.045 * headSteady * (1 - sb * 0.5) + biteRip * 0.45 + 0.12 * db,
+        (0.06 + 0.02 * Math.sin(this.time * 1.6 + 0.6) * headSteady - 0.06 * chargeArch - 0.06 * fireBrace - 0.14 * emberBellows + recoilTremor - 0.14 * biteCoil - 0.08 * biteLunge - 0.14 * twRoar - flinchBack * 0.4 + ap * 0.42) * (1.0 - db) - 0.26 * db - 0.18 * gb,
+        Math.sin(this.time * 0.75) * 0.045 * headSteady * (1 - sb * 0.5) + biteRip * 0.45 - 0.18 * twBrace + 0.12 * db + gl * 0.1 * Math.sin(this.time * 12.0),
         Math.sin(this.time * 0.55) * 0.025 * headSteady - 0.22 * biteCoil + biteRip * 0.52 - 0.22 * db
       );
 
       let finalJaw = b.jawOpen;
       if (this.bite.active) finalJaw = clamp(0.30 + biteJaw, 0.06, 0.92);
+      else if (twRoar > 0.05) finalJaw = Math.max(finalJaw, 0.80 * twRoar);
+      else if (gb > 0.2) finalJaw = Math.max(finalJaw, 0.26 * gb);
       else if (this.flinch > 0.2 || downReel > 0.2) finalJaw = Math.max(finalJaw, 0.65);
       else if (db > 0.5) finalJaw = 0.22 + 0.06 * breathIdle;
       setLocalChain(BONE.JAW, finalJaw, 0, 0);
@@ -1795,9 +2104,14 @@
         const turnLag = -clamp(this.turnRate * (0.055 + 0.090 * u), -0.26, 0.26) * (1.0 - db);
         const vertWave = Math.cos(doublePhase - i * 0.45) * 0.022 * u * sb + Math.sin(this.time * 1.4 - i * 0.3) * 0.012 * u;
         const airWhip = airBlend * (-0.05 + 0.08 * u);
-        // Counter-bend tail upward at base when pelvis pitches +1.06 rad prone so tail rests naturally along ground!
-        const downTailCounter = db * (i < 3 ? -0.34 : 0.04);
-        setLocalChain(BONE.TAIL0 + i, vertWave + airWhip + downTailCounter, walkSway + idleSway + turnLag, 0);
+        // Counter-bend tail upward at base when prone, OR bend downward (-0.23 * gl) so tail droops toward ground when levitated!
+        const downTailCounter = db * (i < 3 ? -0.34 : 0.04) - 0.23 * gl * (i < 5 ? 1.0 : 0.45);
+        // Horizontal Shoulder-Height Tail Sweep (PELVIS forward pitch +0.22 already raises -Z tail to back level; keep segments horizontal!)
+        const whipLift = twSweepEnv * (i === 0 ? 0.06 : i === 1 ? 0.02 : i < 5 ? -0.025 : -0.035);
+        const whipLag = this.tailWhip.active
+          ? twSweepEnv * (-0.13 - 0.10 * u)
+          : 0;
+        setLocalChain(BONE.TAIL0 + i, vertWave + airWhip + downTailCounter + whipLift, walkSway + idleSway + turnLag + whipLag, 0);
       }
 
       for (const side of [1, -1]) {
@@ -1806,26 +2120,35 @@
         const haId = side > 0 ? BONE.HAND_L : BONE.HAND_R;
 
         const armSwing = Math.sin(this.walkPhase + (side > 0 ? Math.PI : 0)) * 0.20 * sb;
-        const roarSpread = chargeArch * 0.22 + fireBrace * 0.28 + emberBellows * 0.36 + flinchBack * 0.55;
+        const roarSpread = chargeArch * 0.22 + fireBrace * 0.28 + emberBellows * 0.36 + twRoar * 0.48 + flinchBack * 0.55;
         const clawGrapple = biteLunge * 0.55 - biteCoil * 0.35;
+
+        const armFrantic = gl * 0.5 * Math.sin(this.time * 16.5 + side * 1.5);
+        // E Guard Pose: Negative rx (-1.06) swings -Y upper arms FORWARD (+Z), while inward ry/rz + elbow fold crosses both clawed forearms squarely across Godzilla's chest!
+        const guardShRx = -1.06 * gb;
+        const guardShRy = -side * 0.28 * gb;
+        const guardShRz = -side * 0.48 * gb;
+        const guardElRx = (0.24 + (side > 0 ? 0.08 : -0.06)) * gb;
+        const guardElRy = -side * 0.58 * gb;
+        const guardElRz = side * 0.24 * gb;
 
         setLocalChain(
           shId,
-          (armSwing - roarSpread * 0.28 + clawGrapple * 0.45 + 0.03 * breathIdle - 0.25 * airBlend) * (1.0 - db) - 0.62 * db,
-          -side * (0.10 + roarSpread * 0.32 - clawGrapple * 0.52) * (1.0 - db) - side * 0.25 * db,
-          side * (0.06 + roarSpread * 0.26) * (1.0 - db) + side * 0.58 * db
+          (armSwing - roarSpread * 0.28 + clawGrapple * 0.45 + 0.03 * breathIdle - 0.25 * airBlend) * (1.0 - db) * (1.0 - gb) - 0.62 * db + guardShRx + armFrantic,
+          -side * (0.10 + roarSpread * 0.32 - clawGrapple * 0.52) * (1.0 - db) * (1.0 - gb) - side * 0.25 * db + guardShRy,
+          side * (0.06 + roarSpread * 0.26) * (1.0 - db) * (1.0 - gb) + side * 0.58 * db + guardShRz
         );
         setLocalChain(
           elId,
-          (-0.08 - Math.max(0, armSwing) * 0.22 - roarSpread * 0.18 - clawGrapple * 0.38 + 0.03 * Math.sin(this.time * 1.9 + side)) * (1.0 - db) - 0.35 * db,
-          0,
-          0
+          (-0.08 - Math.max(0, armSwing) * 0.22 - roarSpread * 0.18 - clawGrapple * 0.38 + 0.03 * Math.sin(this.time * 1.9 + side)) * (1.0 - db) * (1.0 - gb) - 0.35 * db + guardElRx + armFrantic * 0.5,
+          guardElRy,
+          guardElRz
         );
         setLocalChain(
           haId,
-          0.06 + roarSpread * 0.22 + clawGrapple * 0.25 + 0.04 * Math.sin(this.time * 2.3),
-          0,
-          side * 0.06
+          (0.06 + roarSpread * 0.22 + clawGrapple * 0.25 + 0.04 * Math.sin(this.time * 2.3)) * (1.0 - gb) + 0.42 * gb,
+          -side * 0.18 * gb,
+          side * (0.06 + 0.22 * gb)
         );
       }
 
@@ -1843,17 +2166,18 @@
       const spineMat = this.worldMatrices[BONE.SPINE];
       b.chestWorldPos = m4.transformPoint(spineMat, [0, 0.22, 0.58]);
 
-      // Emit Bite Hit Events (Initial Clamp + Savage Head-Rip!)
+      // Emit Bite Hit Events (Heavy Jaw Clamp at 0.50s + Brutal Full-Body Wrench at 0.92s!)
       if (this.bite.active) {
-        if (!this.bite.clampTriggered && this.bite.timer >= 0.33) {
+        if (!this.bite.clampTriggered && this.bite.timer >= 0.50) {
           this.bite.clampTriggered = true;
           combatEvents.biteHits.push({
             pos: v3.add(b.muzzleWorldPos, v3.scale(b.beamDirWorld, 0.28)),
             dir: b.beamDirWorld,
             isRip: false
           });
+          combatEvents.slams.push({ pos: [this.pos[0], groundY + 0.02, this.pos[2]], intensity: 0.95, type: 'heavyStep' });
         }
-        if (!this.bite.ripTriggered && this.bite.timer >= 0.62) {
+        if (!this.bite.ripTriggered && this.bite.timer >= 0.92) {
           this.bite.ripTriggered = true;
           combatEvents.biteHits.push({
             pos: v3.add(b.muzzleWorldPos, v3.scale(b.beamDirWorld, 0.24)),
@@ -1869,7 +2193,7 @@
 
     solveLegIK(legIndex, hipId, kneeId, ankleId, side, bindPoleChar, rawPhase, strideHalf, stompEvents) {
       const db = this.down.blend;
-      const airBlend = clamp(this.pos[1] / 0.65, 0, 1);
+      const airBlend = clamp(Math.max(0, this.pos[1] - this.groundY) / 0.65, 0, 1);
       const sb = this.strideBlend * (1.0 - db) * (1.0 - airBlend * 0.85);
       const t = ((rawPhase / (Math.PI * 2)) % 1 + 1) % 1;
       const stanceRatio = 0.56;
@@ -1887,14 +2211,17 @@
         footPitch = Math.sin(u * Math.PI * 1.35) * 0.28 * (1 - u * 0.65);
       }
 
+      const gl = this.gravLift.blend;
+      const legFranticY = gl * 0.4 * Math.sin(this.time * 16.5 + side * 2.0);
+      const legFranticZ = gl * 0.3 * Math.cos(this.time * 16.5 + side * 2.0);
       const restAnkleChar = this.skeleton.worldPos[ankleId];
       // Tuck feet upward when jumping, or splay naturally backward when collapsed prone!
       const jumpTuckY = airBlend * (0.28 + 0.08 * (side > 0 ? 1 : -1));
       const jumpTuckZ = airBlend * (-0.16 * (side > 0 ? 1 : 0.4));
       const normalCharPos = [
         restAnkleChar[0] + side * 0.02 * sb,
-        this.ankleHeight + liftY * sb + jumpTuckY,
-        restAnkleChar[2] + strideZ * sb + jumpTuckZ
+        this.ankleHeight + liftY * sb + jumpTuckY + legFranticY,
+        restAnkleChar[2] + strideZ * sb + jumpTuckZ + legFranticZ
       ];
       const downCharPos = [
         side * 0.94,
@@ -1912,7 +2239,7 @@
       if (isStance && !this.prevFootDown[legIndex] && sb > 0.22) {
         stompEvents.push({
           side: side > 0 ? 'L' : 'R',
-          pos: [footSoleWorld[0], 0.02, footSoleWorld[2]],
+          pos: [footSoleWorld[0], this.groundY + 0.02, footSoleWorld[2]],
           intensity: clamp(sb, 0.35, 1.0)
         });
       }
@@ -1960,20 +2287,36 @@
       if (b.cooldownLeft > 0) {
         b.cooldownLeft = Math.max(0, b.cooldownLeft - dt);
       }
+      if (this.postBreathEmberTimer > 0) {
+        this.postBreathEmberTimer = Math.max(0, this.postBreathEmberTimer - dt);
+      }
+
+      const computeActiveEmber = () => {
+        if (this.overheatMode || b.previewEmberLock) {
+          const bellowsGust = 0.88 + 0.34 * Math.sin(this.time * 5.8) + 0.16 * Math.sin(this.time * 13.5);
+          return lerp(b.chestEmber, bellowsGust, 1 - Math.exp(-6 * dt));
+        }
+        if (this.postBreathEmberTimer > 0) {
+          const elapsed = 2.00 - this.postBreathEmberTimer;
+          const surgeIn = smoothstep(0.0, 0.15, elapsed);
+          const fadeOut = Math.pow(smoothstep(2.00, 0.45, elapsed), 1.25);
+          const windGust = 0.85 + 0.35 * Math.sin(elapsed * 8.5) + 0.18 * Math.sin(elapsed * 17.5);
+          return surgeIn * fadeOut * windGust * 1.25;
+        }
+        return lerp(b.chestEmber, 0, 1 - Math.exp(-10 * dt));
+      };
 
       if (b.state === 'idle') {
         b.dorsalProgress = 0;
         b.dorsalIntensity = lerp(b.dorsalIntensity, 0, 1 - Math.exp(-8 * dt));
         b.mouthGlow = lerp(b.mouthGlow, 0, 1 - Math.exp(-10 * dt));
         b.beamPower = 0;
+        b.chestEmber = computeActiveEmber();
+        if (b.chestEmber < 0.004) b.chestEmber = 0;
 
-        if (b.previewEmberLock) {
-          const bellowsGust = 0.88 + 0.34 * Math.sin(this.time * 5.8) + 0.16 * Math.sin(this.time * 13.5);
-          b.chestEmber = lerp(b.chestEmber, bellowsGust, 1 - Math.exp(-6 * dt));
+        if (this.overheatMode || b.previewEmberLock) {
           b.jawOpen = lerp(b.jawOpen, 0.56 + 0.04 * Math.sin(this.time * 5.8), 1 - Math.exp(-6 * dt));
         } else {
-          b.chestEmber = lerp(b.chestEmber, 0, 1 - Math.exp(-4.5 * dt));
-          // Crisp parted snarl matching redline mouth opening while lower jaw bottom is sleek & thin!
           b.jawOpen = lerp(b.jawOpen, 0.30 + 0.026 * Math.sin(this.time * 1.65), 1 - Math.exp(-8 * dt));
         }
         return;
@@ -1987,7 +2330,7 @@
         b.dorsalIntensity = smoothstep(0.0, 0.22, u) * (0.88 + 0.18 * Math.sin(b.timer * 28.0));
         b.mouthGlow = smoothstep(0.18, 0.96, u) * (0.85 + 0.15 * Math.sin(b.timer * 34.0));
         b.beamPower = 0;
-        b.chestEmber = lerp(b.chestEmber, 0.08 * u, 1 - Math.exp(-6 * dt));
+        b.chestEmber = computeActiveEmber();
         const preSnap = smoothstep(0.84, 1.0, u);
         b.jawOpen = lerp(0.12 + 0.10 * u, 0.68, preSnap);
 
@@ -2005,13 +2348,15 @@
         b.dorsalIntensity = 1.22 * pulse;
         b.mouthGlow = 1.35 * pulse;
         b.beamPower = ignite * tailOff * pulse;
-        b.chestEmber = smoothstep(0.55, 1.0, u) * 0.55;
+        b.chestEmber = computeActiveEmber();
         b.jawOpen = 0.72 + 0.025 * Math.sin(this.time * 36.0);
 
         if (b.timer >= b.fireDuration) {
           b.state = 'cooling';
           b.timer = 0;
           b.cooldownLeft = this.overheatMode ? 0.62 : 0.95;
+          // Trigger exact 2.0-second post-Atomic-Breath chest red glow!
+          this.postBreathEmberTimer = 2.00;
         }
       } else if (b.state === 'cooling') {
         const u = clamp(b.timer / b.coolDuration, 0, 1);
@@ -2019,11 +2364,7 @@
         b.mouthGlow = Math.pow(1.0 - clamp(u * 3.8, 0, 1), 2.0);
         b.dorsalProgress = 1.25;
         b.dorsalIntensity = Math.pow(1.0 - clamp(u * 1.85, 0, 1), 1.65);
-
-        const surgeIn = smoothstep(0.0, 0.16, u);
-        const smolderOut = this.overheatMode ? Math.max(0.75, Math.pow(1.0 - smoothstep(0.42, 1.0, u), 1.2)) : Math.pow(1.0 - smoothstep(0.42, 1.0, u), 1.45);
-        const windGust = 0.85 + 0.38 * Math.sin(b.timer * 7.5) + 0.18 * Math.sin(b.timer * 17.0);
-        b.chestEmber = surgeIn * smolderOut * windGust * 1.25;
+        b.chestEmber = computeActiveEmber();
         b.jawOpen = lerp(0.68, 0.14, smoothstep(0.28, 0.78, u));
 
         if (b.timer >= b.coolDuration) {
@@ -2031,7 +2372,7 @@
           b.timer = 0;
           b.dorsalIntensity = 0;
           b.mouthGlow = 0;
-          if (!this.overheatMode && !b.previewEmberLock) b.chestEmber = 0;
+          if (!this.overheatMode && !b.previewEmberLock && this.postBreathEmberTimer <= 0) b.chestEmber = 0;
         }
       }
     }

@@ -277,17 +277,26 @@
       return m4.fromBasisPos(bx, upAxis, bz, from);
     };
 
+    // Twist-free sagittal limb alignment: locks bx to character lateral (+X) so bending knee/hock across any angle NEVER flips 180°!
+    const alignLegSeg = (from, to, latRight) => {
+      const upAxis = v3.scale(v3.norm(v3.sub(to, from)), -1);
+      let bz = v3.cross(latRight, upAxis);
+      bz = v3.len(bz) < 1e-4 ? [0, 0, 1] : v3.norm(bz);
+      const bx = v3.norm(v3.cross(upAxis, bz));
+      return m4.fromBasisPos(bx, upAxis, bz, from);
+    };
+
     // Align 3-segment Dinosaur Leg Bind Matrices (HIP->KNEE, KNEE->HOCK, HOCK->FOOT)
     const legPoleL = computePole(BONE.HIP_L, BONE.KNEE_L, BONE.HOCK_L);
     const legPoleR = computePole(BONE.HIP_R, BONE.KNEE_R, BONE.HOCK_R);
-    bindWorld[BONE.HIP_L]  = alignSeg(worldPos[BONE.HIP_L],  worldPos[BONE.KNEE_L], legPoleL);
-    bindWorld[BONE.KNEE_L] = alignSeg(worldPos[BONE.KNEE_L], worldPos[BONE.HOCK_L], legPoleL);
-    bindWorld[BONE.HOCK_L] = alignSeg(worldPos[BONE.HOCK_L], worldPos[BONE.FOOT_L], [0, 0, 1]);
+    bindWorld[BONE.HIP_L]  = alignLegSeg(worldPos[BONE.HIP_L],  worldPos[BONE.KNEE_L], [1, 0, 0]);
+    bindWorld[BONE.KNEE_L] = alignLegSeg(worldPos[BONE.KNEE_L], worldPos[BONE.HOCK_L], [1, 0, 0]);
+    bindWorld[BONE.HOCK_L] = alignLegSeg(worldPos[BONE.HOCK_L], worldPos[BONE.FOOT_L], [1, 0, 0]);
     bindWorld[BONE.FOOT_L] = m4.fromTRS(worldPos[BONE.FOOT_L], 0, 0, 0);
 
-    bindWorld[BONE.HIP_R]  = alignSeg(worldPos[BONE.HIP_R],  worldPos[BONE.KNEE_R], legPoleR);
-    bindWorld[BONE.KNEE_R] = alignSeg(worldPos[BONE.KNEE_R], worldPos[BONE.HOCK_R], legPoleR);
-    bindWorld[BONE.HOCK_R] = alignSeg(worldPos[BONE.HOCK_R], worldPos[BONE.FOOT_R], [0, 0, 1]);
+    bindWorld[BONE.HIP_R]  = alignLegSeg(worldPos[BONE.HIP_R],  worldPos[BONE.KNEE_R], [1, 0, 0]);
+    bindWorld[BONE.KNEE_R] = alignLegSeg(worldPos[BONE.KNEE_R], worldPos[BONE.HOCK_R], [1, 0, 0]);
+    bindWorld[BONE.HOCK_R] = alignLegSeg(worldPos[BONE.HOCK_R], worldPos[BONE.FOOT_R], [1, 0, 0]);
     bindWorld[BONE.FOOT_R] = m4.fromTRS(worldPos[BONE.FOOT_R], 0, 0, 0);
 
     // Align 2-segment Wing-Arm Bind Matrices (SH->EL, EL->WR) + Identity Wrist/Finger Pivots at WR
@@ -567,21 +576,22 @@
     const mb = new MeshBuilder();
 
     // -------------------------------------------------------------------------
-    // 1. FORWARD-PITCHED LEAN ATHLETIC DRAGON TORSO (`0265e540.webp` & `3c3302ec.jpg`!)
-    //    Lean dinosaur-dragon waist -> broad V-flared 3-neck breastplate -> rear-swept golden dorsal spines!
+    // 1. FORWARD-PITCHED LEAN ATHLETIC DRAGON TORSO (Seamless Sacral Twin-Tail Split -> Tapered Trapezius Nape!)
     // -------------------------------------------------------------------------
     const torsoKfs = [
-      { p: [0, 1.18, -0.92], rx: 0.28, ry: 0.26, bp: 0.00 }, // Sacral dual-tail root
-      { p: [0, 1.32, -0.62], rx: 0.39, ry: 0.36, bp: 0.18 }, // Lean athletic dinosaur pelvis (`0265e540.webp`!)
-      { p: [0, 1.52, -0.26], rx: 0.43, ry: 0.39, bp: 0.44 }, // Taut muscular reptile waist & abdomen
-      { p: [0, 1.76, 0.08],  rx: 0.54, ry: 0.46, bp: 0.72 }, // V-flared dragon ribcage
-      { p: [0, 1.94, 0.36],  rx: 0.58, ry: 0.44, bp: 0.92 }, // Sculpted 3-lobed triple-neck pectoral breastplate (`3c3302ec.jpg`!)
-      { p: [0, 2.06, 0.56],  rx: 0.46, ry: 0.32, bp: 1.00 }  // Triple-clavicle collar merging into 3 necks
+      { p: [0, 1.05, -1.06], rx: 0.14, ry: 0.10, bp: 0.00 }, // Tapered sacral tip tucked cleanly inside twin-tail divergence!
+      { p: [0, 1.21, -0.84], rx: 0.29, ry: 0.23, bp: 0.08 }, // Smoothly sloping bilobed sacral croup (zero flat butt shelf!)
+      { p: [0, 1.34, -0.60], rx: 0.39, ry: 0.35, bp: 0.20 }, // Lean athletic dinosaur pelvis
+      { p: [0, 1.53, -0.25], rx: 0.44, ry: 0.40, bp: 0.45 }, // Taut muscular reptile waist & abdomen
+      { p: [0, 1.73, 0.05],  rx: 0.51, ry: 0.405, bp: 0.74 }, // Broad V-flared dragon ribcage & sternal keel
+      { p: [0, 1.89, 0.24],  rx: 0.47, ry: 0.34,  bp: 0.90 }, // Smoothly rounded shoulder-girdle & pectoral collar
+      { p: [0, 2.04, 0.40],  rx: 0.35, ry: 0.24, bp: 0.97 }, // Rounded trapezius shoulder-slope (zero flat horizontal back roof!)
+      { p: [0, 2.16, 0.52],  rx: 0.21, ry: 0.13, bp: 1.00 }  // Tapered nape core completely enveloped inside the 3 neck bases!
     ];
     const torsoChain = [BONE.PELVIS, BONE.PELVIS, BONE.CHEST, BONE.CHEST];
     const torsoStations = [];
-    for (let i = 0; i <= 24; i++) {
-      const u = i / 24;
+    for (let i = 0; i <= 30; i++) {
+      const u = i / 30;
       const pos = catmullVec3(torsoKfs.map((k) => k.p), u);
       const f = u * (torsoKfs.length - 1);
       const i0 = Math.min(torsoKfs.length - 2, Math.floor(f));
@@ -600,13 +610,19 @@
         shapeFn: (th, lx, ly) => {
           const ct = Math.cos(th), stSin = Math.sin(th);
           const ventralMask = smoothstep(-0.20, -0.88, stSin);
-          const scuteWave = ventralMask * Math.sin(u * 68.0) * 0.012;
-          const triChest = Math.exp(-Math.pow((u - 0.82) / 0.18, 2)) * ventralMask * Math.cos(ct * 6.0) * 0.032;
-          const dorsalKeel = smoothstep(0.55, 1.0, stSin) * 0.038;
+          const scuteWave = ventralMask * Math.sin(u * 74.0) * 0.011;
+          const triChest = Math.exp(-Math.pow((u - 0.76) / 0.16, 2)) * ventralMask * Math.cos(ct * 6.0) * 0.026;
+          // Smooth dorsal keel along mid-back, fading out cleanly into sacral split (u<0.18) & trapezius nape (u>0.82)
+          const keelEnv = smoothstep(0.10, 0.28, u) * (1.0 - smoothstep(0.76, 0.94, u));
+          const dorsalKeel = smoothstep(0.55, 1.0, stSin) * 0.034 * keelEnv;
+          // Subtle median sacral furrow at lower croup (u < 0.24) so the lower back flows naturally into the 2 tails!
+          const sacralSplit = (1.0 - smoothstep(0.02, 0.24, u)) * Math.exp(-Math.pow(ct / 0.28, 2)) * 0.036;
+          // Ribcage latissimus flare peaks across mid-chest (u ~ 0.68) and tapers smoothly inward at top shoulders (u > 0.80) so zero boxy corner!
+          const latBell = smoothstep(0.30, 0.68, u) * (1.0 - smoothstep(0.76, 0.96, u));
 
-          const modLx = lx * (1.0 + 0.14 * Math.pow(Math.abs(ct), 1.35) * smoothstep(0.35, 0.92, u));
-          const modLy = ly + dorsalKeel - triChest - scuteWave;
-          const isScute = ventralMask > 0.48;
+          const modLx = lx * (1.0 + 0.13 * Math.pow(Math.abs(ct), 1.35) * latBell);
+          const modLy = (ly + dorsalKeel - triChest - scuteWave) * (1.0 - sacralSplit);
+          const isScute = ventralMask > 0.48 && u > 0.14;
           return {
             lx: modLx,
             ly: modLy,
@@ -618,7 +634,7 @@
         }
       });
     }
-    mb.addLoft(torsoStations, 26, true, true);
+    mb.addLoft(torsoStations, 28, true, true);
 
     // Sleek Rear-Swept Golden Dorsal & Shoulder Dragon Spines (`0265e540.webp` & `766778b2.jpg`!)
     const backSpines = [
@@ -645,75 +661,93 @@
     // -------------------------------------------------------------------------
     const neckConfigs = [
       {
-        chain: [BONE.CHEST, BONE.NECK_C0, BONE.NECK_C1, BONE.NECK_C2, BONE.NECK_C3, BONE.NECK_C4, BONE.HEAD_C],
+        chain: [BONE.CHEST, BONE.CHEST, BONE.NECK_C0, BONE.NECK_C1, BONE.NECK_C2, BONE.NECK_C3, BONE.NECK_C4, BONE.HEAD_C],
         headBone: BONE.HEAD_C,
         jawBone: BONE.JAW_C,
-        baseAnchor: [0, 1.96, 0.38],
-        baseR: 0.205,
+        rootDeep: [0, 1.66, 0.06],
+        collarMid: [0, 1.88, 0.30],
+        baseR: 0.215,
         topR: 0.124,
         hornScale: 1.10,
-        headYaw: 0.0
+        headYaw: 0.0,
+        sideSign: 0
       },
       {
-        chain: [BONE.CHEST, BONE.NECK_L0, BONE.NECK_L1, BONE.NECK_L2, BONE.NECK_L3, BONE.NECK_L4, BONE.HEAD_L],
+        chain: [BONE.CHEST, BONE.CHEST, BONE.NECK_L0, BONE.NECK_L1, BONE.NECK_L2, BONE.NECK_L3, BONE.NECK_L4, BONE.HEAD_L],
         headBone: BONE.HEAD_L,
         jawBone: BONE.JAW_L,
-        baseAnchor: [0.25, 1.88, 0.32],
-        baseR: 0.190,
+        rootDeep: [0.22, 1.64, 0.04],
+        collarMid: [0.245, 1.84, 0.27],
+        baseR: 0.198,
         topR: 0.116,
         hornScale: 1.00,
-        headYaw: 0.16
+        headYaw: 0.16,
+        sideSign: 1
       },
       {
-        chain: [BONE.CHEST, BONE.NECK_R0, BONE.NECK_R1, BONE.NECK_R2, BONE.NECK_R3, BONE.NECK_R4, BONE.HEAD_R],
+        chain: [BONE.CHEST, BONE.CHEST, BONE.NECK_R0, BONE.NECK_R1, BONE.NECK_R2, BONE.NECK_R3, BONE.NECK_R4, BONE.HEAD_R],
         headBone: BONE.HEAD_R,
         jawBone: BONE.JAW_R,
-        baseAnchor: [-0.25, 1.88, 0.32],
-        baseR: 0.190,
+        rootDeep: [-0.22, 1.64, 0.04],
+        collarMid: [-0.245, 1.84, 0.27],
+        baseR: 0.198,
         topR: 0.116,
         hornScale: 1.00,
-        headYaw: -0.16
+        headYaw: -0.16,
+        sideSign: -1
       }
     ];
 
     for (let nIdx = 0; nIdx < neckConfigs.length; nIdx++) {
       const cfg = neckConfigs[nIdx];
       const ctrlPts = [
-        cfg.baseAnchor,
-        wp[cfg.chain[1]],
+        cfg.rootDeep,
+        cfg.collarMid,
         wp[cfg.chain[2]],
         wp[cfg.chain[3]],
         wp[cfg.chain[4]],
         wp[cfg.chain[5]],
-        v3.lerp(wp[cfg.chain[5]], wp[cfg.headBone], 0.85)
+        wp[cfg.chain[6]],
+        v3.lerp(wp[cfg.chain[6]], wp[cfg.headBone], 0.85)
       ];
 
       const neckStations = [];
-      const neckSub = 26;
+      const neckSub = 32;
       for (let i = 0; i <= neckSub; i++) {
         const u = i / neckSub;
         const c = catmullVec3(ctrlPts, u);
-        const r = lerp(cfg.baseR, cfg.topR, Math.pow(u, 0.78));
-        const sk = chainSkinWeights(cfg.chain, u * 0.94);
+        // Smooth 360-degree muscular merge: BOTH ventral breastplate AND dorsal trapezius upper-back!
+        const rootTuck = smoothstep(0.0, 0.12, u);
+        const collarFlare = Math.pow(1.0 - smoothstep(0.06, 0.36, u), 1.75) * rootTuck;
+        const dorsalCollar = Math.pow(1.0 - smoothstep(0.05, 0.42, u), 1.65) * rootTuck;
+        const rBase = lerp(cfg.baseR, cfg.topR, Math.pow(clamp((u - 0.14) / 0.86, 0, 1), 0.78));
+        const r = rBase * (0.56 + 0.44 * rootTuck);
+        const sk = chainSkinWeights(cfg.chain, u * 0.95);
 
         neckStations.push({
           center: c,
-          rx: r * 0.96,
-          ry: r * 1.06,
+          rx: r * 0.96 + collarFlare * (cfg.sideSign === 0 ? 0.090 : 0.095),
+          ry: r * 1.06 + collarFlare * 0.105,
           up: [0, 0, -1],
           j4: sk.j4,
           w4: sk.w4,
           shapeFn: (th, lx, ly) => {
             const ct = Math.cos(th), stSin = Math.sin(th);
             const throatMask = smoothstep(-0.18, -0.85, stSin);
-            const segRing = Math.sin(u * 88.0) * 0.006;
-            const scutePlate = throatMask * Math.sin(u * 96.0) * 0.012;
-            const lateralGroove = Math.exp(-Math.pow((stSin + 0.15) / 0.22, 2)) * 0.016 * (r / 0.19);
-            const modLx = lx + ct * segRing - Math.sign(ct) * lateralGroove;
-            const modLy = ly + stSin * segRing - scutePlate;
+            const segRing = Math.sin(u * 96.0) * 0.0055;
+            const scutePlate = throatMask * Math.sin(u * 104.0) * 0.0125;
+            const lateralGroove = Math.exp(-Math.pow((stSin + 0.12) / 0.22, 2)) * 0.014 * (r / 0.19) * (1.0 - dorsalCollar * 0.75);
+            const scuteFlankCord = Math.exp(-Math.pow((stSin + 0.42) / 0.16, 2)) * (0.010 + 0.014 * collarFlare);
+            // Ventral breastplate sweep (stSin < 0 -> +Z) AND Dorsal Trapezius sweep into upper back (stSin > 0 -> -Z)!
+            const ventralFlare = smoothstep(0.08, -0.96, stSin) * collarFlare * 0.068;
+            const dorsalFlare = smoothstep(-0.08, 0.96, stSin) * dorsalCollar * 0.142;
+            const outerTrapFlare = cfg.sideSign !== 0 ? Math.max(0, ct * cfg.sideSign) * dorsalCollar * 0.072 : 0.0;
 
-            const isScute = throatMask > 0.45;
-            const chargeOrder = lerp(0.12, 0.98, u);
+            const modLx = lx + ct * segRing - Math.sign(ct) * lateralGroove + Math.sign(ct) * scuteFlankCord + cfg.sideSign * outerTrapFlare;
+            const modLy = ly + stSin * segRing - scutePlate - ventralFlare + dorsalFlare;
+
+            const isScute = throatMask > 0.44;
+            const chargeOrder = lerp(0.08, 0.98, u);
             return {
               lx: modLx,
               ly: modLy,
@@ -725,23 +759,23 @@
           }
         });
 
-        // Golden Dorsal Neck Spines along the BACK (-Z) crest of each S-neck
-        if (i >= 2 && i <= neckSub - 2 && i % 2 === 0) {
-          const cPrev = catmullVec3(ctrlPts, Math.max(0, u - 0.04));
-          const cNext = catmullVec3(ctrlPts, Math.min(1, u + 0.04));
+        // Golden Dorsal Neck Spines along the BACK (-Z) crest of each S-neck (start cleanly above collar merge!)
+        if (i >= 7 && i <= neckSub - 2 && i % 2 === 1) {
+          const cPrev = catmullVec3(ctrlPts, Math.max(0, u - 0.035));
+          const cNext = catmullVec3(ctrlPts, Math.min(1, u + 0.035));
           const tan = v3.norm(v3.sub(cNext, cPrev));
           const backDir = v3.norm(v3.cross(tan, [1, 0, 0]));
           const spRoot = v3.add(c, v3.scale(backDir, r * 0.84));
           const spDir = v3.norm(v3.add(backDir, v3.scale(tan, 0.38)));
           const hookBend = v3.scale(tan, -0.22);
-          const spLen = lerp(0.11, 0.055, u) * (i % 4 === 0 ? 1.12 : 0.90);
+          const spLen = lerp(0.11, 0.055, (u - 0.20) / 0.80) * (i % 4 === 1 ? 1.12 : 0.90);
           addCurvedHorn(mb, spRoot, spDir, hookBend, spLen, r * 0.15, 5, MAT.HORN_CLAW, sk.j4, sk.w4, 5, { aspectY: 1.38, p2: 0.25 });
         }
       }
-      mb.addLoft(neckStations, 18, true, false);
+      mb.addLoft(neckStations, 20, true, false);
 
       // Build Broad Fierce Golden Dragon Head with Curved Crescent/Lyre Crown Horns (`3c3302ec.jpg`!)
-      buildDragonHead(mb, wp[cfg.headBone], wp[cfg.jawBone], cfg.headBone, cfg.jawBone, cfg.chain[5], cfg.hornScale);
+      buildDragonHead(mb, wp[cfg.headBone], wp[cfg.jawBone], cfg.headBone, cfg.jawBone, cfg.chain[6], cfg.hornScale);
     }
 
     // -------------------------------------------------------------------------
@@ -759,13 +793,12 @@
       const f3Id = side > 0 ? BONE.WING_F3_L : BONE.WING_F3_R;
 
       const SH = wp[shId], EL = wp[elId], WR = wp[wrId];
-      const shRoot = v3.lerp(wp[BONE.CHEST], SH, 0.52);
-
-      // Muscular Scaled Wing-Arm (Shoulder -> Elbow -> Wrist)
+      // Muscular Scaled Wing-Arm with Smooth Deltoid-Scapular Shoulder Root Merge
+      const shDeep = v3.lerp(wp[BONE.CHEST], SH, 0.36);
       const armChain = [BONE.CHEST, shId, shId, elId, elId, wrId];
       const armPts = [
-        { p: shRoot,                 rx: 0.22, ry: 0.24, bp: 0.06 },
-        { p: SH,                     rx: 0.20, ry: 0.22, bp: 0.24 },
+        { p: [shDeep[0], shDeep[1] - 0.04, shDeep[2] - 0.02], rx: 0.26, ry: 0.28, bp: 0.04 },
+        { p: SH,                     rx: 0.21, ry: 0.23, bp: 0.24 },
         { p: v3.lerp(SH, EL, 0.50),  rx: 0.16, ry: 0.18, bp: 0.38 },
         { p: EL,                     rx: 0.14, ry: 0.16, bp: 0.56 },
         { p: v3.lerp(EL, WR, 0.52),  rx: 0.11, ry: 0.12, bp: 0.76 },
@@ -788,18 +821,22 @@
         addCurvedHorn(mb, cBase, [Math.sin(cYaw) * 0.85, -0.45, Math.cos(cYaw) * 0.85], [0, -0.10, 0.04], kc.len, kc.r, 6, MAT.HORN_CLAW, [wrId, 0, 0, 0], [1, 0, 0, 0], 5, { p2: 0.88 });
       }
 
-      // 6 Scalloped Dragon Wing Rays + Flank Attachment:
-      //   Rays 0..3: Driven by individual fanning finger bones `f0Id..f3Id`!
-      //   Ray 4: Sub-forearm mid-wing ray
-      //   Ray 5: Elbow inner wing ray
-      //   Ray 6: Body flank attachment
+      // 7 Scalloped Dragon Wing Rays + Continuous Forearm/Upper-Arm/Flank Seam Attachment:
+      //   Rays 0..3: Driven by individual fanning finger bones `f0Id..f3Id`, rooted at `WR`!
+      //   Ray 4: Mid-forearm wing ray (`0.5 WR + 0.5 EL`), locked 100% to `elId` at root!
+      //   Ray 5: Elbow wing ray (`EL`), locked 100% to `elId/shId` at elbow joint!
+      //   Ray 6: Mid-upper-arm wing ray (`0.5 EL + 0.5 SH`), locked 100% to `shId` at root!
+      //   Ray 7 (`flankRay`): Runs continuously from `SH` socket down torso flank (`CHEST -> PELVIS`)!
+      const midFore = v3.lerp(WR, EL, 0.50);
+      const midUpper = v3.lerp(EL, SH, 0.52);
       const rayDefs = [
-        { root: WR,                    tip: [side * 3.56, 4.46, -0.22], bow: [side * 0.12, 0.26, -0.04], r0: 0.048, r1: 0.016, claw: 0.28, bA: f0Id, bB: wrId },
-        { root: WR,                    tip: [side * 4.58, 3.58, -0.34], bow: [side * 0.18, 0.20, -0.08], r0: 0.046, r1: 0.015, claw: 0.28, bA: f1Id, bB: wrId },
-        { root: WR,                    tip: [side * 4.42, 2.38, -0.42], bow: [side * 0.16, 0.12, -0.10], r0: 0.042, r1: 0.014, claw: 0.26, bA: f2Id, bB: wrId },
-        { root: WR,                    tip: [side * 3.64, 1.38, -0.44], bow: [side * 0.10, 0.06, -0.10], r0: 0.038, r1: 0.013, claw: 0.24, bA: f3Id, bB: wrId },
-        { root: v3.lerp(WR, EL, 0.55), tip: [side * 2.52, 0.96, -0.44], bow: [side * 0.06, 0.02, -0.06], r0: 0.032, r1: 0.012, claw: 0.20, bA: f3Id, bB: elId, mixB: 0.52 },
-        { root: EL,                    tip: [side * 1.48, 0.92, -0.52], bow: [side * 0.02, 0.00, -0.04], r0: 0.028, r1: 0.011, claw: 0.16, bA: elId, bB: BONE.CHEST, mixB: 0.22 }
+        { root: WR,       tip: [side * 3.56, 4.46, -0.22], bow: [side * 0.12, 0.26, -0.04], r0: 0.048, r1: 0.016, claw: 0.28, rootJ: elId, tipJ4: [f0Id, elId, 0, 0], tipW4: [1, 0, 0, 0] },
+        { root: WR,       tip: [side * 4.58, 3.58, -0.34], bow: [side * 0.18, 0.20, -0.08], r0: 0.046, r1: 0.015, claw: 0.28, rootJ: elId, tipJ4: [f1Id, elId, 0, 0], tipW4: [1, 0, 0, 0] },
+        { root: WR,       tip: [side * 4.42, 2.38, -0.42], bow: [side * 0.16, 0.12, -0.10], r0: 0.042, r1: 0.014, claw: 0.26, rootJ: elId, tipJ4: [f2Id, elId, 0, 0], tipW4: [1, 0, 0, 0] },
+        { root: WR,       tip: [side * 3.64, 1.38, -0.44], bow: [side * 0.10, 0.06, -0.10], r0: 0.038, r1: 0.013, claw: 0.24, rootJ: elId, tipJ4: [f3Id, elId, 0, 0], tipW4: [1, 0, 0, 0] },
+        { root: midFore,  tip: [side * 2.68, 1.04, -0.46], bow: [side * 0.06, 0.02, -0.06], r0: 0.032, r1: 0.012, claw: 0.20, rootJ: elId, tipJ4: [f3Id, elId, 0, 0], tipW4: [0.54, 0.46, 0, 0] },
+        { root: EL,       tip: [side * 1.82, 0.98, -0.50], bow: [side * 0.03, 0.00, -0.05], r0: 0.028, r1: 0.011, claw: 0.16, rootJ: elId, tipJ4: [elId, shId, BONE.CHEST, 0], tipW4: [0.46, 0.36, 0.18, 0] },
+        { root: midUpper, tip: [side * 1.12, 1.06, -0.54], bow: [side * 0.01, 0.00, -0.04], r0: 0.024, r1: 0.010, claw: 0.00, rootJ: shId, tipJ4: [shId, BONE.CHEST, BONE.PELVIS, 0], tipW4: [0.52, 0.34, 0.14, 0] }
       ];
 
       const segsAlongRay = 9;
@@ -813,9 +850,17 @@
         for (let s = 0; s <= segsAlongRay; s++) {
           const u = s / segsAlongRay;
           const p = v3.add(v3.lerp(rd.root, rd.tip, u), v3.scale(rd.bow, Math.sin(u * Math.PI)));
-          const wA = rd.mixB !== undefined ? (1.0 - rd.mixB) * smoothstep(0.05, 0.85, u) : smoothstep(0.04, 0.35, u);
-          const j4 = [rd.bA, rd.bB, 0, 0];
-          const w4 = [wA, 1.0 - wA, 0, 0];
+          // At u = 0, lock 100% to rd.rootJ (buried dead-center inside forearm `elId` or upper-arm `shId`!), then blend smoothly outward!
+          const tipBlend = rIdx <= 3 ? smoothstep(0.02, 0.28, u) : smoothstep(0.04, 0.78, u);
+          const j4 = [rd.rootJ, rd.tipJ4[0], rd.tipJ4[1], rd.tipJ4[2]];
+          const w4 = [
+            1.0 - tipBlend,
+            tipBlend * rd.tipW4[0],
+            tipBlend * rd.tipW4[1],
+            tipBlend * rd.tipW4[2]
+          ];
+          const wSum = (w4[0] + w4[1] + w4[2] + w4[3]) || 1.0;
+          w4[0] /= wSum; w4[1] /= wSum; w4[2] /= wSum; w4[3] /= wSum;
 
           pts.push({ p, j4, w4 });
           const ribR = lerp(rd.r0, rd.r1, Math.pow(u, 0.82));
@@ -831,35 +876,40 @@
             w4
           });
         }
-        mb.addLoft(ribStations, 7, true, true);
+        if (rd.claw > 0.01) {
+          mb.addLoft(ribStations, 7, true, true);
+          const dirTip = v3.norm(v3.sub(pts[segsAlongRay].p, pts[segsAlongRay - 1].p));
+          addCurvedHorn(
+            mb,
+            rd.tip,
+            dirTip,
+            [side * 0.04, -0.08, -0.04],
+            rd.claw,
+            rd.r1 * 1.15,
+            5,
+            MAT.HORN_CLAW,
+            pts[segsAlongRay].j4,
+            pts[segsAlongRay].w4,
+            5,
+            { p2: 0.88 }
+          );
+        }
         raySamples.push(pts);
-
-        const dirTip = v3.norm(v3.sub(pts[segsAlongRay].p, pts[segsAlongRay - 1].p));
-        addCurvedHorn(
-          mb,
-          rd.tip,
-          dirTip,
-          [side * 0.04, -0.08, -0.04],
-          rd.claw,
-          rd.r1 * 1.15,
-          5,
-          MAT.HORN_CLAW,
-          pts[segsAlongRay].j4,
-          pts[segsAlongRay].w4,
-          5,
-          { p2: 0.88 }
-        );
       }
 
-      // Flank Anchor Ray along torso side
+      // Flank Anchor Ray: starts directly inside Shoulder `SH` (`100% shId` at s=0 so upper-arm seam `EL->SH` is 100% watertight!)
+      // and runs deep inside the torso side down to the lower flank/hip!
       const flankRay = [];
       for (let s = 0; s <= segsAlongRay; s++) {
         const u = s / segsAlongRay;
-        const p = v3.lerp([side * 0.44, 1.84, 0.04], [side * 0.34, 1.32, -0.62], u);
+        const torsoAnchor = v3.lerp([side * 0.36, 1.88, 0.12], [side * 0.30, 1.28, -0.60], u);
+        const p = v3.lerp(SH, torsoAnchor, smoothstep(0.0, 0.22, u));
+        const shLock = 1.0 - smoothstep(0.0, 0.32, u);
+        const bodyBlend = 1.0 - shLock;
         flankRay.push({
           p,
-          j4: [BONE.CHEST, BONE.PELVIS, elId, 0],
-          w4: [(1 - u) * 0.8, u * 0.8, 0.2, 0]
+          j4: [shId, BONE.CHEST, BONE.PELVIS, 0],
+          w4: [shLock, bodyBlend * (1.0 - u * 0.85), bodyBlend * (u * 0.85), 0]
         });
       }
       raySamples.push(flankRay);
@@ -869,6 +919,10 @@
       for (let w = 0; w < raySamples.length - 1; w++) {
         const rayA = raySamples[w];
         const rayB = raySamples[w + 1];
+        // Enforce exact rigid bone-axis lock along the arm seam (s = 0):
+        //   w <= 4 (`WR -> midFore -> EL`): s=0 lies directly inside forearm `elId`!
+        //   w >= 5 (`EL -> midUpper -> SH`): s=0 lies directly inside upper-arm `shId`!
+        const seamBone = (w <= 4) ? elId : shId;
 
         for (const faceSign of [1, -1]) {
           const grid = [];
@@ -878,10 +932,12 @@
             for (let k = 0; k <= subWeb; k++) {
               const v = k / subWeb;
               const baseP = v3.lerp(rayA[s].p, rayB[s].p, v);
-              const scallop = Math.sin(v * Math.PI) * Math.pow(u, 2.2) * 0.25;
+              const scallopScale = w >= 5 ? 0.14 : 0.24;
+              const scallop = Math.sin(v * Math.PI) * Math.pow(u, 2.2) * scallopScale;
               const rootMid = v3.lerp(rayA[0].p, rayB[0].p, v);
-              const inwardDir = v3.norm(v3.sub(rootMid, baseP));
-              const camberZ = -Math.sin(v * Math.PI) * Math.sin(u * Math.PI) * 0.08 + faceSign * 0.008;
+              const rawInward = v3.sub(rootMid, baseP);
+              const inwardDir = v3.len(rawInward) > 1e-4 ? v3.norm(rawInward) : [0, 1, 0];
+              const camberZ = -Math.sin(v * Math.PI) * Math.sin(u * Math.PI) * 0.075 + faceSign * 0.008;
 
               const p = [
                 baseP[0] + inwardDir[0] * scallop,
@@ -889,14 +945,30 @@
                 baseP[2] + inwardDir[2] * scallop + camberZ
               ];
 
-              // Smooth 4-bone skin weight blend across web so membrane folds & fans seamlessly!
-              const j4 = [rayA[s].j4[0], rayB[s].j4[0], rayA[s].j4[1], rayB[s].j4[1]];
-              const w4 = [
-                (1 - v) * rayA[s].w4[0],
-                v * rayB[s].w4[0],
-                (1 - v) * rayA[s].w4[1],
-                v * rayB[s].w4[1]
-              ];
+              // Exact 8-candidate bone weight merge & top-4 normalization so zero weight loss or tearing!
+              let j4, w4;
+              if (s === 0) {
+                j4 = [seamBone, 0, 0, 0];
+                w4 = [1.0, 0.0, 0.0, 0.0];
+              } else {
+                const mapW = new Map();
+                for (let idx = 0; idx < 4; idx++) {
+                  const wA = (1 - v) * rayA[s].w4[idx];
+                  if (wA > 1e-4) mapW.set(rayA[s].j4[idx], (mapW.get(rayA[s].j4[idx]) || 0) + wA);
+                  const wB = v * rayB[s].w4[idx];
+                  if (wB > 1e-4) mapW.set(rayB[s].j4[idx], (mapW.get(rayB[s].j4[idx]) || 0) + wB);
+                }
+                const sorted = Array.from(mapW.entries()).sort((a, b) => b[1] - a[1]).slice(0, 4);
+                let tot = 0;
+                for (const item of sorted) tot += item[1];
+                tot = tot || 1.0;
+                j4 = [0, 0, 0, 0];
+                w4 = [0, 0, 0, 0];
+                for (let idx = 0; idx < sorted.length; idx++) {
+                  j4[idx] = sorted[idx][0];
+                  w4[idx] = sorted[idx][1] / tot;
+                }
+              }
               row.push(mb.addVertex(p, MAT.WING_MEMBRANE, Math.sin(v * Math.PI), u, j4, w4));
             }
             grid.push(row);
@@ -928,37 +1000,50 @@
 
       const H = wp[hipId], K = wp[kneeId], HK = wp[hockId], FT = wp[footId];
       const hipRoot = v3.lerp(wp[BONE.PELVIS], H, 0.45);
-      const legChain = [BONE.PELVIS, hipId, hipId, kneeId, kneeId, hockId, hockId, footId];
 
+      const kFillet = v3.lerp(K, v3.lerp(v3.lerp(H, K, 0.82), v3.lerp(K, HK, 0.18), 0.5), 0.42);
+      const hkFillet = v3.lerp(HK, v3.lerp(v3.lerp(K, HK, 0.82), v3.lerp(HK, FT, 0.18), 0.5), 0.38);
+
+      // Multi-ring filleted dinosaur leg with explicit smooth joint weights & twist-free sagittal ring frames!
       const legPts = [
-        { p: hipRoot,                rx: 0.25, ry: 0.30, bp: 0.06 }, // Muscular pelvic-hip junction
-        { p: H,                      rx: 0.29, ry: 0.35, bp: 0.18 }, // Heavy dinosaur thigh root
-        { p: v3.lerp(H, K, 0.52),    rx: 0.26, ry: 0.31, bp: 0.28 }, // Forward-reaching scaly femur (`0265e540.webp`!)
-        { p: K,                      rx: 0.19, ry: 0.22, bp: 0.42 }, // Prominent forward dinosaur knee!
-        { p: v3.lerp(K, HK, 0.50),   rx: 0.17, ry: 0.20, bp: 0.56 }, // Backward-angled muscular calf/tibia
-        { p: HK,                     rx: 0.13, ry: 0.15, bp: 0.72 }, // Elevated dinosaur hock/ankle joint (`y = 0.46`)!
-        { p: v3.lerp(HK, FT, 0.52),  rx: 0.11, ry: 0.12, bp: 0.86 }, // Forward-sloping avian/dinosaur tarsometatarsus!
-        { p: FT,                     rx: 0.11, ry: 0.10, bp: 0.98 }  // Grounded digitigrade foot pad
+        { p: hipRoot,                rx: 0.25,  ry: 0.30,  j4: [BONE.PELVIS, hipId, 0, 0], w4: [0.62, 0.38, 0, 0] },
+        { p: H,                      rx: 0.29,  ry: 0.35,  j4: [hipId, BONE.PELVIS, 0, 0], w4: [0.76, 0.24, 0, 0] },
+        { p: v3.lerp(H, K, 0.44),    rx: 0.26,  ry: 0.31,  j4: [hipId, BONE.PELVIS, 0, 0], w4: [0.96, 0.04, 0, 0] },
+        { p: v3.lerp(H, K, 0.76),    rx: 0.215, ry: 0.25,  j4: [hipId, kneeId, 0, 0],      w4: [0.84, 0.16, 0, 0] },
+        { p: v3.lerp(H, K, 0.90),    rx: 0.196, ry: 0.222, j4: [hipId, kneeId, 0, 0],      w4: [0.68, 0.32, 0, 0] },
+        { p: kFillet,                rx: 0.184, ry: 0.205, j4: [hipId, kneeId, 0, 0],      w4: [0.50, 0.50, 0, 0] }, // Smoothly rounded patellar arc!
+        { p: v3.lerp(K, HK, 0.12),   rx: 0.178, ry: 0.198, j4: [kneeId, hipId, 0, 0],      w4: [0.70, 0.30, 0, 0] },
+        { p: v3.lerp(K, HK, 0.28),   rx: 0.172, ry: 0.194, j4: [kneeId, hipId, 0, 0],      w4: [0.88, 0.12, 0, 0] },
+        { p: v3.lerp(K, HK, 0.56),   rx: 0.162, ry: 0.184, j4: [kneeId, hockId, 0, 0],     w4: [0.92, 0.08, 0, 0] },
+        { p: v3.lerp(K, HK, 0.84),   rx: 0.140, ry: 0.156, j4: [kneeId, hockId, 0, 0],     w4: [0.72, 0.28, 0, 0] },
+        { p: hkFillet,               rx: 0.128, ry: 0.142, j4: [kneeId, hockId, 0, 0],     w4: [0.46, 0.54, 0, 0] }, // Smoothly rounded calcaneal hock!
+        { p: v3.lerp(HK, FT, 0.20),  rx: 0.118, ry: 0.128, j4: [hockId, kneeId, 0, 0],     w4: [0.82, 0.18, 0, 0] },
+        { p: v3.lerp(HK, FT, 0.58),  rx: 0.110, ry: 0.116, j4: [hockId, footId, 0, 0],     w4: [0.86, 0.14, 0, 0] },
+        { p: FT,                     rx: 0.110, ry: 0.100, j4: [footId, hockId, 0, 0],     w4: [0.78, 0.22, 0, 0] }
       ];
 
       mb.addLoft(legPts.map((st, idx) => {
         const u = idx / (legPts.length - 1);
-        const sk = chainSkinWeights(legChain, st.bp);
+        const pPrev = legPts[Math.max(0, idx - 1)].p;
+        const pNext = legPts[Math.min(legPts.length - 1, idx + 1)].p;
+        const tan = v3.norm(v3.sub(pNext, pPrev));
+        // Sagittal anterior normal `tan × [1, 0, 0]` keeps Bx strictly lateral (+X) on every ring with zero Z-bend twist!
+        const sagUp = v3.norm(v3.cross(tan, [1, 0, 0]));
         return {
           center: st.p,
           rx: st.rx,
           ry: st.ry,
-          up: [side * 0.22, 0.65, 0.72],
-          j4: sk.j4,
-          w4: sk.w4,
+          up: sagUp,
+          j4: st.j4,
+          w4: st.w4,
           shapeFn: (th, lx, ly) => {
             const stSin = Math.sin(th);
-            // Transverse dinosaur scute ridges along knee & shin (`0265e540.webp` bottom!)
-            const dinoScute = stSin > 0.25 ? Math.sin(u * 85.0) * 0.013 : 0;
+            // Transverse dinosaur scute ridges along anterior knee & shin
+            const dinoScute = stSin > 0.25 ? Math.sin(u * 85.0) * 0.011 : 0;
             return { lx, ly: ly + dinoScute, lz: 0, mat: MAT.GOLD_SCALE, p1: 0, p2: 1.0 + dinoScute * 7.0 };
           }
         };
-      }), 16, true, true);
+      }), 18, true, true);
 
       // Splayed Dinosaur Foot Pad + 3 Forward Hooked Talons + Inner-Rear Hallux Dewclaw
       const footYaw = side * 0.26;
@@ -997,13 +1082,14 @@
     }
 
     // -------------------------------------------------------------------------
-    // 5. TWIN WHIP TAILS WITH SPIKED BARBED CLUBS (`766778b2.jpg` & `8bfe5313.jpg`!)
+    // 5. TWIN WHIP TAILS WITH SEAMLESS SACRAL-GLUTEAL PELVIC MERGE & SPIKED BARBED CLUBS!
     // -------------------------------------------------------------------------
     for (const side of [1, -1]) {
       const tBase = side > 0 ? BONE.TAIL_L0 : BONE.TAIL_R0;
-      const tailChain = [BONE.PELVIS, tBase, tBase + 1, tBase + 2, tBase + 3, tBase + 4, tBase + 5];
+      const tailChain = [BONE.PELVIS, BONE.PELVIS, tBase, tBase + 1, tBase + 2, tBase + 3, tBase + 4, tBase + 5];
       const ctrlPts = [
-        [side * 0.14, 1.24, -0.82],
+        [side * 0.11, 1.40, -0.50],  // Deep lumbar-pelvic muscle anchor inside lower back
+        [side * 0.145, 1.28, -0.78], // Smooth sacral-gluteal slope merging lower back into twin tails!
         wp[tBase],
         wp[tBase + 1],
         wp[tBase + 2],
@@ -1013,36 +1099,44 @@
       ];
 
       const tailStations = [];
-      const tailSub = 30;
+      const tailSub = 36;
       for (let i = 0; i <= tailSub; i++) {
         const u = i / tailSub;
         const c = catmullVec3(ctrlPts, u);
-        const clubEnv = Math.exp(-Math.pow((u - 0.88) / 0.08, 2));
-        const r = lerp(0.165, 0.038, Math.pow(u, 0.72)) + clubEnv * 0.042;
+        const rootTuck = smoothstep(0.0, 0.10, u);
+        const sacralFlare = Math.pow(1.0 - smoothstep(0.05, 0.34, u), 1.70) * rootTuck;
+        const uShaft = clamp((u - 0.14) / 0.86, 0, 1);
+        const clubEnv = Math.exp(-Math.pow((uShaft - 0.88) / 0.08, 2));
+        const rShaft = lerp(0.172, 0.038, Math.pow(uShaft, 0.72)) + clubEnv * 0.042;
+        const r = rShaft * (0.62 + 0.38 * rootTuck);
         const sk = chainSkinWeights(tailChain, u);
 
         tailStations.push({
           center: c,
-          rx: r * (1.0 + clubEnv * 0.25),
-          ry: r,
+          rx: r * (1.0 + clubEnv * 0.25) + sacralFlare * 0.088,
+          ry: r + sacralFlare * 0.095,
           up: [0, 1, 0],
           j4: sk.j4,
           w4: sk.w4,
           shapeFn: (th, lx, ly) => {
-            const stSin = Math.sin(th);
-            const ring = Math.sin(u * 112.0) * 0.007 * (1 - u * 0.45);
+            const ct = Math.cos(th), stSin = Math.sin(th);
+            const ring = Math.sin(u * 124.0) * 0.0065 * (1 - u * 0.45) * smoothstep(0.10, 0.28, u);
+            // Dorsal sacral muscle sweep (+Y) & outer gluteal hip blend so twin tails grow organically from the lower back!
+            const dorsalSacral = smoothstep(-0.10, 0.95, stSin) * sacralFlare * 0.056;
+            const outerGlute = Math.max(0, ct * side) * sacralFlare * 0.052;
+            const innerMeet = Math.max(0, -ct * side) * sacralFlare * 0.024;
             return {
-              lx: lx + Math.cos(th) * ring,
-              ly: ly + stSin * ring,
+              lx: lx + ct * ring + side * (outerGlute - innerMeet),
+              ly: ly + stSin * ring + dorsalSacral,
               lz: 0,
-              mat: stSin < -0.45 ? MAT.GOLD_SCUTE : MAT.GOLD_SCALE,
+              mat: (stSin < -0.45 && u > 0.18) ? MAT.GOLD_SCUTE : MAT.GOLD_SCALE,
               p1: 0,
-              p2: 1.0 + ring * 18.0
+              p2: 1.0 + ring * 16.0
             };
           }
         });
 
-        if (i >= 23 && i <= 29) {
+        if (i >= 28 && i <= 35) {
           const cPrev = catmullVec3(ctrlPts, u - 0.03);
           const cNext = catmullVec3(ctrlPts, Math.min(1, u + 0.03));
           const tan = v3.norm(v3.sub(cNext, cPrev));
@@ -1050,7 +1144,7 @@
           const by = v3.norm(v3.cross(tan, bx));
           const spikeCount = 5;
           const phase = (i % 2) * (Math.PI / spikeCount);
-          const barbEnv = Math.sin(((i - 22) / 8) * Math.PI);
+          const barbEnv = Math.sin(((i - 27) / 9) * Math.PI);
           for (let k = 0; k < spikeCount; k++) {
             const ang = phase + (k / spikeCount) * Math.PI * 2;
             const radial = v3.norm(v3.add(v3.scale(bx, Math.cos(ang)), v3.scale(by, Math.sin(ang))));
@@ -1060,7 +1154,7 @@
           }
         }
       }
-      mb.addLoft(tailStations, 14, true, true);
+      mb.addLoft(tailStations, 16, true, true);
 
       const tipP = catmullVec3(ctrlPts, 1.0);
       const tipTan = v3.norm(v3.sub(tipP, catmullVec3(ctrlPts, 0.94)));
@@ -1293,36 +1387,54 @@
       mb.addLoft(eSt, 10, true, true);
     }
 
-    // Broad Spiked Dragon Lower Jaw + Forked Tongue + Fangs
+    // Thickened, Muscular Sculpted Dragon Lower Jaw + Beveled Chin Beard-Spikes + Forked Tongue (Ref 2, 3, 4!)
     const jawProfiles = [
-      { dz: -0.06, dy: 0.002, rx: 0.132, ry: 0.050, nb: 0.30 },
-      { dz: 0.05,  dy: 0.006, rx: 0.120, ry: 0.045, nb: 0.0  },
-      { dz: 0.18,  dy: 0.010, rx: 0.094, ry: 0.038, nb: 0.0  },
-      { dz: 0.32,  dy: 0.012, rx: 0.068, ry: 0.032, nb: 0.0  },
-      { dz: 0.42,  dy: 0.016, rx: 0.038, ry: 0.022, nb: 0.0  }
+      { dz: -0.08, dy: -0.006, rx: 0.136, ry: 0.062, nb: 0.42 }, // Deep muscular gular-throat merge
+      { dz: 0.03,  dy: -0.008, rx: 0.126, ry: 0.068, nb: 0.10 }, // Heavy angular dragon jawbone corner
+      { dz: 0.14,  dy: -0.005, rx: 0.106, ry: 0.062, nb: 0.0  }, // Full-bodied mid-mandible ramus
+      { dz: 0.25,  dy: -0.002, rx: 0.086, ry: 0.054, nb: 0.0  }, // Strong sculpted lower jaw body
+      { dz: 0.35,  dy: -0.001, rx: 0.068, ry: 0.049, nb: 0.0  }, // Thick powerful dragon chin mass
+      { dz: 0.415, dy: 0.002,  rx: 0.050, ry: 0.041, nb: 0.0  }, // Bold square-beveled dragon chin symphysis (Ref 3 & 4!)
+      { dz: 0.446, dy: 0.013,  rx: 0.030, ry: 0.023, nb: 0.0  }  // Sculpted upturned lower lip tip
     ];
     mb.addLoft(jawProfiles.map((p) => ({
       center: [jO[0], jO[1] + p.dy, jO[2] + p.dz],
       rx: p.rx, ry: p.ry, up: [0, 1, 0],
       j4: [jawId, neckTopId, 0, 0], w4: [1 - p.nb, p.nb, 0, 0],
       shapeFn: (th, lx, ly) => {
-        const stSin = Math.sin(th);
-        const sy = stSin > 0.2 ? (0.026 - p.dy) : ly;
-        return { lx, ly: sy, lz: 0, mat: stSin < -0.45 ? MAT.GOLD_SCUTE : MAT.GOLD_SCALE, p1: 0.98, p2: 1.0 };
+        const ct = Math.cos(th), stSin = Math.sin(th);
+        let sx = lx, sy = ly;
+        if (stSin > 0.16) {
+          const deckY = lerp(0.026, 0.020, smoothstep(-0.04, 0.42, p.dz)) - p.dy;
+          const oralTrough = (Math.abs(ct) < 0.68 && p.dz > 0.02 && p.dz < 0.40) ? 0.009 : 0.0;
+          sy = deckY - oralTrough;
+        } else {
+          // Chiseled ventrolateral mandible bone ridge + dragon chin keel (Ref 3 & Ref 4!)
+          const jawBoneRidge = Math.pow(Math.abs(ct), 0.8) * smoothstep(0.10, -0.65, stSin) * 0.008;
+          const chinKeel = Math.exp(-Math.pow((p.dz - 0.39) / 0.048, 2)) * smoothstep(-0.35, -1.0, stSin) * 0.009;
+          sx += Math.sign(ct) * jawBoneRidge * 0.65;
+          sy -= jawBoneRidge * 0.55 + chinKeel;
+        }
+        return { lx: sx, ly: sy, lz: 0, mat: stSin < -0.52 ? MAT.GOLD_SCUTE : MAT.GOLD_SCALE, p1: 0.98, p2: 1.0 };
       }
-    })), 16, true, true);
+    })), 18, true, true);
 
     mb.addLoft([
-      { dz: 0.06, dy: 0.023, rx: 0.072, ry: 0.008 },
-      { dz: 0.22, dy: 0.024, rx: 0.052, ry: 0.008 },
-      { dz: 0.38, dy: 0.023, rx: 0.024, ry: 0.006 }
+      { dz: 0.06, dy: 0.022, rx: 0.072, ry: 0.008 },
+      { dz: 0.22, dy: 0.022, rx: 0.052, ry: 0.008 },
+      { dz: 0.38, dy: 0.020, rx: 0.024, ry: 0.006 }
     ].map((p) => ({
       center: [jO[0], hO[1] !== undefined ? jO[1] + p.dy : 0, jO[2] + p.dz],
       rx: p.rx, ry: p.ry, up: [0, 1, 0], mat: MAT.MOUTH_IN, p1: 0.32, p2: 0.88,
       j4: [jawId, 0, 0, 0], w4: [1, 0, 0, 0]
     })), 10, true, true);
 
-    addCurvedHorn(mb, [jO[0], jO[1] + 0.006, jO[2] + 0.41], [0, -0.45, 0.89], [0, -0.05, 0], 0.038, 0.015, 5, MAT.HORN_CLAW, [jawId, 0, 0, 0], [1, 0, 0, 0], 4, { p2: 0.25 });
+    // Prominent Central Chin Beard-Spike + Flanking Sub-Mandibular & Jaw-Angle Spikes (Ref 3 & Ref 4!)
+    addCurvedHorn(mb, [jO[0], jO[1] - 0.032, jO[2] + 0.405], [0, -0.66, 0.75], [0, -0.06, -0.04], 0.046, 0.016, 5, MAT.HORN_CLAW, [jawId, 0, 0, 0], [1, 0, 0, 0], 4, { p2: 0.25 });
+    for (const side of [-1, 1]) {
+      addCurvedHorn(mb, [jO[0] + side * 0.032, jO[1] - 0.034, jO[2] + 0.355], [side * 0.26, -0.68, 0.68], [0, -0.04, -0.05], 0.035, 0.013, 5, MAT.HORN_CLAW, [jawId, 0, 0, 0], [1, 0, 0, 0], 4, { p2: 0.25 });
+      addCurvedHorn(mb, [jO[0] + side * 0.094, jO[1] - 0.044, jO[2] + 0.075], [side * 0.48, -0.36, -0.80], [0, 0.04, 0], 0.068, 0.018, 5, MAT.HORN_CLAW, [jawId, 0, 0, 0], [1, 0, 0, 0], 4, { p2: 0.25 });
+    }
 
     mb.addLoft([
       { c: [jO[0], jO[1] + 0.026, jO[2] + 0.08], rx: 0.040, ry: 0.012 },
@@ -1431,7 +1543,8 @@
         maxEnergy: 100,
         flapActive: false,
         flapTimer: 0,
-        flapDuration: 0.52,
+        flapDuration: 0.86,
+        strokeBoostPending: false,
         bankRoll: 0,
         landSquash: 0,
         cooldownLeft: 0
@@ -1439,7 +1552,7 @@
 
       // Hit Flinch & Knockdown / Defeat Collapse
       this.flinch = 0;
-      this.down = {
+            this.down = {
         active: false,
         fatal: false,
         timer: 0,
@@ -1448,26 +1561,52 @@
         duration: 3.05
       };
 
+      this.groundY = 0;
+      this.waterDepth = 0;
+      this.knockVel = [0, 0, 0];
+      this.evade = { active: false, timer: 0, duration: 1.16, sideSign: 1, localSide: 1, moveDirX: 1, moveDirZ: 0, brakeEmitted: false, cooldownLeft: 0, blend: 0 };
+      this.gravWave = {
+        active: false,
+        phase: 'idle',
+        timer: 0,
+        chargeDur: 0.34,
+        beamDur: 0.55,
+        holdDur: 1.50,
+        slamDur: 0.44,
+        beamPower: 0,
+        neckBlueGlow: 0,
+        vortexPower: 0,
+        grabEmitted: false,
+        slamEmitted: false,
+        caughtTarget: false,
+        fieldCenter: [0, 0, 0],
+        fieldRadius: 5.8,
+        cooldownLeft: 0,
+        cooldown: 14.0
+      };
+      this.freeze = { active: false, timer: 0, duration: 2.0, immuneTimer: 0, dmgAccum: 0, level: 0 };
+
+
       this.arenaLimit = 36;
       this.update(0.016, {}, []);
     }
 
     toggleWingsSpread() {
-      if (this.down.active) return this.wingsSpread;
+      if (this.down.active || this.freeze.active) return this.wingsSpread;
       this.wingsSpread = !this.wingsSpread;
       if (!this.wingsSpread) this.flight.gliding = false;
       return this.wingsSpread;
     }
 
     triggerGravityBeams() {
-      if (this.down.active || this.beam.state !== 'idle' || this.beam.cooldownLeft > 0.01 || this.bite.active) return false;
+      if (this.down.active || this.freeze.active || this.evade.active || this.gravWave.active || this.beam.state !== 'idle' || this.beam.cooldownLeft > 0.01 || this.bite.active) return false;
       this.beam.state = 'charging';
       this.beam.timer = 0;
       return true;
     }
 
     triggerSnakeBiteCombo() {
-      if (this.down.active || this.bite.active || this.bite.cooldownLeft > 0.01 || this.beam.state !== 'idle') return false;
+      if (this.down.active || this.freeze.active || this.evade.active || this.gravWave.active || this.bite.active || this.bite.cooldownLeft > 0.01 || this.beam.state !== 'idle') return false;
       this.bite.active = true;
       this.bite.timer = 0;
       this.bite.snapTriggered = [false, false, false];
@@ -1478,7 +1617,7 @@
     //   Folded Quadruped Stance (wingsSpread === false): Agile Quadruped Jump only (+30% ground rush stance!)
     //   Spread-Wing Stance (wingsSpread === true): Wing-Beat Liftoff & Consecutive-Space Flight/Glide (+50% flight speed!)
     triggerJumpOrFlap() {
-      if (this.down.active) return false;
+      if (this.down.active || this.freeze.active || this.evade.active || this.gravWave.active) return false;
       const fl = this.flight;
 
       // Folded Grounded Quadruped Stance -> Pure Quadruped Leap (must toggle F to spread wings for flight!)
@@ -1491,17 +1630,23 @@
         return { mode: 'jump' };
       }
 
-      // Spread-Wing Flap Liftoff & Aerial Wing-Beat Boost!
-      if (fl.energy < 18 || (fl.flapActive && fl.flapTimer < 0.16)) {
+      // Spread-Wing Colossal Dragon Flap Liftoff & Aerial Wing-Beat Boost!
+      if (fl.energy < 18 || (fl.flapActive && fl.flapTimer < 0.34)) {
         return false;
       }
       fl.energy = Math.max(0, fl.energy - 22);
+      const wasGrounded = !fl.airborne;
       fl.airborne = true;
       fl.gliding = true;
       fl.flapActive = true;
       fl.flapTimer = 0;
-      const altFactor = clamp(1.0 - Math.max(0, this.pos[1] - 3.6) / 2.8, 0.25, 1.0);
-      fl.velY = Math.max(fl.velY * 0.42 + 6.8 * altFactor, 5.8 * altFactor);
+      fl.strokeBoostPending = true;
+      // Initial crouch/hop on liftoff, then the massive hurricane lift surge hits on the downstroke (`t = 0.34s`)!
+      if (wasGrounded) {
+        fl.velY = 3.2;
+      } else {
+        fl.velY = Math.max(fl.velY, -0.6);
+      }
       return { mode: 'flap' };
     }
 
@@ -1527,13 +1672,125 @@
       return true;
     }
 
-    revive() {
+        revive() {
       this.down.active = false;
       this.down.fatal = false;
       this.down.timer = 0;
       this.down.blend = 0;
       this.flinch = 0;
       this.flight.energy = this.flight.maxEnergy;
+      this.groundY = 0;
+      this.waterDepth = 0;
+      this.knockVel = [0, 0, 0];
+      this.evade.active = false;
+      this.evade.timer = 0;
+      this.evade.cooldownLeft = 0;
+      this.gravWave.active = false;
+      this.gravWave.phase = 'idle';
+      this.gravWave.timer = 0;
+      this.gravWave.beamPower = 0;
+      this.gravWave.neckBlueGlow = 0;
+      this.gravWave.vortexPower = 0;
+      this.gravWave.cooldownLeft = 0;
+      this.freeze.active = false;
+      this.freeze.timer = 0;
+      this.freeze.immuneTimer = 0;
+    }
+
+    triggerEvade(sideSign = 1, worldRightX, worldRightZ) {
+      if (this.down.active || this.freeze.active || this.evade.active || this.evade.cooldownLeft > 0 || this.gravWave.active || this.beam.state === 'firing') return false;
+      if (this.flight.airborne) {
+        if (this.flight.energy < 12) return false;
+        this.flight.energy = Math.max(0, this.flight.energy - 15);
+      }
+      if (this.beam.state === 'charging') {
+        this.beam.state = 'idle';
+        this.beam.timer = 0;
+      }
+      this.bite.active = false;
+      const wx = typeof worldRightX === 'number' ? worldRightX * sideSign : Math.cos(this.yaw) * sideSign;
+      const wz = typeof worldRightX === 'number' ? worldRightZ * sideSign : -Math.sin(this.yaw) * sideSign;
+      // Exact local +X side dot product (`+1` = dodging toward Left Wing `+X`, `-1` = dodging toward Right Wing `-X`)
+      const dotLocalX = wx * Math.cos(this.yaw) - wz * Math.sin(this.yaw);
+      this.evade.active = true;
+      this.evade.timer = 0;
+      this.evade.sideSign = sideSign >= 0 ? 1 : -1;
+      this.evade.localSide = Math.abs(dotLocalX) > 0.15 ? Math.sign(dotLocalX) : (sideSign >= 0 ? -1 : 1);
+      this.evade.moveDirX = wx;
+      this.evade.moveDirZ = wz;
+      this.evade.brakeEmitted = false;
+      return true;
+    }
+
+    isInvulnerable() {
+      return this.evade.active && this.evade.timer >= 0.12 && this.evade.timer <= 0.64;
+    }
+
+    isEvadeVulnerable() {
+      return this.evade.active && (this.evade.timer < 0.12 || this.evade.timer > 0.64);
+    }
+
+    triggerGravityWave() {
+      if (this.down.active || this.freeze.active || this.gravWave.active || this.gravWave.cooldownLeft > 0 || this.evade.active || this.bite.active || this.beam.state !== 'idle') return false;
+      this.wingsSpread = true;
+      const fieldCenter = [this.pos[0] + Math.sin(this.yaw) * 6.5, this.groundY, this.pos[2] + Math.cos(this.yaw) * 6.5];
+      this.gravWave.active = true;
+      this.gravWave.phase = 'charging';
+      this.gravWave.timer = 0;
+      this.gravWave.beamPower = 0;
+      this.gravWave.neckBlueGlow = 0;
+      this.gravWave.vortexPower = 0;
+      this.gravWave.grabEmitted = false;
+      this.gravWave.slamEmitted = false;
+      this.gravWave.caughtTarget = false;
+      this.gravWave.fieldCenter = fieldCenter;
+      return true;
+    }
+
+    lockGravityBeamImpact(impactPt, caught) {
+      if (!this.gravWave.active) return;
+      this.gravWave.fieldCenter = [impactPt[0], impactPt[1], impactPt[2]];
+      this.gravWave.caughtTarget = !!caught;
+      this.gravWave.grabEmitted = true;
+      if (this.gravWave.phase === 'firingBeam') {
+        this.gravWave.phase = 'channeling';
+        this.gravWave.timer = 0;
+      }
+    }
+
+    notifyGravityWaveCaught(caught) {
+      this.gravWave.caughtTarget = !!caught;
+    }
+
+    triggerFreeze(dur = 2.0) {
+      if (this.freeze.immuneTimer > 0 || this.isInvulnerable()) return false;
+      this.evade.active = false;
+      this.gravWave.active = false;
+      this.bite.active = false;
+      if (this.beam.state === 'charging') this.beam.state = 'idle';
+      this.freeze.active = true;
+      this.freeze.timer = dur;
+      this.freeze.duration = dur;
+      this.freeze.dmgAccum = 0;
+      this.freeze.level = 1.0;
+      return true;
+    }
+
+    breakFreeze() {
+      this.freeze.active = false;
+      this.freeze.timer = 0;
+      this.freeze.dmgAccum = 0;
+      this.freeze.immuneTimer = 5.0;
+      this.freeze.level = 0;
+    }
+
+    applyLaunchImpulse(dx, dz, liftY = 1.2) {
+      this.knockVel = [dx, 0, dz];
+      if (liftY > 0) {
+        this.flight.airborne = true;
+        this.flight.gliding = false;
+        this.flight.velY = Math.max(this.flight.velY, liftY * 5.2);
+      }
     }
 
     updateCombatStates(dt) {
@@ -1603,19 +1860,74 @@
       this.time += dt;
       input = input || {};
       obstacles = obstacles || [];
-      const events = { stomps: [], biteSnaps: [], slams: [], wingGusts: [] };
+      const events = { stomps: [], biteSnaps: [], slams: [], wingGusts: [], gravityGrab: null, gravitySlamCmd: false };
+
+      const groundY = (input && typeof input.groundY === 'number') ? input.groundY : 0.0;
+      const waterDepth = (input && typeof input.waterDepth === 'number') ? Math.max(0, input.waterDepth) : 0.0;
+      this.groundY = groundY;
+      this.waterDepth = waterDepth;
+      
+      if (this.evade.cooldownLeft > 0) this.evade.cooldownLeft = Math.max(0, this.evade.cooldownLeft - dt);
+      if (this.gravWave.cooldownLeft > 0) this.gravWave.cooldownLeft = Math.max(0, this.gravWave.cooldownLeft - dt);
+      if (this.freeze.immuneTimer > 0) this.freeze.immuneTimer = Math.max(0, this.freeze.immuneTimer - dt);
+
+      // Knockvel
+      this.knockVel[0] *= Math.exp(-5.5 * dt);
+      this.knockVel[2] *= Math.exp(-5.5 * dt);
+      
+      if (this.freeze.active) {
+        this.freeze.timer -= dt;
+        this.freeze.level = lerp(this.freeze.level, 1.0, 1 - Math.exp(-12 * dt));
+        if (this.freeze.timer <= 0) {
+          this.breakFreeze();
+        } else {
+          const prevX = this.pos[0], prevY = this.pos[1], prevZ = this.pos[2];
+          if (this.flight.airborne || this.pos[1] > this.groundY + 0.001) {
+            this.flight.velY -= 17.2 * dt;
+            this.pos[1] += this.flight.velY * dt;
+            if (this.pos[1] <= this.groundY) {
+              this.pos[1] = this.groundY;
+              this.flight.velY = 0;
+              this.flight.airborne = false;
+              this.flight.gliding = false;
+            }
+          } else {
+            this.pos[1] = lerp(this.pos[1], this.groundY, 1 - Math.exp(-16 * dt));
+          }
+          if (Math.hypot(this.knockVel[0], this.knockVel[2]) > 0.01) {
+            const lim = this.arenaLimit || 36;
+            this.pos[0] = clamp(this.pos[0] + this.knockVel[0] * dt, -lim, lim);
+            this.pos[2] = clamp(this.pos[2] + this.knockVel[2] * dt, -lim, lim);
+          }
+          const dpx = this.pos[0] - prevX, dpy = this.pos[1] - prevY, dpz = this.pos[2] - prevZ;
+          if (Math.abs(dpx) + Math.abs(dpy) + Math.abs(dpz) > 1e-6) {
+            for (let i = 0; i < BONE.COUNT; i++) {
+              this.worldMatrices[i][12] += dpx;
+              this.worldMatrices[i][13] += dpy;
+              this.worldMatrices[i][14] += dpz;
+              m4.mul(this.worldMatrices[i], this.skeleton.invBind[i], this.skinMatrices.subarray(i * 16, i * 16 + 16));
+            }
+          }
+          this.lastCombatEvents = events;
+          return events;
+        }
+      } else if (this.freeze.level > 0) {
+        this.freeze.level = Math.max(0, this.freeze.level - dt * 3.5);
+      }
 
       const fl = this.flight;
       if (fl.cooldownLeft > 0) fl.cooldownLeft = Math.max(0, fl.cooldownLeft - dt);
       fl.landSquash = Math.max(0, fl.landSquash - dt * 3.8);
       this.flinch = Math.max(0, this.flinch - dt * 2.8);
 
-      // Update Wing-Flap Cycle
+      // Update Colossal 9.2m Dragon Wing-Flap Cycle (0.86s biomechanical upstroke -> power downstroke!)
       if (fl.flapActive) {
-        const prevT = fl.flapTimer;
         fl.flapTimer += dt;
-        if (prevT < 0.26 && fl.flapTimer >= 0.26) {
-          events.wingGusts.push({ pos: [this.pos[0], Math.max(0.05, this.pos[1]), this.pos[2]], intensity: 1.15 });
+        if (fl.strokeBoostPending && fl.flapTimer >= 0.34) {
+          fl.strokeBoostPending = false;
+          const altFactor = clamp(1.0 - Math.max(0, this.pos[1] - 3.8) / 2.8, 0.28, 1.0);
+          fl.velY = Math.max(fl.velY * 0.45 + 6.9 * altFactor, 6.0 * altFactor);
+          events.wingGusts.push({ pos: [this.pos[0], Math.max(0.05, this.pos[1]), this.pos[2]], intensity: 1.28 });
         }
         if (fl.flapTimer >= fl.flapDuration) {
           fl.flapActive = false;
@@ -1648,7 +1960,7 @@
       }
 
       // Update Vertical Jump / Wing-Beat Flight & Aerodynamic Glide Physics!
-      if (fl.airborne || this.pos[1] > 0.001) {
+      if (fl.airborne || this.pos[1] > this.groundY + 0.001) {
         this.pos[1] = Math.min(6.4, this.pos[1] + fl.velY * dt);
         let grav = 17.2;
         if (this.down.active) {
@@ -1664,25 +1976,26 @@
           fl.velY = Math.max(fl.velY, -2.65); // Smooth terminal glide descent!
         }
 
-        if (this.pos[1] <= 0) {
-          this.pos[1] = 0;
+        if (this.pos[1] <= this.groundY) {
+          this.pos[1] = this.groundY;
           const impactSpd = Math.abs(fl.velY);
           fl.velY = 0;
           fl.airborne = false;
           fl.gliding = false;
           if (impactSpd > 2.2) {
             fl.landSquash = clamp(impactSpd / 7.5, 0.35, 1.1);
-            events.slams.push({ pos: [this.pos[0], 0.02, this.pos[2]], intensity: clamp(impactSpd / 5.5, 0.8, 1.4), type: 'jumpLand' });
+            events.slams.push({ pos: [this.pos[0], this.groundY + 0.02, this.pos[2]], intensity: clamp(impactSpd / 5.5, 0.8, 1.4), type: 'jumpLand' });
           }
         }
       } else {
+        this.pos[1] = lerp(this.pos[1], this.groundY, 1 - Math.exp(-16 * dt));
         // Rapidly recharge wing-flight stamina while grounded!
         fl.energy = Math.min(fl.maxEnergy, fl.energy + dt * 42.0);
       }
 
       const downLock = this.down.active ? 0.0 : 1.0;
       const isGlidingNow = fl.airborne && this.wingsSpread && !this.down.active;
-      const moveMult = ((this.beam.state === 'firing' || this.bite.active) ? (isGlidingNow ? 0.55 : 0.25) : 1.0) * downLock;
+      const moveMult = ((this.beam.state === 'firing' || this.bite.active) ? (isGlidingNow ? 0.55 : 0.25) : 1.0) * downLock * (this.gravWave.active ? 0.15 : 1.0);
       const beamTurnMult = this.beam.state === 'firing'
         ? 0.21
         : this.beam.state === 'charging'
@@ -1698,7 +2011,9 @@
       const stanceSpeed = isGlidingNow
         ? baseSpeed * 1.50
         : (this.wingsSpread ? baseSpeed * 0.90 : baseSpeed * 1.30);
-      const maxMoveSpeed = stanceSpeed * moveMult;
+      const isAirborneWing = (fl.airborne && this.wingsSpread);
+      const waterSlow = isAirborneWing ? 1.0 : (1.0 - clamp(this.waterDepth / 1.70, 0, 1) * 0.52);
+      const maxMoveSpeed = stanceSpeed * moveMult * waterSlow;
       const maxTurnSpeed = (isGlidingNow ? 2.15 : (!this.wingsSpread ? 2.00 : 1.75)) * beamTurnMult * downLock;
 
       let desiredSpeed = input.demoWalk ? maxMoveSpeed * 0.88 : (input.forward || 0) * maxMoveSpeed;
@@ -1713,19 +2028,27 @@
 
       const turnInput = (input.turn || 0) * downLock;
       if (typeof input.aimYaw === 'number' && downLock > 0.01) {
+        // Single-stage damped tracking toward camera/crosshair aimYaw (prevents double-dt turn lag!)
         const aimDiff = Math.atan2(Math.sin(input.aimYaw - this.yaw), Math.cos(input.aimYaw - this.yaw));
-        const maxStep = maxTurnSpeed * dt;
-        this.targetYaw = this.yaw + clamp(aimDiff, -maxStep, maxStep);
+        const trackRate = this.beam.state === 'firing' ? 8.0 : this.beam.state === 'charging' ? 10.0 : 12.0;
+        const maxTrackSpeed = (this.beam.state === 'firing' ? 2.2 : 5.6) * downLock;
+        const rawStep = aimDiff * (1.0 - Math.exp(-trackRate * dt));
+        const yawStep = clamp(rawStep, -maxTrackSpeed * dt, maxTrackSpeed * dt);
+        this.yaw += yawStep;
+        this.targetYaw = this.yaw;
+        this.turnRate = lerp(this.turnRate, yawStep / dt, 1.0 - Math.exp(-8.0 * dt));
       } else {
         this.targetYaw += turnInput * maxTurnSpeed * dt;
+        const dampRate = this.beam.state === 'firing' ? 2.5 : this.beam.state === 'charging' ? 4.2 : 6.8;
+        const yawDiff = Math.atan2(Math.sin(this.targetYaw - this.yaw), Math.cos(this.targetYaw - this.yaw));
+        const yawStep = yawDiff * (1.0 - Math.exp(-dampRate * dt));
+        this.yaw += yawStep;
+        this.turnRate = lerp(this.turnRate, yawStep / dt, 1.0 - Math.exp(-8.0 * dt));
       }
-
-      const dampRate = this.beam.state === 'firing' ? 2.5 : this.beam.state === 'charging' ? 4.2 : 6.8;
-      const yawDiff = Math.atan2(Math.sin(this.targetYaw - this.yaw), Math.cos(this.targetYaw - this.yaw));
-      const yawStep = yawDiff * (1.0 - Math.exp(-dampRate * dt));
-      this.yaw += yawStep;
-      this.turnRate = lerp(this.turnRate, yawStep / dt, 1.0 - Math.exp(-8.0 * dt));
-      fl.bankRoll = lerp(fl.bankRoll, isGlidingNow ? clamp(-this.turnRate * 0.22, -0.34, 0.34) : 0, 1.0 - Math.exp(-6.0 * dt));
+      const evadeBankTarget = this.evade.active
+        ? (-this.evade.localSide * 0.34 * smoothstep(0.04, 0.22, this.evade.timer) * (1.0 - smoothstep(0.70, 1.14, this.evade.timer)))
+        : (isGlidingNow ? clamp(-this.turnRate * 0.22, -0.34, 0.34) : 0);
+      fl.bankRoll = lerp(fl.bankRoll, evadeBankTarget, 1.0 - Math.exp(-(this.evade.active ? 10.5 : 6.0) * dt));
 
       const targetAimPitch = typeof input.aimPitch === 'number' ? clamp(input.aimPitch, -0.46, 0.48) : 0;
       const pitchRate = this.beam.state === 'firing' ? 2.1 : 5.5;
@@ -1748,6 +2071,98 @@
       }
 
       let actualMovedDist = 0;
+      
+      let evEnv = 0, evCrouch = 0, evBrake = 0;
+      if (this.evade.active) {
+        this.evade.timer += dt;
+        const et = this.evade.timer;
+        evCrouch = smoothstep(0.0, 0.11, et) * (1.0 - smoothstep(0.12, 0.24, et));
+        evEnv = smoothstep(0.05, 0.22, et) * (1.0 - smoothstep(0.68, 1.12, et));
+        evBrake = smoothstep(0.64, 0.78, et) * (1.0 - smoothstep(0.94, 1.16, et));
+        if (et >= 0.09 && et <= 0.78) {
+          const eu = (et - 0.09) / 0.69;
+          // Powerful winged side-vault burst with weighty deceleration!
+          const dashSpeed = Math.sin(Math.pow(eu, 0.68) * Math.PI) * 10.2;
+          velX += this.evade.moveDirX * dashSpeed;
+          velZ += this.evade.moveDirZ * dashSpeed;
+        }
+        if (!this.evade.brakeEmitted && et >= 0.72 && !fl.airborne) {
+          this.evade.brakeEmitted = true;
+          events.slams.push({ pos: [this.pos[0], this.groundY + 0.02, this.pos[2]], intensity: 0.92, type: 'evadeBrake' });
+        }
+        if (et >= this.evade.duration) {
+          this.evade.active = false;
+          this.evade.cooldownLeft = this.wingsSpread ? 5.5 : 5.0;
+        }
+      }
+
+      if (this.gravWave.active) {
+        this.gravWave.timer += dt;
+        const gw = this.gravWave;
+        if (gw.phase === 'charging') {
+          const u = clamp(gw.timer / gw.chargeDur, 0, 1);
+          gw.neckBlueGlow = smoothstep(0.0, 1.0, u);
+          gw.beamPower = 0;
+          gw.vortexPower = 0;
+          const fc = [this.pos[0] + Math.sin(this.yaw) * 6.8, this.groundY, this.pos[2] + Math.cos(this.yaw) * 6.8];
+          gw.fieldCenter[0] = lerp(gw.fieldCenter[0], fc[0], dt * 10);
+          gw.fieldCenter[1] = this.groundY;
+          gw.fieldCenter[2] = lerp(gw.fieldCenter[2], fc[2], dt * 10);
+          if (gw.timer >= gw.chargeDur) {
+            gw.phase = 'firingBeam';
+            gw.timer = 0;
+          }
+        } else if (gw.phase === 'firingBeam') {
+          gw.neckBlueGlow = 1.20;
+          gw.beamPower = smoothstep(0.0, 0.06, gw.timer) * (0.94 + 0.10 * Math.sin(this.time * 54.0));
+          gw.vortexPower = smoothstep(0.05, 0.35, gw.timer) * 0.65;
+          if (gw.timer >= gw.beamDur) {
+            if (!gw.grabEmitted) {
+              gw.grabEmitted = true;
+              events.gravityGrab = { center: gw.fieldCenter.slice(), radius: gw.fieldRadius };
+            }
+            gw.phase = 'channeling';
+            gw.timer = 0;
+          }
+        } else if (gw.phase === 'channeling') {
+          const holdTotal = gw.caughtTarget ? gw.holdDur : 0.75;
+          gw.neckBlueGlow = 1.05;
+          gw.beamPower = gw.caughtTarget
+            ? (0.76 + 0.16 * Math.sin(this.time * 42.0))
+            : Math.max(0, 1.0 - gw.timer * 2.4);
+          gw.vortexPower = 1.0;
+          if (gw.timer >= holdTotal) {
+            gw.phase = 'slamming';
+            gw.timer = 0;
+            gw.beamPower = 0;
+            if (!gw.slamEmitted) {
+              events.gravitySlamCmd = true;
+              gw.slamEmitted = true;
+            }
+          }
+        } else if (gw.phase === 'slamming') {
+          const su = clamp(gw.timer / gw.slamDur, 0, 1);
+          gw.beamPower = 0;
+          gw.neckBlueGlow = (1.0 - su) * 0.8;
+          gw.vortexPower = 1.0 - su;
+          if (gw.timer >= gw.slamDur) {
+            gw.active = false;
+            gw.phase = 'idle';
+            gw.beamPower = 0;
+            gw.neckBlueGlow = 0;
+            gw.vortexPower = 0;
+            gw.cooldownLeft = gw.cooldown;
+          }
+        }
+      } else {
+        this.gravWave.beamPower = 0;
+        this.gravWave.neckBlueGlow = lerp(this.gravWave.neckBlueGlow || 0, 0, 1 - Math.exp(-8 * dt));
+        this.gravWave.vortexPower = 0;
+      }
+
+      velX += this.knockVel[0];
+      velZ += this.knockVel[2];
+
       const velMag = Math.hypot(velX, velZ);
       const moveSign = (velX * fwdX + velZ * fwdZ) >= -0.15 ? 1 : -1;
       const lim = this.arenaLimit || 36;
@@ -1778,7 +2193,7 @@
       }
 
       const db = this.down.blend;
-      const airBlend = clamp(this.pos[1] / 0.55, 0, 1);
+      const airBlend = clamp((this.pos[1] - this.groundY) / 0.55, 0, 1);
       const groundActive = (1.0 - airBlend) * (1.0 - db);
       const effSpd = (actualMovedDist / dt + Math.min(0.35, Math.abs(this.turnRate) * 0.28)) * groundActive;
       const targetBlend = clamp(effSpd / (2.55 * 0.58), 0, 1);
@@ -1793,26 +2208,33 @@
 
       this.updateCombatStates(dt);
 
-      // Smoothly transition between Grounded Wing-Walker (0.0) and Spread-Wing Display / Flight (1.0)!
+      // Smoothly transition between Grounded Wing-Walker (0.0) and Spread-Wing Display / Flight / KOTM Winged Evade (1.0)!
       const beamWingFlare = this.beam.state === 'charging'
         ? smoothstep(0.05, 0.85, this.beam.timer / this.beam.chargeDuration)
         : this.beam.state === 'firing' ? 1.0 : this.beam.state === 'cooling' ? (1.0 - this.beam.timer / this.beam.coolDuration) * 0.7 : 0.0;
-      const wantSpread = Math.max(this.wingsSpread ? 1.0 : 0.0, beamWingFlare, db * 0.92);
-      this.wingSpreadBlend = lerp(this.wingSpreadBlend, wantSpread, 1.0 - Math.exp(-6.5 * dt));
+      const evadeWingFlare = this.evade.active
+        ? smoothstep(0.0, 0.13, this.evade.timer) * (this.wingsSpread ? 1.0 : (1.0 - smoothstep(0.84, 1.16, this.evade.timer)))
+        : 0.0;
+      const wantSpread = Math.max(this.wingsSpread ? 1.0 : 0.0, beamWingFlare, evadeWingFlare, db * 0.92);
+      this.wingSpreadBlend = lerp(this.wingSpreadBlend, wantSpread, 1.0 - Math.exp(-(this.evade.active ? 15.0 : 6.5) * dt));
 
       const ws = this.wingSpreadBlend;
       const sb = this.strideBlend * (1.0 - db);
       const dbl = this.walkPhase * 2.0;
       const breathIdle = Math.sin(this.time * 1.8);
       const flinchBack = Math.sin(clamp(this.flinch, 0, 1) * Math.PI * 0.5) * 0.22 + downReel * 0.36;
+      const evLocalSide = this.evade.localSide || 1;
 
-      // Active Wing-Flap Vertical Body Recoil
-      let flapBodyBob = 0;
+      // Active Colossal Wing-Flap Vertical Body Heave (sinks on upstroke, surges upward on power downstroke!)
+      let flapBodyBob = 0, flapBodyPitch = 0;
       if (fl.flapActive) {
         const fu = fl.flapTimer / fl.flapDuration;
-        flapBodyBob = Math.sin(fu * Math.PI * 2.0 - 0.8) * 0.14;
+        const sinkEnv = Math.sin(clamp(fu / 0.38, 0, 1) * Math.PI);
+        const surgeEnv = Math.sin(clamp((fu - 0.34) / 0.50, 0, 1) * Math.PI);
+        flapBodyBob = -0.18 * sinkEnv + 0.26 * surgeEnv;
+        flapBodyPitch = -0.08 * sinkEnv + 0.12 * surgeEnv;
       } else if (isGlidingNow) {
-        flapBodyBob = Math.sin(this.time * 4.2) * 0.07;
+        flapBodyBob = Math.sin(this.time * 2.6) * 0.08;
       }
 
       let biteBodyZ = 0, biteBodyPitch = 0;
@@ -1830,21 +2252,27 @@
                       + 0.018 * breathIdle * (1 - sb * 0.5)
                       + 0.16 * ws * (1.0 - db)
                       + flapBodyBob
+                      - 0.20 * evCrouch
+                      + 0.22 * evEnv * (fl.airborne ? 0.4 : 1.0)
+                      - 0.22 * evBrake
                       - 0.22 * fl.landSquash
                       - 0.86 * db; // Drops pelvis to ~0.48m when collapsed prone!
-      const latSway = 0.075 * Math.sin(this.walkPhase) * sb;
+      const latSway = 0.075 * Math.sin(this.walkPhase) * sb + evLocalSide * 0.24 * evEnv;
 
       m4.fromTRS(this.pos, 0, this.yaw, fl.bankRoll, this.worldMatrices[BONE.ROOT]);
 
       const pelvRest = this.skeleton.defs[BONE.PELVIS].pos;
       const glidePitch = isGlidingNow ? 0.16 : 0.0;
+      // KOTM Oblique Side-Slip Body Twist: turns chest/pelvis ~36° sideways away from incoming attack while heads glare back!
+      const evadeBodyYaw = -evLocalSide * 0.46 * evEnv;
+      const evadeBodyRoll = -evLocalSide * 0.18 * evEnv;
       m4.mul(
         this.worldMatrices[BONE.ROOT],
         m4.fromTRS(
-          [pelvRest[0] + latSway, pelvRest[1] + pelvisBob, pelvRest[2] + 0.16 * ws * (1.0 - db) + biteBodyZ],
-          (-0.22 * ws + biteBodyPitch + 0.04 * sb + glidePitch - flinchBack * 0.5) * (1.0 - db) + 0.34 * db,
-          -0.05 * Math.sin(this.walkPhase) * sb,
-          -0.04 * Math.sin(this.walkPhase) * sb - clamp(this.turnRate * 0.04, -0.08, 0.08) - 0.16 * db
+          [pelvRest[0] + latSway, pelvRest[1] + pelvisBob, pelvRest[2] + 0.16 * ws * (1.0 - db) + biteBodyZ - 0.12 * evEnv],
+          (-0.22 * ws + biteBodyPitch + flapBodyPitch + 0.08 * evEnv + 0.04 * sb + glidePitch - flinchBack * 0.5) * (1.0 - db) + 0.34 * db,
+          -0.05 * Math.sin(this.walkPhase) * sb + evadeBodyYaw,
+          -0.04 * Math.sin(this.walkPhase) * sb - clamp(this.turnRate * 0.04, -0.08, 0.08) + evadeBodyRoll - 0.16 * db
         ),
         this.worldMatrices[BONE.PELVIS]
       );
@@ -1858,9 +2286,9 @@
       const turnTwist = clamp(this.turnRate * 0.09, -0.18, 0.18) * (1.0 - db);
       setLocalChain(
         BONE.CHEST,
-        (0.025 * breathIdle - 0.10 * ws + biteBodyPitch * 0.7 + 0.08 * this.beam.beamPower - flinchBack * 0.4) * (1.0 - db) + 0.12 * db,
-        turnTwist * 0.5 + 0.04 * Math.sin(this.walkPhase) * sb,
-        0.02 * Math.sin(this.walkPhase) * sb
+        (0.025 * breathIdle - 0.10 * ws + biteBodyPitch * 0.7 + flapBodyPitch * 0.6 + 0.08 * this.beam.beamPower - flinchBack * 0.4) * (1.0 - db) + 0.12 * db,
+        turnTwist * 0.5 + 0.04 * Math.sin(this.walkPhase) * sb - evLocalSide * 0.18 * evEnv,
+        0.02 * Math.sin(this.walkPhase) * sb - evLocalSide * 0.10 * evEnv
       );
 
       // -----------------------------------------------------------------------
@@ -1875,7 +2303,10 @@
       for (let hIdx = 0; hIdx < 3; hIdx++) {
         const hs = headSpecs[hIdx];
         const ph = this.time * 2.05 + hs.phaseOff;
-        const beamSteady = (1.0 - 0.82 * (this.beam.beamPower + (this.beam.state === 'charging' ? 0.5 : 0))) * (1.0 - db * 0.8);
+        const gwActive = this.gravWave && this.gravWave.active;
+        const gwCenter = gwActive && hIdx === 0;
+        const gwSide = gwActive && hIdx !== 0;
+        const beamSteady = (1.0 - 0.82 * (this.beam.beamPower + (this.beam.state === 'charging' ? 0.5 : 0) + (gwCenter ? 0.95 : 0))) * (1.0 - db * 0.8);
 
         let coilAmt = 0, lungeAmt = 0, ripTwist = 0, biteJaw = 0;
         if (this.bite.active) {
@@ -1896,21 +2327,26 @@
           biteJaw = gapeOpen * 0.82 - chompClamp * 0.22;
         }
 
+        const gwCharge = gwCenter && this.gravWave.phase === 'charging' ? Math.sin(clamp(this.gravWave.timer / this.gravWave.chargeDur, 0, 1) * Math.PI * 0.85) : 0;
+        const gwFire = gwCenter && (this.gravWave.phase === 'firingBeam' || this.gravWave.phase === 'channeling') ? 1.0 : 0;
+        const gwSlam = gwCenter && this.gravWave.phase === 'slamming' ? Math.sin(clamp(this.gravWave.timer / this.gravWave.slamDur, 0, 1) * Math.PI) : 0;
+
         for (let seg = 0; seg < 5; seg++) {
           const u = (seg + 1) / 5;
           const snakeYaw = (Math.sin(ph - seg * 0.65) * 0.08 + Math.sin(this.walkPhase - seg * 0.5 + hs.phaseOff) * 0.06 * sb) * beamSteady;
           const snakePitch = Math.cos(ph * 0.85 - seg * 0.55) * 0.04 * beamSteady;
 
-          const spreadFanYaw = hs.sideSign * (seg < 3 ? 0.07 : -0.03) * ws * beamSteady;
+          const spreadFanYaw = hs.sideSign * (seg < 3 ? 0.07 : -0.03) * ws * beamSteady + (gwSide ? hs.sideSign * (seg < 3 ? 0.14 : 0.06) : 0);
           const coilPitch = (seg < 2 ? -0.24 : 0.22) * coilAmt;
           const lungePitch = (seg < 3 ? 0.27 : -0.22) * lungeAmt;
           const lungeInwardYaw = -hs.sideSign * 0.12 * lungeAmt + ripTwist * u * 0.55;
-          const lungeStretchZ = lungeAmt * 0.075;
+          const lungeStretchZ = lungeAmt * 0.075 + gwFire * 0.035;
 
           const beamChargeArch = this.beam.state === 'charging'
             ? (seg < 2 ? -0.07 : 0.06) * Math.sin((this.beam.timer / this.beam.chargeDuration) * Math.PI * 0.85)
             : 0;
           const beamFireLock = this.beam.beamPower * (seg < 2 ? 0.06 : -0.04);
+          const gwNeckPitch = (seg < 2 ? -0.10 : 0.08) * gwCharge + (seg < 3 ? 0.11 : -0.06) * gwFire + (seg < 3 ? 0.18 : 0.08) * gwSlam + (gwSide ? (seg < 2 ? -0.10 : 0.06) : 0);
 
           // Asymmetric sprawling 3-neck collapse when knocked down!
           const downPitch = (seg < 2 ? 0.26 : -0.18) * db - flinchBack * 0.14 * (1.0 - db);
@@ -1919,23 +2355,33 @@
 
           setLocalChain(
             hs.neck0 + seg,
-            (snakePitch + coilPitch + lungePitch + beamChargeArch + beamFireLock + 0.04 * ws) * (1.0 - db) + downPitch,
-            snakeYaw + spreadFanYaw + turnTwist * 0.32 * beamSteady + lungeInwardYaw + downYaw,
-            ripTwist * u * 0.45 + downRoll,
+            (snakePitch + coilPitch + lungePitch + beamChargeArch + beamFireLock + gwNeckPitch + 0.04 * ws) * (1.0 - db) + downPitch,
+            snakeYaw + spreadFanYaw + turnTwist * 0.32 * beamSteady + lungeInwardYaw + evLocalSide * 0.13 * evEnv + downYaw,
+            ripTwist * u * 0.45 + evLocalSide * 0.06 * evEnv + downRoll,
             lungeStretchZ > 0.001 ? [0, 0, lungeStretchZ] : null
           );
         }
 
         const ap = (this.aimPitch || 0) * (1.0 - db);
-        const headTremor = this.beam.beamPower * Math.sin(this.time * 54.0 + hIdx * 2.0) * 0.014;
-        const headLookYaw = hs.sideSign * 0.10 * beamSteady + Math.sin(ph * 0.7 + 0.9) * 0.09 * beamSteady - hs.sideSign * 0.14 * this.beam.beamPower + ripTwist * 0.75;
-        const headPitch = (0.08 + 0.08 * ws + headTremor - 0.18 * coilAmt + 0.08 * lungeAmt - 0.06 * this.beam.beamPower + ap * 0.65) * (1.0 - db) - 0.20 * db;
+        const headTremor = (this.beam.beamPower + gwFire * 0.8) * Math.sin(this.time * 54.0 + hIdx * 2.0) * 0.014;
+        const headLookYaw = hs.sideSign * (0.10 * beamSteady + (gwSide ? 0.22 : 0)) + Math.sin(ph * 0.7 + 0.9) * 0.09 * beamSteady - hs.sideSign * 0.14 * this.beam.beamPower + ripTwist * 0.75 + evLocalSide * 0.22 * evEnv;
+        const headPitch = (0.08 + 0.08 * ws + headTremor - 0.18 * coilAmt + 0.08 * lungeAmt - 0.06 * this.beam.beamPower - 0.12 * gwCharge + 0.04 * gwFire + 0.30 * gwSlam + ap * (gwCenter ? 0.82 : 0.65)) * (1.0 - db) - 0.20 * db;
         const headRoll = Math.sin(ph * 0.6) * 0.05 * beamSteady + ripTwist * 0.95 + (hs.sideSign === 0 ? 0.24 : hs.sideSign * 0.32) * db;
 
         setLocalChain(hs.head, headPitch, headLookYaw, headRoll);
 
         let jawAngle = 0.34 + 0.06 * Math.sin(ph * 1.1);
-        if (this.beam.state === 'charging') {
+        if (gwCenter) {
+          if (this.gravWave.phase === 'charging') {
+            jawAngle = lerp(0.18, 0.80, smoothstep(0.35, 1.0, this.gravWave.timer / this.gravWave.chargeDur));
+          } else if (this.gravWave.phase === 'firingBeam' || this.gravWave.phase === 'channeling') {
+            jawAngle = 0.82 + 0.03 * Math.sin(this.time * 44.0);
+          } else {
+            jawAngle = 0.28;
+          }
+        } else if (gwSide) {
+          jawAngle = 0.18 + 0.04 * Math.sin(ph);
+        } else if (this.beam.state === 'charging') {
           jawAngle = lerp(0.16, 0.74, smoothstep(0.72, 1.0, this.beam.timer / this.beam.chargeDuration));
         } else if (this.beam.state === 'firing') {
           jawAngle = 0.76 + 0.03 * Math.sin(this.time * 42.0 + hIdx);
@@ -1978,7 +2424,7 @@
           const whipWave = Math.sin(this.time * (isGlidingNow ? 3.8 : 2.2) - i * 0.65 + tSide * 1.8) * (0.04 + 0.11 * u) * (1.0 - db * 0.7);
           const walkWhip = Math.sin(this.walkPhase - i * 0.55 + tSide * Math.PI * 0.5) * (0.05 + 0.09 * u) * sb;
           const turnLag = -clamp(this.turnRate * (0.05 + 0.09 * u), -0.26, 0.26) * (1.0 - db);
-          const combatLash = (this.beam.beamPower * 0.12 + (this.bite.active ? 0.10 : 0)) * Math.sin(this.time * 9.0 - i * 0.7 + sgn);
+          const combatLash = (this.beam.beamPower * 0.12 + (this.bite.active ? 0.10 : 0)) * Math.sin(this.time * 9.0 - i * 0.7 + sgn) - evLocalSide * 0.11 * u * evEnv;
           const vWave = Math.cos(this.time * 1.7 - i * 0.5 + tSide) * 0.035 * u;
           const airStream = airBlend * (i >= 3 ? 0.11 : -0.03);
           const downSlump = db * (i < 2 ? -0.14 : 0.15);
@@ -1997,7 +2443,7 @@
     solveDualStanceWing(wIdx, shId, elId, wrId, f0BaseId, side, bindPoleChar, rawPhase, strideHalf, stompEvents) {
       const ws = smoothstep(0, 1, this.wingSpreadBlend);
       const db = this.down.blend;
-      const airBlend = clamp(this.pos[1] / 0.55, 0, 1);
+      const airBlend = clamp((this.pos[1] - this.groundY) / 0.55, 0, 1);
       const sbGround = this.strideBlend * (1.0 - ws) * (1.0 - airBlend) * (1.0 - db);
       const t = ((rawPhase / (Math.PI * 2)) % 1 + 1) % 1;
       const stanceRatio = 0.58;
@@ -2012,31 +2458,70 @@
         liftY = Math.sin(Math.pow(u, 0.82) * Math.PI) * 0.34;
       }
 
-      // Compute Dynamic Wing-Beat Downstroke (`flapActive`) & Soaring Glide!
+      // Compute Colossal Biomechanical Dragon Wing-Beat (`flapActive`), KOTM Asymmetric Evade Sail (`evade.active`), & Soaring Glide!
       const fl = this.flight;
-      let wingBeatY = 0, wingBeatZ = 0, fingerCupRz = 0, fingerSweepRy = 0;
+      let wingBeatX = 0, wingBeatY = 0, wingBeatZ = 0, fingerCupRz = 0, fingerSweepRy = 0, fingerPitchRx = 0;
+      let flapPhaseU = -1;
       if (fl.flapActive) {
         const fu = fl.flapTimer / fl.flapDuration;
-        const upStroke = Math.sin(clamp(fu / 0.28, 0, 1) * Math.PI);
-        const downStroke = Math.sin(clamp((fu - 0.22) / 0.48, 0, 1) * Math.PI);
-        wingBeatY = 0.92 * upStroke - 1.38 * downStroke;
-        wingBeatZ = -0.22 * upStroke + 0.46 * downStroke;
-        fingerCupRz = 0.38 * upStroke - 0.56 * downStroke;
-        fingerSweepRy = -0.20 * upStroke + 0.32 * downStroke;
+        flapPhaseU = fu;
+        // 0.00..0.38: Deep Folding Upstroke (wrist draws slightly inward & rises high, fingers trail relaxed downward!)
+        const upStroke = Math.sin(clamp(fu / 0.38, 0, 1) * Math.PI);
+        // 0.34..0.84: Colossal Power Downstroke (full 108% span extension + heavy forward-cupping downward sweep!)
+        const downStroke = Math.sin(clamp((fu - 0.32) / 0.52, 0, 1) * Math.PI);
+        wingBeatX = -0.28 * upStroke + 0.16 * downStroke;
+        wingBeatY = 1.16 * upStroke - 1.52 * downStroke;
+        wingBeatZ = -0.26 * upStroke + 0.58 * downStroke;
+        fingerCupRz = 0.42 * upStroke - 0.62 * downStroke;
+        fingerSweepRy = -0.24 * upStroke + 0.38 * downStroke;
+        fingerPitchRx = 0.22 * upStroke - 0.16 * downStroke;
+      } else if (this.evade.active) {
+        // KOTM Antarctica Winged Sidestep Evade (`waUWr13LabU`):
+        //   Trailing/Shield-side wing (`side * localSide < 0`) flares HIGH & forward like a dragon shield-sail!
+        //   Leading/Dodge-side wing (`side * localSide > 0`) sweeps LOW & wide to bank/vault laterally!
+        const et = this.evade.timer;
+        const evW = smoothstep(0.03, 0.20, et) * (1.0 - smoothstep(0.72, 1.14, et));
+        const isLeadingWing = (side * (this.evade.localSide || 1)) > 0;
+        if (isLeadingWing) {
+          wingBeatX = 0.18 * evW;
+          wingBeatY = -0.68 * evW;
+          wingBeatZ = -0.32 * evW;
+          fingerCupRz = -0.28 * evW;
+          fingerSweepRy = -0.22 * evW;
+        } else {
+          wingBeatX = 0.12 * evW;
+          wingBeatY = 0.92 * evW;
+          wingBeatZ = 0.48 * evW;
+          fingerCupRz = 0.36 * evW;
+          fingerSweepRy = 0.30 * evW;
+          fingerPitchRx = -0.18 * evW;
+        }
+      } else if (this.gravWave.active) {
+        if (this.gravWave.phase === 'slamming') {
+          wingBeatY = -1.25;
+          wingBeatZ = 0.48;
+          fingerCupRz = -0.52;
+        } else {
+          wingBeatY = 0.85 + 0.16 * Math.sin(this.time * 9.0);
+          wingBeatZ = -0.24;
+          fingerCupRz = 0.32;
+        }
       } else if (fl.airborne && ws > 0.4) {
-        const soar = Math.sin(this.time * 4.4);
-        wingBeatY = soar * 0.26;
-        fingerCupRz = soar * 0.14;
+        // Slow, majestic colossal dragon soaring undulation
+        const soar = Math.sin(this.time * 2.5);
+        wingBeatY = soar * 0.30;
+        wingBeatZ = Math.cos(this.time * 2.5) * 0.10;
+        fingerCupRz = soar * 0.16;
       }
 
-      const flap = (Math.sin(this.time * 2.2) * 0.16 + Math.sin(this.walkPhase * 2.0) * 0.18 * this.strideBlend) * ws * (1.0 - airBlend);
+      const flap = (Math.sin(this.time * 1.65) * 0.14 + Math.sin(this.walkPhase * 2.0) * 0.18 * this.strideBlend) * ws * (1.0 - airBlend);
       const groundWrChar = [
         side * 1.36 + side * 0.03 * sbGround,
         this.wristGroundHeight + liftY * sbGround + airBlend * 0.34,
         0.70 + strideZ * sbGround - airBlend * 0.16
       ];
       const spreadWrChar = [
-        side * (1.94 - Math.abs(wingBeatY) * 0.12),
+        side * (1.94 + wingBeatX - Math.abs(wingBeatY) * 0.08),
         3.08 + flap * 0.45 + wingBeatY,
         0.06 + wingBeatZ
       ];
@@ -2047,7 +2532,7 @@
       const rootMat = this.worldMatrices[BONE.ROOT];
       const WR_world = m4.transformPoint(rootMat, targetWrChar);
       const footIdx = 2 + wIdx;
-      this.footWorldPos[footIdx] = [WR_world[0], Math.max(0, WR_world[1] - this.wristGroundHeight), WR_world[2]];
+      this.footWorldPos[footIdx] = [WR_world[0], Math.max(this.groundY, WR_world[1] - this.wristGroundHeight), WR_world[2]];
 
       if (isStance && !this.prevFootDown[footIdx] && sbGround > 0.22) {
         stompEvents.push({
@@ -2104,9 +2589,19 @@
       for (let f = 0; f < 4; f++) {
         const fs = foldSpec[f];
         const foldAmt = (1.0 - ws) * (1.0 - db);
-        const spreadFlapRz = side * ((flap + fingerCupRz) * (0.14 + f * 0.04) + idleBreath * ws) * (1.0 - db);
-        const rx = fs.rx * foldAmt + 0.22 * db;
-        const ry = fs.ry * foldAmt - side * ((flap * 0.06 + fingerSweepRy) * ws * (1.0 - db));
+        // Biomechanical outer-finger wave lag during colossal dragon wing-beats (`flapPhaseU >= 0`)!
+        let lagCup = fingerCupRz, lagSweep = fingerSweepRy, lagPitch = fingerPitchRx;
+        if (flapPhaseU >= 0) {
+          const fuLag = clamp(flapPhaseU - f * 0.052, 0, 1);
+          const upL = Math.sin(clamp(fuLag / 0.38, 0, 1) * Math.PI);
+          const dnL = Math.sin(clamp((fuLag - 0.32) / 0.52, 0, 1) * Math.PI);
+          lagCup = 0.44 * upL - 0.66 * dnL;
+          lagSweep = -0.25 * upL + 0.40 * dnL;
+          lagPitch = 0.24 * upL - 0.18 * dnL;
+        }
+        const spreadFlapRz = side * ((flap + lagCup) * (0.16 + f * 0.045) + idleBreath * ws) * (1.0 - db);
+        const rx = fs.rx * foldAmt + lagPitch * ws * (1.0 - db) + 0.22 * db;
+        const ry = fs.ry * foldAmt - side * ((flap * 0.06 + lagSweep) * ws * (1.0 - db));
         const rz = fs.rz * foldAmt + (side * (0.10 - f * 0.02) * ws * (1.0 - db)) + spreadFlapRz - side * (0.48 + f * 0.04) * db;
 
         const fMat = m4.mul(rootMat, m4.fromTRS([0, 0, 0], rx, ry, rz));
@@ -2119,7 +2614,7 @@
 
     solveDinoLegIK(legIdx, hipId, kneeId, hockId, footId, side, bindPoleChar, rawPhase, strideHalf, stompEvents) {
       const db = this.down.blend;
-      const airBlend = clamp(this.pos[1] / 0.55, 0, 1);
+      const airBlend = clamp((this.pos[1] - this.groundY) / 0.55, 0, 1);
       const sb = this.strideBlend * (1.0 - db) * (1.0 - airBlend * 0.85);
       const ws = this.wingSpreadBlend;
       const t = ((rawPhase / (Math.PI * 2)) % 1 + 1) % 1;
@@ -2142,9 +2637,9 @@
 
       const restFoot = this.skeleton.worldPos[footId];
       const rootMat = this.worldMatrices[BONE.ROOT];
-      // Raptor-style tucked aerial talons when flying/gliding, or folded underneath when knocked down!
-      const airTuckY = airBlend * 0.36;
-      const airTuckZ = airBlend * (-0.28);
+      // Raptor-style tucked aerial talons when flying/gliding (balanced flexion so thigh & calf never self-intersect!)
+      const airTuckY = airBlend * 0.24;
+      const airTuckZ = airBlend * (-0.20);
       const activeFootChar = [
         restFoot[0] + side * 0.03 * ws + side * 0.02 * sb,
         this.footHeight + liftY * sb + airTuckY,
@@ -2153,7 +2648,7 @@
       const downFootChar = [side * 0.72, this.footHeight * 0.9, -0.58];
       const FOOT_world = m4.transformPoint(rootMat, v3.lerp(activeFootChar, downFootChar, db));
 
-      this.footWorldPos[legIdx] = [FOOT_world[0], Math.max(0, FOOT_world[1] - this.footHeight), FOOT_world[2]];
+      this.footWorldPos[legIdx] = [FOOT_world[0], Math.max(this.groundY, FOOT_world[1] - this.footHeight), FOOT_world[2]];
       if (isStance && !this.prevFootDown[legIdx] && sb > 0.22) {
         stompEvents.push({
           side: side > 0 ? 'L' : 'R',
@@ -2166,8 +2661,8 @@
       const hOff = this.hockOffset;
       const hockLocalChar = [
         side * hOff[0],
-        (hOff[1] + 0.05 * ws + hockFlex * sb) * (1.0 - db * 0.45),
-        hOff[2] + 0.04 * ws - hockFlex * 0.6 * sb - 0.10 * airBlend
+        (hOff[1] + 0.05 * ws + hockFlex * sb - 0.04 * airBlend) * (1.0 - db * 0.45),
+        hOff[2] + 0.04 * ws - hockFlex * 0.6 * sb - 0.06 * airBlend
       ];
       const HOCK_world = v3.add(FOOT_world, m4.transformDir(rootMat, hockLocalChar));
 
@@ -2175,31 +2670,40 @@
       const L1 = this.legL1, L2 = this.legL2;
       const dVec = v3.sub(HOCK_world, HIP_world);
       const rawDist = v3.len(dVec) || 1e-4;
-      const d = clamp(rawDist, Math.abs(L1 - L2) + 0.03, (L1 + L2) * 0.985);
+      const d = clamp(rawDist, Math.abs(L1 - L2) + 0.16, (L1 + L2) * 0.985);
       const dirHat = v3.scale(dVec, 1 / rawDist);
 
       const cosA = clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1);
       const x = L1 * cosA;
       const h = Math.sqrt(Math.max(0, L1 * L1 - x * x));
 
-      const poleWorld = v3.norm(m4.transformDir(rootMat, bindPoleChar));
-      let polePerp = v3.sub(poleWorld, v3.scale(dirHat, v3.dot(poleWorld, dirHat)));
-      polePerp = v3.len(polePerp) < 1e-4 ? m4.transformDir(rootMat, [0, 0, 1]) : v3.norm(polePerp);
+      // Sagittal anterior knee pole (`latRight × dirHat`) so the dinosaur knee ALWAYS bends cleanly forward (+Z/+Y) without pole singularities!
+      const latRight = v3.norm(m4.transformDir(rootMat, [1, 0, 0]));
+      let polePerp = v3.cross(latRight, dirHat);
+      if (v3.len(polePerp) < 1e-4) {
+        polePerp = v3.norm(m4.transformDir(rootMat, bindPoleChar));
+      } else {
+        polePerp = v3.norm(polePerp);
+        if (v3.dot(polePerp, m4.transformDir(rootMat, bindPoleChar)) < 0) {
+          polePerp = v3.scale(polePerp, -1);
+        }
+      }
 
       const KNEE_world = v3.add(HIP_world, v3.add(v3.scale(dirHat, x), v3.scale(polePerp, h)));
       const HOCK_clamped = v3.add(HIP_world, v3.scale(dirHat, d));
 
-      const buildSegMat = (from, to, pole, out) => {
+      // Twist-free sagittal limb basis matching `alignLegSeg` in `createBindSkeleton` (zero 180° roll flip at high knee flexion!)
+      const buildLegSegMat = (from, to, out) => {
         const upAxis = v3.scale(v3.norm(v3.sub(to, from)), -1);
-        const bx = v3.norm(v3.cross(upAxis, pole));
-        const bz = v3.norm(v3.cross(bx, upAxis));
+        let bz = v3.cross(latRight, upAxis);
+        bz = v3.len(bz) < 1e-4 ? m4.transformDir(rootMat, [0, 0, 1]) : v3.norm(bz);
+        const bx = v3.norm(v3.cross(upAxis, bz));
         return m4.fromBasisPos(bx, upAxis, bz, from, out);
       };
 
-      const fwdPole = m4.transformDir(rootMat, [0, 0, 1]);
-      buildSegMat(HIP_world, KNEE_world, poleWorld, this.worldMatrices[hipId]);
-      buildSegMat(KNEE_world, HOCK_clamped, poleWorld, this.worldMatrices[kneeId]);
-      buildSegMat(HOCK_clamped, FOOT_world, fwdPole, this.worldMatrices[hockId]);
+      buildLegSegMat(HIP_world, KNEE_world, this.worldMatrices[hipId]);
+      buildLegSegMat(KNEE_world, HOCK_clamped, this.worldMatrices[kneeId]);
+      buildLegSegMat(HOCK_clamped, FOOT_world, this.worldMatrices[hockId]);
 
       const footMat = m4.mul(rootMat, m4.fromTRS([0, 0, 0], footPitch * sb + 0.42 * airBlend + 0.35 * db, 0, 0));
       footMat[12] = FOOT_world[0];

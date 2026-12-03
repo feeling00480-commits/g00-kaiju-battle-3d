@@ -16,7 +16,7 @@
     #titleScreen {
       position: fixed; inset: 0; z-index: 40;
       display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
-      padding-bottom: 7.5vh;
+      padding-bottom: 6.5vh;
       transition: opacity 0.45s ease;
     }
     #titleScreen.hidden { opacity: 0; pointer-events: none; }
@@ -24,24 +24,24 @@
 
     .title-menu-wrap {
       position: relative; z-index: 2;
-      display: flex; flex-direction: column; align-items: center; gap: 12px;
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
       text-align: center;
     }
     .title-sub {
-      font-size: 12px; letter-spacing: 0.36em; color: rgba(255, 255, 255, 0.72);
+      font-size: 12px; letter-spacing: 0.36em; color: rgba(255, 255, 255, 0.74);
       text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
-      margin-bottom: 6px;
+      margin-bottom: 4px;
     }
     .white-menu-row {
-      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
     }
     .white-menu-row.horizontal {
-      flex-direction: row; gap: 28px; flex-wrap: wrap; justify-content: center;
+      flex-direction: row; gap: 26px; flex-wrap: wrap; justify-content: center;
     }
     .menu-link {
       background: transparent; border: none; color: #ffffff; cursor: pointer;
       font-family: inherit; font-size: 19px; font-weight: 500; letter-spacing: 0.24em;
-      padding: 6px 14px; position: relative;
+      padding: 5px 14px; position: relative;
       text-shadow: 0 2px 14px rgba(0, 0, 0, 0.92), 0 0 2px rgba(0, 0, 0, 0.8);
       transition: transform 0.18s ease, opacity 0.18s ease, text-shadow 0.18s ease;
     }
@@ -55,12 +55,14 @@
       text-shadow: 0 0 18px rgba(255, 232, 165, 0.85), 0 2px 10px rgba(0, 0, 0, 0.95);
     }
     .menu-link:hover::after { width: 82%; }
-    .menu-link.sub-sm { font-size: 15px; letter-spacing: 0.18em; color: rgba(255, 255, 255, 0.82); }
-    .menu-divider { width: 180px; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent); }
+    .menu-link.sub-sm { font-size: 15px; letter-spacing: 0.18em; color: rgba(255, 255, 255, 0.84); }
+    .menu-divider { width: 200px; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent); }
     .hidden-el { display: none !important; }
 
     /* ==================== 3D Battle Canvas & Clean Minimal HUD ==================== */
     #battleCanvas { width: 100vw; height: 100vh; display: block; outline: none; cursor: none; }
+    #battleCanvas.showcase-cursor { cursor: grab; }
+    #battleCanvas.showcase-cursor:active { cursor: grabbing; }
     #gameUI { transition: opacity 0.3s ease; }
     #gameUI.hidden { opacity: 0; pointer-events: none; }
 
@@ -129,20 +131,29 @@
     .flight-fill { height: 100%; width: 100%; background: #5be39d; }
 
     .top-center {
-      display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: auto;
+      display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: auto;
+      grid-column: 2;
     }
     .mode-pill {
-      font-size: 11px; letter-spacing: 0.2em; color: rgba(255,255,255,0.88);
-      text-shadow: 0 1px 8px rgba(0,0,0,0.9);
+      font-size: 12px; letter-spacing: 0.2em; color: rgba(255,255,255,0.92);
+      text-shadow: 0 1px 10px rgba(0,0,0,0.95);
+      background: rgba(10, 12, 16, 0.52); backdrop-filter: blur(6px);
+      padding: 4px 14px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.16);
     }
-    .top-nav-links { display: flex; gap: 12px; align-items: center; }
+    .showcase-spec-line {
+      font-size: 11px; letter-spacing: 0.1em; color: #ffe394;
+      text-shadow: 0 1px 8px rgba(0,0,0,0.95); font-family: system-ui, sans-serif;
+    }
+    .top-nav-links { display: flex; gap: 10px; align-items: center; }
     .ghost-btn {
-      background: rgba(14, 15, 18, 0.58); border: 1px solid rgba(255, 255, 255, 0.24);
-      color: #ffffff; padding: 3px 10px; border-radius: 4px; font-size: 11px;
-      letter-spacing: 0.1em; cursor: pointer; transition: 0.15s; font-family: system-ui, sans-serif;
+      background: rgba(14, 15, 18, 0.64); border: 1px solid rgba(255, 255, 255, 0.24);
+      color: #ffffff; padding: 4px 10px; border-radius: 4px; font-size: 11px;
+      letter-spacing: 0.08em; cursor: pointer; transition: 0.15s; font-family: system-ui, sans-serif;
+      white-space: nowrap;
     }
     .ghost-btn:hover { background: rgba(255, 255, 255, 0.18); border-color: rgba(255,255,255,0.65); }
     .ghost-btn.active { background: rgba(255, 255, 255, 0.92); color: #0e1014; border-color: #ffffff; font-weight: 700; }
+    .ghost-btn.ai-on { background: rgba(255, 178, 56, 0.28); border-color: #ffca63; color: #ffe8a3; font-weight: 700; }
 
     /* Victory Banner */
     #winBanner {
@@ -155,8 +166,8 @@
     /* ESC In-Game Pause Menu (Minimalist White-Text Cinema Overlay) */
     #pauseOverlay {
       display: none; position: fixed; inset: 0; z-index: 35;
-      background: rgba(8, 10, 14, 0.72); backdrop-filter: blur(7px);
-      flex-direction: column; justify-content: center; align-items: center; gap: 14px;
+      background: rgba(8, 10, 14, 0.74); backdrop-filter: blur(7px);
+      flex-direction: column; justify-content: center; align-items: center; gap: 12px;
     }
     #pauseOverlay.open { display: flex; }
     .pause-title {
@@ -164,10 +175,10 @@
       text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9);
     }
     .pause-sub {
-      font-size: 12px; letter-spacing: 0.22em; color: rgba(255, 255, 255, 0.65);
+      font-size: 12px; letter-spacing: 0.18em; color: rgba(255, 255, 255, 0.68);
     }
     .pause-role-row {
-      display: flex; align-items: center; gap: 22px; margin: 2px 0;
+      display: flex; align-items: center; gap: 18px; margin: 2px 0; flex-wrap: wrap; justify-content: center;
     }
     .menu-link.is-active {
       color: #ffe28a;
@@ -175,20 +186,25 @@
     }
     .menu-link.is-active::after { width: 82%; background: #ffe28a; }
 
-    /* Bottom Clean Strip (Battle Hint OR Test Mode Sandbox Bar) */
+    /* Bottom Clean Strip (Battle Hint, Training Mode Dock, OR Showcase Studio Dock) */
     .hud-bottom {
       position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
       display: flex; flex-direction: column; align-items: center; gap: 6px;
-      z-index: 10; max-width: 96vw; font-family: system-ui, sans-serif;
+      z-index: 10; width: max-content; max-width: 96vw; font-family: system-ui, sans-serif;
     }
-    #testDock {
-      display: none; flex-wrap: wrap; gap: 6px; justify-content: center;
-      background: rgba(12, 13, 16, 0.78); backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px; padding: 7px 10px;
+    .studio-dock {
+      display: none; flex-direction: column; gap: 6px; align-items: center;
+      background: rgba(12, 13, 16, 0.80); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.20); border-radius: 8px; padding: 8px 12px;
     }
+    .dock-row {
+      display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center;
+    }
+    .dock-sep { width: 1px; height: 18px; background: rgba(255,255,255,0.22); margin: 0 2px; }
+    .dock-label { font-size: 11px; color: rgba(255,255,255,0.58); letter-spacing: 0.08em; margin-right: 2px; }
     .hint-strip {
-      background: rgba(10, 11, 14, 0.62); padding: 4px 12px; border-radius: 4px;
-      font-size: 11px; color: rgba(255, 255, 255, 0.78); letter-spacing: 0.04em;
+      background: rgba(10, 11, 14, 0.65); padding: 4px 12px; border-radius: 4px;
+      font-size: 11px; color: rgba(255, 255, 255, 0.80); letter-spacing: 0.04em;
       pointer-events: none; text-align: center;
     }
     kbd { background: rgba(255,255,255,0.14); padding: 1px 5px; border-radius: 3px; color: #ffffff; font-family: ui-monospace, monospace; }
@@ -205,7 +221,8 @@
       <!-- Main Simple White-Text Menu -->
       <div id="menuMain" class="white-menu-row">
         <button id="btnMenuBattle" class="menu-link">對戰模式</button>
-        <button id="btnMenuTest" class="menu-link">測試模式</button>
+        <button id="btnMenuTraining" class="menu-link">訓練模式</button>
+        <button id="btnMenuShowcase" class="menu-link">展示模式</button>
       </div>
 
       <!-- Character Picker Submenu (White Text) -->
@@ -250,11 +267,13 @@
         <div class="sub-row">
           <span>暈眩</span>
           <div class="mini-track"><div id="stagGz" class="stagger-fill"></div></div>
+          <span id="skillInfoGz" style="font-size:10px; color:#9ed9ff; margin-left:4px;">E架盾 就緒 · Q甩尾 就緒</span>
         </div>
       </div>
 
       <div class="top-center">
         <div id="modeTitlePill" class="mode-pill">對戰模式 ｜ 1949 銀座</div>
+        <div id="showcaseSpecLine" class="showcase-spec-line hidden-el"></div>
         <div class="top-nav-links">
           <button id="btnOpenPause" class="ghost-btn">選單 (ESC)</button>
           <button id="btnResetTop" class="ghost-btn">重置 (R)</button>
@@ -269,6 +288,7 @@
         </div>
         <div class="bar-track"><div id="hpKg" class="hp-fill-kg"></div></div>
         <div class="sub-row">
+          <span id="skillInfoKg" style="font-size:10px; color:#ffe484; margin-right:4px;">E側閃 就緒 · Q引力場 就緒</span>
           <span>展翅體力</span>
           <div class="mini-track"><div id="flyKg" class="flight-fill"></div></div>
         </div>
@@ -288,36 +308,100 @@
     <div id="pauseOverlay">
       <div class="pause-title">暫停選單</div>
       <div id="pauseModeInfo" class="pause-sub">對戰模式 ｜ 按 ESC 繼續遊戲</div>
-      <div class="menu-divider" style="margin: 4px 0 8px;"></div>
+      <div class="menu-divider" style="margin: 2px 0 6px;"></div>
 
       <button id="btnPauseResume" class="menu-link">繼續遊戲</button>
 
-      <div class="pause-sub" style="margin-top:6px;">切換操控角色</div>
+      <div id="pauseRoleHeading" class="pause-sub" style="margin-top:4px;">切換角色（自動重新開局）</div>
       <div class="pause-role-row">
         <button id="btnPauseGz" class="menu-link sub-sm is-active">哥吉拉</button>
         <span style="color:rgba(255,255,255,0.35);">｜</span>
         <button id="btnPauseKg" class="menu-link sub-sm">王者基多拉</button>
       </div>
 
-      <button id="btnPauseRestart" class="menu-link">重新遊戲</button>
-      <button id="btnPauseSwitchMode" class="menu-link sub-sm">切換至測試模式</button>
-      <button id="btnPauseToTitle" class="menu-link sub-sm">回到主選單</button>
+      <button id="btnPauseTrainAI" class="menu-link sub-sm hidden-el">訓練 AI 對手：關閉（點此開啟互打不死）</button>
+      <button id="btnPauseCrosshair" class="menu-link sub-sm">輔助準心：關閉（純淨電影畫面）</button>
+
+      <div style="display:flex; flex-direction:column; gap:6px; width:260px; margin:4px 0; padding:8px 12px; border-radius:6px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14);">
+        <label style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12px; color:rgba(255,255,255,0.88); letter-spacing:0.08em;">
+          <span>BGM 音量</span>
+          <input id="rngBgmVol" type="range" min="0" max="100" value="35" style="flex:1; accent-color:#ffe28a; cursor:pointer;" />
+          <span id="lblBgmVol" style="width:36px; text-align:right; color:#ffe28a;">35%</span>
+        </label>
+        <label style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12px; color:rgba(255,255,255,0.88); letter-spacing:0.08em;">
+          <span>音效音量</span>
+          <input id="rngSfxVol" type="range" min="0" max="100" value="85" style="flex:1; accent-color:#7be0ff; cursor:pointer;" />
+          <span id="lblSfxVol" style="width:36px; text-align:right; color:#7be0ff;">85%</span>
+        </label>
+      </div>
+
+      <button id="btnPauseRestart" class="menu-link">重新開局</button>
+
+      <div class="pause-sub" style="margin-top:4px;">切換遊戲模式</div>
+      <div class="pause-role-row">
+        <button id="btnPauseModeBattle" class="menu-link sub-sm">對戰模式</button>
+        <span style="color:rgba(255,255,255,0.35);">｜</span>
+        <button id="btnPauseModeTraining" class="menu-link sub-sm">訓練模式</button>
+        <span style="color:rgba(255,255,255,0.35);">｜</span>
+        <button id="btnPauseModeShowcase" class="menu-link sub-sm">展示模式</button>
+      </div>
+
+      <button id="btnPauseToTitle" class="menu-link sub-sm" style="margin-top:4px;">回到主選單</button>
     </div>
 
-    <!-- Bottom Minimal Control Strip + Test Mode Free Character Sandbox Dock -->
+    <!-- Bottom Minimal Control Strip + Training Mode Dock + Showcase Studio Dock -->
     <div class="hud-bottom">
-      <div id="testDock">
-        <button id="btnTestGz" class="ghost-btn active">切換：哥吉拉</button>
-        <button id="btnTestKg" class="ghost-btn">切換：王者基多拉</button>
-        <button id="btnTestAI" class="ghost-btn">AI 對手：木樁</button>
-        <button id="btnTestBite" class="ghost-btn">左鍵：霸體前衝啃咬</button>
-        <button id="btnTestBeam" class="ghost-btn">右鍵：吐息 / 射線</button>
-        <button id="btnTestJump" class="ghost-btn">Space：跳起 / 拍翼滑翔</button>
-        <button id="btnTestStance" class="ghost-btn">F：切換型態 (過載灼傷 / 趴地·展翅)</button>
-        <button id="btnTestDown" class="ghost-btn">X：測試擊倒倒地</button>
+      <!-- Training Mode Dock (Immortal Sparring + AI Toggle + Restart-on-Swap) -->
+      <div id="trainingDock" class="studio-dock">
+        <div class="dock-row">
+          <span class="dock-label">換角重開</span>
+          <button id="btnTrainGz" class="ghost-btn active">哥吉拉</button>
+          <button id="btnTrainKg" class="ghost-btn">王者基多拉</button>
+          <span class="dock-sep"></span>
+          <button id="btnTrainAI" class="ghost-btn">AI 對手：關閉（木樁）</button>
+          <span class="dock-sep"></span>
+          <button id="btnTrainSkillE" class="ghost-btn">E：防禦 / 側閃</button>
+          <button id="btnTrainSkillQ" class="ghost-btn">Q：甩尾 / 引力波</button>
+          <button id="btnTrainBite" class="ghost-btn">左鍵：啃咬</button>
+          <button id="btnTrainBeam" class="ghost-btn">右鍵：吐息 / 射線</button>
+          <button id="btnTrainJump" class="ghost-btn">Space：跳起 / 拍翼</button>
+          <button id="btnTrainStance" class="ghost-btn">F：切換型態</button>
+          <button id="btnTrainDown" class="ghost-btn">X：擊倒</button>
+        </div>
       </div>
-      <div class="hint-strip">
-        <kbd>ESC</kbd> 選單 · <kbd>WASD</kbd> 純平移 · <b>滑鼠</b>控視角與準心 · <kbd>左鍵</kbd> 啃咬(哥吉拉霸體前衝) · <kbd>右鍵</kbd> 吐息/射線 · <kbd>Space</kbd> 跳起/展翅連按飛行 · <kbd>F</kbd> 切換型態（哥吉拉：防禦+30%↔過載冷卻-34%／基多拉：趴地+30%速↔展翅飛+50%）
+
+      <!-- Showcase Studio Dock (360° Detail Inspection & Action Triggers) -->
+      <div id="showcaseDock" class="studio-dock">
+        <div class="dock-row">
+          <span class="dock-label">怪獸</span>
+          <button id="btnShowGz" class="ghost-btn active">哥吉拉 (-1.0)</button>
+          <button id="btnShowKg" class="ghost-btn">王者基多拉</button>
+          <span class="dock-sep"></span>
+          <span class="dock-label">細節視角</span>
+          <button id="btnCamHero" class="ghost-btn active">1 正面全身</button>
+          <button id="btnCamHead" class="ghost-btn">2 頭部特寫</button>
+          <button id="btnCamSide" class="ghost-btn">3 側面細節</button>
+          <button id="btnCamSpecial" class="ghost-btn">4 胸口紅光</button>
+          <button id="btnCamTail" class="ghost-btn">5 尾部特寫</button>
+        </div>
+        <div class="dock-row">
+          <span class="dock-label">動作展示</span>
+          <button id="btnShowWalk" class="ghost-btn">原地踏步</button>
+          <button id="btnShowSkillE" class="ghost-btn">E：雙臂架盾</button>
+          <button id="btnShowSkillQ" class="ghost-btn">Q：迴旋甩尾</button>
+          <button id="btnShowBite" class="ghost-btn">啃咬動作</button>
+          <button id="btnShowBeam" class="ghost-btn">原子吐息</button>
+          <button id="btnShowStance" class="ghost-btn">F：過載灼傷紅光</button>
+          <button id="btnShowJump" class="ghost-btn">跳躍動作</button>
+          <button id="btnShowDown" class="ghost-btn">擊倒起身</button>
+          <span class="dock-sep"></span>
+          <button id="btnShowSlow" class="ghost-btn">0.35x 慢動作</button>
+          <button id="btnShowRotate" class="ghost-btn">自動旋轉</button>
+        </div>
+      </div>
+
+      <div id="hintStrip" class="hint-strip">
+        <kbd>ESC</kbd> 選單 · <kbd>WASD</kbd> 平移 · <b>滑鼠</b>控視角 · <kbd>左鍵</kbd> 啃咬 · <kbd>右鍵</kbd> 吐息/射線 · <kbd>E</kbd> 架盾防禦/側身無敵閃避 · <kbd>Q</kbd> 迴旋甩尾/藍色引力波 · <kbd>Space</kbd> 跳起/拍翼飛行 · <kbd>F</kbd> 切換型態
       </div>
     </div>
   </div>
@@ -336,8 +420,11 @@
       const menuCharPick = document.getElementById('menuCharPick');
       const pickHeading = document.getElementById('pickHeading');
       const gameUI = document.getElementById('gameUI');
-      const testDock = document.getElementById('testDock');
+      const trainingDock = document.getElementById('trainingDock');
+      const showcaseDock = document.getElementById('showcaseDock');
       const modeTitlePill = document.getElementById('modeTitlePill');
+      const showcaseSpecLine = document.getElementById('showcaseSpecLine');
+      const hintStrip = document.getElementById('hintStrip');
 
       const canvas = document.getElementById('battleCanvas');
       const hpGz = document.getElementById('hpGz');
@@ -346,6 +433,8 @@
       const hpTextKg = document.getElementById('hpTextKg');
       const stagGz = document.getElementById('stagGz');
       const flyKg = document.getElementById('flyKg');
+      const skillInfoGz = document.getElementById('skillInfoGz');
+      const skillInfoKg = document.getElementById('skillInfoKg');
       const gzStateTag = document.getElementById('gzStateTag');
       const kgStateTag = document.getElementById('kgStateTag');
       const cardGz = document.getElementById('cardGz');
@@ -356,16 +445,47 @@
       const mouseLeadRing = document.getElementById('mouseLeadRing');
       const hitMarkerX = document.getElementById('hitMarkerX');
       const aimModeBadge = document.getElementById('aimModeBadge');
-      const btnTestGz = document.getElementById('btnTestGz');
-      const btnTestKg = document.getElementById('btnTestKg');
-      const btnTestAI = document.getElementById('btnTestAI');
+
+      const btnTrainGz = document.getElementById('btnTrainGz');
+      const btnTrainKg = document.getElementById('btnTrainKg');
+      const btnTrainAI = document.getElementById('btnTrainAI');
+
+      const btnShowGz = document.getElementById('btnShowGz');
+      const btnShowKg = document.getElementById('btnShowKg');
+      const btnCamHero = document.getElementById('btnCamHero');
+      const btnCamHead = document.getElementById('btnCamHead');
+      const btnCamSide = document.getElementById('btnCamSide');
+      const btnCamSpecial = document.getElementById('btnCamSpecial');
+      const btnCamTail = document.getElementById('btnCamTail');
+      const btnShowWalk = document.getElementById('btnShowWalk');
+      const btnShowSkillE = document.getElementById('btnShowSkillE');
+      const btnShowSkillQ = document.getElementById('btnShowSkillQ');
+      const btnShowBite = document.getElementById('btnShowBite');
+      const btnShowBeam = document.getElementById('btnShowBeam');
+      const btnShowStance = document.getElementById('btnShowStance');
+      const btnShowJump = document.getElementById('btnShowJump');
+      const btnShowDown = document.getElementById('btnShowDown');
+      const btnShowSlow = document.getElementById('btnShowSlow');
+      const btnShowRotate = document.getElementById('btnShowRotate');
+      const btnResetTop = document.getElementById('btnResetTop');
+
       const pauseOverlay = document.getElementById('pauseOverlay');
       const pauseModeInfo = document.getElementById('pauseModeInfo');
+      const pauseRoleHeading = document.getElementById('pauseRoleHeading');
       const btnPauseGz = document.getElementById('btnPauseGz');
       const btnPauseKg = document.getElementById('btnPauseKg');
-      const btnPauseSwitchMode = document.getElementById('btnPauseSwitchMode');
+      const btnPauseTrainAI = document.getElementById('btnPauseTrainAI');
+      const btnPauseCrosshair = document.getElementById('btnPauseCrosshair');
+      const btnPauseRestart = document.getElementById('btnPauseRestart');
+      const btnPauseModeBattle = document.getElementById('btnPauseModeBattle');
+      const btnPauseModeTraining = document.getElementById('btnPauseModeTraining');
+      const btnPauseModeShowcase = document.getElementById('btnPauseModeShowcase');
 
       const titleRenderer = window.G00TitleScreen.createTitleRenderer(titleCanvas, { logoScale: 0.86, logoOffsetY: 0.08 });
+
+      const BATTLE_HINT = '<kbd>ESC</kbd> 選單 · <kbd>WASD</kbd> 平移 · <b>滑鼠</b>控視角 · <kbd>左鍵</kbd> 啃咬 · <kbd>右鍵</kbd> 吐息/射線 · <kbd>E</kbd> 護胸短衝防禦 / 側身無敵閃避 · <kbd>Q</kbd> 重型迴旋甩尾 / 單首藍引力射線 · <kbd>Space</kbd> 跳起/拍翼飛行 · <kbd>F</kbd> 切換型態';
+      const TRAINING_HINT = '<b>訓練模式（雙方不死・陷阱20s再生）</b> · <kbd>E</kbd> 護胸短衝/側閃 · <kbd>Q</kbd> 重甩尾/藍引力線 · <kbd>Tab</kbd> 換角重開 · 點擊下方切換 <b>AI 互打／木樁</b>';
+      const SHOWCASE_HINT = '<b>展示模式</b> · <b>左鍵拖曳</b> 360° 環繞 · <b>右鍵拖曳</b> 平移 · <b>滾輪</b> 特寫 · <kbd>1</kbd>~<kbd>5</kbd> 鏡頭 · <kbd>E</kbd>/<kbd>Q</kbd>/<kbd>F</kbd>/<kbd>Space</kbd> 動作展示 · <kbd>ESC</kbd> 選單';
 
       let pendingMode = 'battle';
 
@@ -374,20 +494,52 @@
         pauseOverlay.classList.toggle('open', showPause);
         if (showPause) {
           const isGz = st.playerRole === 'godzilla';
+          const isShowcase = st.gameMode === 'showcase';
+          const isTraining = st.gameMode === 'training';
           btnPauseGz.classList.toggle('is-active', isGz);
           btnPauseKg.classList.toggle('is-active', !isGz);
-          const mName = st.gameMode === 'test' ? '測試模式' : '對戰模式';
-          pauseModeInfo.textContent = `${mName} ｜ 目前操控：${isGz ? '哥吉拉' : '王者基多拉'} ｜ 按 ESC 繼續`;
-          btnPauseSwitchMode.textContent = st.gameMode === 'test' ? '切換至對戰模式' : '切換至測試模式';
+          const mName = isShowcase ? '展示模式' : (isTraining ? '訓練模式（不死）' : '對戰模式');
+          pauseModeInfo.textContent = `${mName} ｜ 目前怪獸：${isGz ? '哥吉拉' : '王者基多拉'} ｜ 按 ESC 繼續`;
+          pauseRoleHeading.textContent = isShowcase ? '切換展示怪獸' : '切換操控角色（自動重新開局）';
+          btnPauseRestart.textContent = isShowcase ? '重置展示姿勢' : '重新開局';
+
+          btnPauseCrosshair.classList.toggle('hidden-el', isShowcase);
+          btnPauseCrosshair.textContent = st.showCrosshair
+            ? '輔助準心：開啟（點此關閉還原純淨畫面）'
+            : '輔助準心：關閉（純淨電影畫面・點此開啟）';
+          btnPauseCrosshair.classList.toggle('is-active', !!st.showCrosshair);
+
+          btnPauseTrainAI.classList.toggle('hidden-el', !isTraining);
+          if (isTraining) {
+            btnPauseTrainAI.textContent = st.aiEnabled
+              ? '訓練 AI 對手：開啟（互打不死・點此改木樁）'
+              : '訓練 AI 對手：關閉（木樁・點此開啟互打不死）';
+            btnPauseTrainAI.classList.toggle('is-active', st.aiEnabled);
+          }
+
+          btnPauseModeBattle.classList.toggle('is-active', st.gameMode === 'battle');
+          btnPauseModeTraining.classList.toggle('is-active', isTraining);
+          btnPauseModeShowcase.classList.toggle('is-active', isShowcase);
         }
       };
 
       const syncScreens = (mode) => {
         const isTitle = (mode === 'title');
+        const isShowcase = (mode === 'showcase');
+        const isTraining = (mode === 'training');
         titleScreen.classList.toggle('hidden', !isTitle);
         gameUI.classList.toggle('hidden', isTitle);
         titleRenderer.setVisible(isTitle);
-        testDock.style.display = (mode === 'test') ? 'flex' : 'none';
+
+        canvas.classList.toggle('showcase-cursor', isShowcase);
+        cardGz.classList.toggle('hidden-el', isShowcase);
+        cardKg.classList.toggle('hidden-el', isShowcase);
+        showcaseSpecLine.classList.toggle('hidden-el', !isShowcase);
+
+        trainingDock.style.display = isTraining ? 'flex' : 'none';
+        showcaseDock.style.display = isShowcase ? 'flex' : 'none';
+        btnResetTop.textContent = isShowcase ? '重置姿勢 (R)' : '重置 (R)';
+        hintStrip.innerHTML = isShowcase ? SHOWCASE_HINT : (isTraining ? TRAINING_HINT : BATTLE_HINT);
       };
 
       const arena = window.KaijuBattleArena.createBattleArena(canvas, {
@@ -398,40 +550,113 @@
           if (st.gameMode === 'title') return;
           const gz = st.fighters.godzilla;
           const kg = st.fighters.ghidorah;
+          const isGz = st.playerRole === 'godzilla';
+          const isShowcase = st.gameMode === 'showcase';
+          const isTraining = st.gameMode === 'training';
+
+          if (isShowcase) {
+            crosshairLayer.style.display = 'none';
+            winBanner.style.display = 'none';
+            modeTitlePill.textContent = isGz
+              ? '展示模式 ｜ 哥吉拉 (-1.0 焦土造型)'
+              : '展示模式 ｜ 王者基多拉 (雙型態三頭龍)';
+            showcaseSpecLine.textContent = isGz
+              ? (gz.anim.overheatMode ? '目前型態：🔥 過載灼傷（胸口炭火紅光・吐息冷卻-34%）' : '目前型態：🛡️ 普通防禦（28 骨骼雕塑・背鰭與銳齒特寫）')
+              : (kg.anim.wingsSpread ? '目前型態：🦅 巨翼展翅（58 骨骼・9.2m 翼膜與恐龍逆關節腿）' : '目前型態：🐾 趴地四足（翼指折疊・陸上高速獵殺姿態）');
+
+            btnShowGz.classList.toggle('active', isGz);
+            btnShowKg.classList.toggle('active', !isGz);
+
+            const pre = st.showcase.preset;
+            btnCamHero.classList.toggle('active', pre === 'hero');
+            btnCamHead.classList.toggle('active', pre === 'head');
+            btnCamSide.classList.toggle('active', pre === 'side');
+            btnCamSpecial.classList.toggle('active', pre === 'special');
+            btnCamTail.classList.toggle('active', pre === 'tail');
+
+            btnCamHead.textContent = isGz ? '2 頭部銳齒' : '2 三龍首特寫';
+            btnCamSide.textContent = isGz ? '3 背鰭輪廓' : '3 恐龍後腿';
+            btnCamSpecial.textContent = isGz ? '4 胸口炭火' : '4 巨翼展翅';
+            btnCamTail.textContent = isGz ? '5 巨尾特寫' : '5 雙尾特寫';
+
+            btnShowSkillE.textContent = isGz ? 'E：護胸短衝防禦' : 'E：高速側閃';
+            btnShowSkillQ.textContent = isGz ? 'Q：重型迴旋甩尾' : 'Q：單首藍引力線';
+            btnShowBite.textContent = isGz ? '霸體前衝啃咬' : '三頭蛇撲撕咬';
+            btnShowBeam.textContent = isGz ? '原子吐息' : '三道引力射線';
+            btnShowStance.textContent = isGz
+              ? (gz.anim.overheatMode ? 'F：切回普通防禦' : 'F：開啟過載紅光')
+              : (kg.anim.wingsSpread ? 'F：切為趴地收翼' : 'F：展開 9.2m 巨翼');
+            btnShowJump.textContent = isGz ? '巨獸躍起' : (kg.anim.wingsSpread ? '拍翼飛起滑翔' : '四足蓄力跳躍');
+
+            btnShowWalk.classList.toggle('active', st.showcase.demoWalk);
+            btnShowSlow.classList.toggle('active', st.showcase.slowMo);
+            btnShowRotate.classList.toggle('active', st.showcase.autoRotate);
+            return;
+          }
+
+          // Battle & Training Mode HUD
           hpGz.style.width = ((gz.hp / gz.maxHp) * 100).toFixed(1) + '%';
           hpKg.style.width = ((kg.hp / kg.maxHp) * 100).toFixed(1) + '%';
-          hpTextGz.textContent = `${Math.ceil(gz.hp)} / ${gz.maxHp}`;
-          hpTextKg.textContent = `${Math.ceil(kg.hp)} / ${kg.maxHp}`;
+          hpTextGz.textContent = isTraining ? `${Math.ceil(gz.hp)} (不死)` : `${Math.ceil(gz.hp)} / ${gz.maxHp}`;
+          hpTextKg.textContent = isTraining ? `${Math.ceil(kg.hp)} (不死)` : `${Math.ceil(kg.hp)} / ${kg.maxHp}`;
           stagGz.style.width = Math.min(100, gz.stagger).toFixed(0) + '%';
           flyKg.style.width = ((kg.anim.flight.energy / kg.anim.flight.maxEnergy) * 100).toFixed(0) + '%';
 
-          const gzArmor = typeof gz.anim.hasSuperArmor === 'function' && gz.anim.hasSuperArmor();
-          const gzForm = gz.anim.overheatMode ? '🔥 過載灼傷 (-34%吐息冷卻/+12%攻)' : '🛡️ 普通防禦 (+30%防禦)';
-          gzStateTag.textContent = gz.anim.down.active
-            ? (gz.anim.down.fatal ? '戰敗倒地' : '擊倒趴下')
-            : gzArmor ? '🛡️ 霸體前衝啃咬' : gz.anim.jump.airborne ? '躍起' : gz.anim.breath.state !== 'idle' ? '原子吐息' : gzForm;
-          gzStateTag.style.color = gz.anim.overheatMode ? '#ff8b52' : '#9ed9ff';
+          const gzE = gz.anim.guard.active ? '架盾中' : (gz.anim.guard.cooldownLeft > 0.05 ? `${gz.anim.guard.cooldownLeft.toFixed(1)}s` : '就緒');
+          const gzQ = gz.anim.tailWhip.active ? '甩尾中' : (gz.anim.tailWhip.cooldownLeft > 0.05 ? `${gz.anim.tailWhip.cooldownLeft.toFixed(1)}s` : '就緒');
+          skillInfoGz.textContent = `E架盾:${gzE} · Q甩尾:${gzQ}`;
 
-          const kgForm = kg.anim.flight.airborne
-            ? (kg.anim.wingsSpread ? '🦅 展翅滑翔 (+50%速)' : '🐾 四足彈躍')
-            : (kg.anim.wingsSpread ? '🦅 展翅空戰 (步-10% / 飛+50%)' : '🐾 趴地獵殺 (+30%移速)');
-          kgStateTag.textContent = kg.anim.down.active
-            ? (kg.anim.down.fatal ? '戰敗倒地' : '擊倒趴下')
-            : kg.anim.bite.active ? '三頭蛇撲撕咬' : kg.anim.beam.state !== 'idle' ? '引力射線' : kgForm;
-          kgStateTag.style.color = kg.anim.wingsSpread ? '#ffe484' : '#7ef0b5';
+          const kgE = kg.anim.evade.active ? (kg.anim.isInvulnerable() ? '無敵閃避!' : '硬直破綻') : (kg.anim.evade.cooldownLeft > 0.05 ? `${kg.anim.evade.cooldownLeft.toFixed(1)}s` : '就緒');
+          const kgQ = kg.anim.gravWave.active ? '引力場!' : (kg.anim.gravWave.cooldownLeft > 0.05 ? `${kg.anim.gravWave.cooldownLeft.toFixed(1)}s` : '就緒');
+          skillInfoKg.textContent = `E側閃:${kgE} · Q引力:${kgQ}`;
 
-          const isGz = st.playerRole === 'godzilla';
+          const gzWade = gz.anim.waterDepth > 0.15 ? ` 🌊涉水-${Math.round(Math.min(1, gz.anim.waterDepth / 1.75) * 32)}%` : '';
+          const gzForm = (gz.anim.overheatMode ? '🔥 過載灼傷' : '🛡️ 普通防禦') + gzWade;
+          gzStateTag.textContent = gz.anim.freeze.active
+            ? `❄️ 液態氮冰封 (${gz.anim.freeze.timer.toFixed(1)}s)`
+            : gz.anim.gravLift.active
+              ? '🌀 引力浮空掙扎!'
+              : gz.anim.down.active
+                ? (gz.anim.down.fatal ? '戰敗倒地' : '擊倒趴下')
+                : gz.anim.guard.active
+                  ? '🛡️ 雙手護胸衝鋒 (-70%傷·霸體)'
+                  : gz.anim.tailWhip.active
+                    ? '🌪️ 重型水平迴旋甩尾'
+                    : (typeof gz.anim.hasSuperArmor === 'function' && gz.anim.hasSuperArmor())
+                      ? '🛡️ 霸體前衝啃咬'
+                      : gz.anim.jump.airborne ? '躍起' : gz.anim.breath.state !== 'idle' ? '原子吐息' : gzForm;
+          gzStateTag.style.color = gz.anim.freeze.active ? '#8be8ff' : (gz.anim.overheatMode ? '#ff8b52' : '#9ed9ff');
+
+          const kgWade = (!kg.anim.flight.airborne && kg.anim.waterDepth > 0.15) ? ` 🌊涉水-${Math.round(Math.min(1, kg.anim.waterDepth / 1.70) * 52)}%` : '';
+          const kgForm = (kg.anim.flight.airborne
+            ? (kg.anim.wingsSpread ? '🦅 展翅滑翔 (+50%速·免水阻)' : '🐾 四足彈躍')
+            : (kg.anim.wingsSpread ? '🦅 展翅空戰' : '🐾 趴地獵殺 (+30%速)')) + kgWade;
+          kgStateTag.textContent = kg.anim.freeze.active
+            ? `❄️ 液態氮冰封 (${kg.anim.freeze.timer.toFixed(1)}s)`
+            : kg.anim.down.active
+              ? (kg.anim.down.fatal ? '戰敗倒地' : '擊倒趴下')
+              : kg.anim.evade.active
+                ? (kg.anim.isInvulnerable() ? '⚡ 高速側閃 (無敵幀!)' : '⚠️ 側閃破綻 (+15%易傷)')
+                : kg.anim.gravWave.active
+                  ? '🌀 藍色引力波場域!'
+                  : kg.anim.bite.active ? '三頭蛇撲撕咬' : kg.anim.beam.state !== 'idle' ? '引力射線' : kgForm;
+          kgStateTag.style.color = kg.anim.freeze.active ? '#8be8ff' : (kg.anim.wingsSpread ? '#ffe484' : '#7ef0b5');
+
           cardGz.classList.toggle('active-role', isGz);
           cardKg.classList.toggle('active-role', !isGz);
-          btnTestGz.classList.toggle('active', isGz);
-          btnTestKg.classList.toggle('active', !isGz);
-          btnTestAI.textContent = st.aiEnabled ? 'AI 對手：開啟' : 'AI 對手：木樁';
+          btnTrainGz.classList.toggle('active', isGz);
+          btnTrainKg.classList.toggle('active', !isGz);
+          btnTrainAI.textContent = st.aiEnabled ? 'AI 對手：開啟（互打不死）' : 'AI 對手：關閉（木樁）';
+          btnTrainAI.classList.toggle('ai-on', st.aiEnabled);
 
           const p = (isGz ? gz.anim : kg.anim).pos;
           const locName = env.isWaterAt(p[0], p[2]) ? '東京灣海域' : '1949 銀座';
-          modeTitlePill.textContent = `${st.gameMode === 'test' ? '測試模式' : '對戰模式'} ｜ ${locName}`;
+          modeTitlePill.textContent = isTraining
+            ? `訓練模式（${st.aiEnabled ? 'AI 互打不死' : '木樁練習'}） ｜ ${locName}`
+            : `對戰模式 ｜ ${locName}`;
 
-          crosshairLayer.style.display = (st.cameraMode === 'follow' && !st.paused) ? 'flex' : 'none';
+          // Crosshair is hidden by default for pure cinema framing unless toggled ON in ESC menu!
+          crosshairLayer.style.display = (st.showCrosshair && st.cameraMode === 'follow' && !st.paused) ? 'flex' : 'none';
           crosshairLayer.classList.toggle('role-kg', !isGz);
           crosshairLayer.classList.toggle('locked', !!st.aim.lockedOnEnemy);
           crosshairLayer.classList.toggle('firing', st.aim.breathMode === 'firing');
@@ -460,13 +685,19 @@
         }
       });
 
-      // Sync initial screen state (e.g. if URL passed ?demo=... or ?mode=...&paused=1)
+      // Sync initial screen state (e.g. URL ?mode=showcase / ?mode=training / ?demo=...)
       syncScreens(arena.state.gameMode);
       syncPauseOverlay(arena.state.paused, arena.state);
 
       const openCharPicker = (mode) => {
         pendingMode = mode;
-        pickHeading.textContent = mode === 'test' ? '測試模式 — 選擇初始怪獸（場內可隨時自由切換）' : '對戰模式 — 選擇出擊怪獸';
+        if (mode === 'training') {
+          pickHeading.textContent = '訓練模式 — 選擇練習怪獸（可隨時開關 AI 互打不死）';
+        } else if (mode === 'showcase') {
+          pickHeading.textContent = '展示模式 — 選擇要檢視細節與動作的怪獸';
+        } else {
+          pickHeading.textContent = '對戰模式 — 選擇出擊怪獸';
+        }
         menuMain.classList.add('hidden-el');
         menuCharPick.classList.remove('hidden-el');
       };
@@ -478,7 +709,8 @@
       };
 
       document.getElementById('btnMenuBattle').onclick = () => openCharPicker('battle');
-      document.getElementById('btnMenuTest').onclick = () => openCharPicker('test');
+      document.getElementById('btnMenuTraining').onclick = () => openCharPicker('training');
+      document.getElementById('btnMenuShowcase').onclick = () => openCharPicker('showcase');
       document.getElementById('btnPickGz').onclick = () => startSelected('godzilla');
       document.getElementById('btnPickKg').onclick = () => startSelected('ghidorah');
       document.getElementById('btnPickBack').onclick = () => {
@@ -493,35 +725,85 @@
         syncScreens('title');
       };
 
+      const switchGameMode = (nextMode) => {
+        arena.enterMode(nextMode, arena.state.playerRole);
+        syncScreens(arena.state.gameMode);
+      };
+
       document.getElementById('btnOpenPause').onclick = () => arena.setPaused(!arena.state.paused);
       document.getElementById('btnPauseResume').onclick = () => { arena.setPaused(false); canvas.focus(); };
       btnPauseGz.onclick = () => { arena.setPlayerRole('godzilla'); arena.setPaused(false); canvas.focus(); };
       btnPauseKg.onclick = () => { arena.setPlayerRole('ghidorah'); arena.setPaused(false); canvas.focus(); };
-      document.getElementById('btnPauseRestart').onclick = () => { arena.resetMatch(); arena.setPaused(false); canvas.focus(); };
-      btnPauseSwitchMode.onclick = () => {
-        const nextMode = arena.state.gameMode === 'test' ? 'battle' : 'test';
-        arena.enterMode(nextMode, arena.state.playerRole);
-        syncScreens(arena.state.gameMode);
+      btnPauseTrainAI.onclick = () => {
+        arena.setAIEnabled(!arena.state.aiEnabled);
+        syncPauseOverlay(arena.state.paused, arena.state);
       };
+      btnPauseCrosshair.onclick = () => {
+        arena.setShowCrosshair(!arena.state.showCrosshair);
+        syncPauseOverlay(arena.state.paused, arena.state);
+      };
+      btnPauseRestart.onclick = () => { arena.resetMatch(); arena.setPaused(false); canvas.focus(); };
+      btnPauseModeBattle.onclick = () => switchGameMode('battle');
+      btnPauseModeTraining.onclick = () => switchGameMode('training');
+      btnPauseModeShowcase.onclick = () => switchGameMode('showcase');
       document.getElementById('btnPauseToTitle').onclick = goTitle;
       document.getElementById('btnWinTitle').onclick = goTitle;
-      document.getElementById('btnResetTop').onclick = () => { arena.resetMatch(); canvas.focus(); };
+      btnResetTop.onclick = () => { arena.resetMatch(); canvas.focus(); };
       document.getElementById('btnRematch').onclick = () => { arena.resetMatch(); canvas.focus(); };
       document.getElementById('btnMute').onclick = (e) => {
         arena.audio.enabled = !arena.audio.enabled;
         e.currentTarget.textContent = arena.audio.enabled ? '🔊' : '🔇';
         canvas.focus();
       };
+      const rngBgmVol = document.getElementById('rngBgmVol');
+      const lblBgmVol = document.getElementById('lblBgmVol');
+      const rngSfxVol = document.getElementById('rngSfxVol');
+      const lblSfxVol = document.getElementById('lblSfxVol');
+      if (rngBgmVol) {
+        rngBgmVol.oninput = () => {
+          const pct = Number(rngBgmVol.value);
+          arena.audio.setBgmVolume(pct / 100);
+          lblBgmVol.textContent = `${pct}%`;
+        };
+      }
+      if (rngSfxVol) {
+        rngSfxVol.oninput = () => {
+          const pct = Number(rngSfxVol.value);
+          arena.audio.setSfxVolume(pct / 100);
+          lblSfxVol.textContent = `${pct}%`;
+        };
+      }
 
-      // Test Mode Free Sandbox Controls
-      btnTestGz.onclick = () => { arena.setPlayerRole('godzilla'); canvas.focus(); };
-      btnTestKg.onclick = () => { arena.setPlayerRole('ghidorah'); canvas.focus(); };
-      btnTestAI.onclick = () => { arena.state.aiEnabled = !arena.state.aiEnabled; canvas.focus(); };
-      document.getElementById('btnTestBite').onclick = () => { arena.triggerPlayerBite(); canvas.focus(); };
-      document.getElementById('btnTestBeam').onclick = () => { arena.triggerPlayerBreath(); canvas.focus(); };
-      document.getElementById('btnTestJump').onclick = () => { arena.triggerPlayerJumpOrFlap(); canvas.focus(); };
-      document.getElementById('btnTestStance').onclick = () => { arena.toggleWingsOrEmber(); canvas.focus(); };
-      document.getElementById('btnTestDown').onclick = () => { arena.triggerTestKnockdown(); canvas.focus(); };
+      // Training Mode Controls (Character Switch auto-restarts match!)
+      btnTrainGz.onclick = () => { arena.setPlayerRole('godzilla'); canvas.focus(); };
+      btnTrainKg.onclick = () => { arena.setPlayerRole('ghidorah'); canvas.focus(); };
+      btnTrainAI.onclick = () => { arena.setAIEnabled(!arena.state.aiEnabled); canvas.focus(); };
+      document.getElementById('btnTrainSkillE').onclick = () => { arena.triggerPlayerSkillE(); canvas.focus(); };
+      document.getElementById('btnTrainSkillQ').onclick = () => { arena.triggerPlayerSkillQ(); canvas.focus(); };
+      document.getElementById('btnTrainBite').onclick = () => { arena.triggerPlayerBite(); canvas.focus(); };
+      document.getElementById('btnTrainBeam').onclick = () => { arena.triggerPlayerBreath(); canvas.focus(); };
+      document.getElementById('btnTrainJump').onclick = () => { arena.triggerPlayerJumpOrFlap(); canvas.focus(); };
+      document.getElementById('btnTrainStance').onclick = () => { arena.toggleWingsOrEmber(); canvas.focus(); };
+      document.getElementById('btnTrainDown').onclick = () => { arena.triggerTestKnockdown(); canvas.focus(); };
+
+      // Showcase Mode Studio Controls
+      btnShowGz.onclick = () => { arena.setPlayerRole('godzilla'); canvas.focus(); };
+      btnShowKg.onclick = () => { arena.setPlayerRole('ghidorah'); canvas.focus(); };
+      btnCamHero.onclick = () => { arena.setShowcasePreset('hero'); canvas.focus(); };
+      btnCamHead.onclick = () => { arena.setShowcasePreset('head'); canvas.focus(); };
+      btnCamSide.onclick = () => { arena.setShowcasePreset('side'); canvas.focus(); };
+      btnCamSpecial.onclick = () => { arena.setShowcasePreset('special'); canvas.focus(); };
+      btnCamTail.onclick = () => { arena.setShowcasePreset('tail'); canvas.focus(); };
+      btnShowWalk.onclick = () => { arena.toggleShowcaseWalk(); canvas.focus(); };
+      btnShowSkillE.onclick = () => { arena.triggerPlayerSkillE(); canvas.focus(); };
+      btnShowSkillQ.onclick = () => { arena.triggerPlayerSkillQ(); canvas.focus(); };
+      btnShowBite.onclick = () => { arena.triggerPlayerBite(); canvas.focus(); };
+      btnShowBeam.onclick = () => { arena.triggerPlayerBreath(); canvas.focus(); };
+      btnShowStance.onclick = () => { arena.toggleWingsOrEmber(); canvas.focus(); };
+      btnShowJump.onclick = () => { arena.triggerPlayerJumpOrFlap(); canvas.focus(); };
+      btnShowDown.onclick = () => { arena.triggerTestKnockdown(); canvas.focus(); };
+      btnShowSlow.onclick = () => { arena.toggleShowcaseSlowMo(); canvas.focus(); };
+      btnShowRotate.onclick = () => { arena.toggleShowcaseAutoRotate(); canvas.focus(); };
     })();
   </script>
 </body>
