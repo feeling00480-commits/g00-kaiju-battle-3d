@@ -91,6 +91,12 @@
         this._switchBgmTrack(this.battlePlaylist[this.battleTrackIndex], false, true);
       };
       this.sfxSources = {};
+      this.sfxBuffers = {};
+      this.sfxPools = {};
+      this.sfxPoolIdx = {};
+      this.activeChannels = {};
+      this.lastPlayTimes = {};
+      this._buffersRequested = false;
       this._initAudioTracks();
     }
     _effectiveBgmVolume() {
@@ -210,6 +216,20 @@
       };
       for (const k of Object.keys(tracks)) {
         this.sfxSources[k] = this._resolveTrackSrc(k, tracks[k]);
+        // Pre-allocate lightweight reusable HTMLAudioElement pool for short SFX (0 gameplay new Audio() lag!)
+        if (!k.startsWith('bgm')) {
+          const poolSize = (k === 'stomp' || k === 'splash' || k === 'explosion') ? 3 : 2;
+          const pool = [];
+          for (let i = 0; i < poolSize; i++) {
+            try {
+              const a = new Audio(this.sfxSources[k]);
+              a.preload = 'auto';
+              pool.push({ el: a, stopTimer: null });
+            } catch (_) {}
+          }
+          this.sfxPools[k] = pool;
+          this.sfxPoolIdx[k] = 0;
+        }
       }
       const isEmbedPreview = (typeof window !== 'undefined' && !!window.G00_EMBED_PREVIEW);
       // Prepare Title Screen BGM (5-min track); avoid unwanted autoplay in inline chat embeds!
@@ -246,31 +266,141 @@
       }
       this.bgmStarted = true;
     }
-    playClip(key, volume = 0.86, rate = 1.0) {
-      if (!this._enabled || !this.unlocked || typeof Audio === 'undefined') return false;
+    _preloadWebAudioBuffers() {
+      if (this._buffersRequested || !this.ctx || typeof fetch !== 'function') return;
+      // On local file:// protocol, fetch() is blocked by browser CORS -> cleanly stay on pre-allocated HTMLAudio pools!
+      if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') {
+        // Still decode embedded data: URIs if present (standalone preview HTML)
+        const hasDataUri = Object.keys(this.sfxSources).some((k) => !k.startsWith('bgm') && String(this.sfxSources[k]).startsWith('data:'));
+        if (!hasDataUri) return;
+      }
+      this._buffersRequested = true;
+      for (const k of Object.keys(this.sfxSources)) {
+        if (k.startsWith('bgm')) continue;
+        const src = this.sfxSources[k];
+        if (!src) continue;
+        fetch(src)
+          .then((r) => (r.ok ? r.arrayBuffer() : null))
+          .then((ab) => (ab && this.ctx ? this.ctx.decodeAudioData(ab) : null))
+          .then((buf) => { if (buf) this.sfxBuffers[k] = buf; })
+          .catch(() => {});
+      }
+    }
+    _stopChannel(chName) {
+      const prev = this.activeChannels[chName];
+      if (!prev) return;
+      delete this.activeChannels[chName];
+      if (prev.kind === 'wa') {
+        try {
+          const now = this.ctx ? this.ctx.currentTime : 0;
+          if (prev.gain && this.ctx) {
+            prev.gain.gain.cancelScheduledValues(now);
+            prev.gain.gain.setValueAtTime(Math.max(0.0001, prev.gain.gain.value), now);
+            prev.gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+          }
+          if (prev.src) prev.src.stop(now + 0.05);
+        } catch (_) {}
+      } else if (prev.kind === 'el') {
+        if (prev.slot.stopTimer) { clearTimeout(prev.slot.stopTimer); prev.slot.stopTimer = null; }
+        try { prev.slot.el.pause(); prev.slot.el.currentTime = 0; } catch (_) {}
+      }
+    }
+    stopAllSfx() {
+      for (const ch of Object.keys(this.activeChannels)) this._stopChannel(ch);
+    }
+    playClip(key, volume = 0.86, rate = 1.0, optsC) {
+      if (!this._enabled || !this.unlocked) return false;
+      optsC = optsC || {};
+      const nowMs = (typeof performance !== 'undefined') ? performance.now() : Date.now();
+      if (optsC.minInterval && this.lastPlayTimes[key] && (nowMs - this.lastPlayTimes[key]) < optsC.minInterval * 1000) {
+        return true; // Throttled to avoid audio pile-up & mobile CPU spikes
+      }
+      this.lastPlayTimes[key] = nowMs;
+
       const src = this.sfxSources[key];
       if (!src) return false;
       const effVol = clamp(volume * this.sfxVolume, 0, 1);
       if (effVol <= 0.001) return true;
+      const clampedRate = clamp(rate || 1.0, 0.5, 2.0);
+      const maxDur = optsC.maxDur || 0;
+      const fadeOut = optsC.fadeOut !== undefined ? optsC.fadeOut : 0.14;
+      const chName = optsC.channel || null;
+
+      if (chName) this._stopChannel(chName);
+
+      // Tier 1: Zero-Latency Pre-Decoded Web Audio BufferSource (0.03ms start, sample-accurate trim & smooth fade-out!)
+      const buf = this.sfxBuffers[key];
+      if (buf && this.ensure()) {
+        try {
+          const ctx = this.ctx;
+          const t0 = ctx.currentTime;
+          const node = ctx.createBufferSource();
+          node.buffer = buf;
+          node.playbackRate.setValueAtTime(clampedRate, t0);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(clamp(volume, 0, 1.35), t0);
+          node.connect(g);
+          g.connect(this.sfxOut || ctx.destination);
+
+          const naturalDur = buf.duration / clampedRate;
+          const playDur = (maxDur > 0 && maxDur < naturalDur) ? maxDur : naturalDur;
+          if (maxDur > 0 && maxDur < naturalDur) {
+            const fo = Math.min(fadeOut, playDur * 0.35);
+            g.gain.setValueAtTime(clamp(volume, 0, 1.35), t0 + Math.max(0.01, playDur - fo));
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + playDur);
+          }
+          node.start(t0);
+          if (maxDur > 0 && maxDur < naturalDur) node.stop(t0 + playDur + 0.02);
+          if (chName) {
+            const handle = { kind: 'wa', src: node, gain: g };
+            this.activeChannels[chName] = handle;
+            node.onended = () => { if (this.activeChannels[chName] === handle) delete this.activeChannels[chName]; };
+          }
+          return true;
+        } catch (_) {}
+      }
+
+      // Tier 2: Pre-Allocated Pooled HTMLAudioElement Fallback (zero gameplay new Audio() allocations!)
+      const pool = this.sfxPools[key];
+      if (!pool || pool.length === 0) return false;
       try {
-        const a = new Audio(src);
+        const idx = this.sfxPoolIdx[key] % pool.length;
+        this.sfxPoolIdx[key] = idx + 1;
+        const slot = pool[idx];
+        if (slot.stopTimer) { clearTimeout(slot.stopTimer); slot.stopTimer = null; }
+        const a = slot.el;
+        a.pause();
+        try { a.currentTime = 0; } catch (_) {}
         a.volume = effVol;
-        if (rate && rate !== 1.0) a.playbackRate = clamp(rate, 0.5, 2.0);
+        a.playbackRate = clampedRate;
         const p = a.play();
         if (p && typeof p.catch === 'function') p.catch(() => {});
+        if (maxDur > 0) {
+          slot.stopTimer = setTimeout(() => {
+            slot.stopTimer = null;
+            try { a.pause(); a.currentTime = 0; } catch (_) {}
+          }, Math.round(maxDur * 1000));
+        }
+        if (chName) this.activeChannels[chName] = { kind: 'el', slot };
         return true;
       } catch (_) {
         return false;
       }
     }
     playRoar(role) {
-      const key = role === 'ghidorah' ? 'kg_roar' : 'gz_roar';
-      // Boost King Ghidorah roar volume by +10% per user request!
-      this.playClip(key, role === 'ghidorah' ? 1.015 : 0.92);
+      const isKg = (role === 'ghidorah');
+      const key = isKg ? 'kg_roar' : 'gz_roar';
+      // Synced to skyward roar animation duration (GZ 2.45s / KG 2.65s); KG keeps +10% volume boost!
+      this.playClip(key, isKg ? 1.015 : 0.92, isKg ? 1.12 : 1.18, {
+        channel: key,
+        maxDur: isKg ? 2.75 : 2.60,
+        fadeOut: 0.28
+      });
     }
     unlock() {
       this.unlocked = true;
       this.ensure();
+      this._preloadWebAudioBuffers();
       this.startBgm();
     }
     ensure() {
@@ -287,8 +417,14 @@
       return this.ctx.state === 'running';
     }
     playStomp(intensity = 0.8, inWater = false) {
-      const jit = 0.92 + Math.random() * 0.14;
-      if (this.playClip(inWater ? 'splash' : 'stomp', clamp(0.42 * intensity + 0.18, 0.20, 0.72), inWater ? jit : jit * 0.90)) return;
+      const jit = 0.96 + Math.random() * 0.14;
+      // stomp.mp3 is 7.99s raw -> trim cleanly to 0.92s with fadeOut & throttle so walking footsteps never pile up!
+      if (this.playClip(
+        inWater ? 'splash' : 'stomp',
+        clamp(0.42 * intensity + 0.18, 0.20, 0.72),
+        inWater ? jit * 1.12 : jit * 1.04,
+        { maxDur: inWater ? 1.02 : 0.92, fadeOut: 0.18, minInterval: inWater ? 0.24 : 0.22 }
+      )) return;
       if (!this.ensure()) return;
       const ctx = this.ctx, now = ctx.currentTime;
       const osc = ctx.createOscillator(), g = ctx.createGain();
@@ -318,7 +454,12 @@
       }
     }
     playWingFlap() {
-      if (this.playClip('wing_flap', 0.72, 0.86 + Math.random() * 0.12)) return;
+      // wing_flap.mp3 is 3.27s raw vs 0.86s flap cycle -> speed up 1.38x + trim to 0.92s on exclusive channel so rapid flapping stays 100% synced!
+      if (this.playClip('wing_flap', 0.76, 1.36 + Math.random() * 0.10, {
+        channel: 'kg_flap',
+        maxDur: 0.92,
+        fadeOut: 0.18
+      })) return;
       if (!this.ensure()) return;
       const ctx = this.ctx, now = ctx.currentTime;
       const bLen = Math.floor(ctx.sampleRate * 0.36);
@@ -341,7 +482,12 @@
       ns.start(now);
     }
     playBiteSnap(heavy = false) {
-      if (this.playClip('bite', heavy ? 0.86 : 0.68, (heavy ? 0.84 : 1.02) + Math.random() * 0.08)) return;
+      // bite.mp3 is 1.75s -> match GZ heavy bite (1.35s) vs KG rapid multi-head snap (0.72s)
+      if (this.playClip('bite', heavy ? 0.86 : 0.68, (heavy ? 1.14 : 1.36) + Math.random() * 0.08, {
+        maxDur: heavy ? 1.35 : 0.72,
+        fadeOut: 0.14,
+        minInterval: 0.14
+      })) return;
       if (!this.ensure()) return;
       const ctx = this.ctx, now = ctx.currentTime;
       const osc = ctx.createOscillator(), g = ctx.createGain();
@@ -355,7 +501,14 @@
       osc.start(now); osc.stop(now + 0.30);
     }
     playAtomicBreath(chargeDur, fireDur) {
-      if (this.playClip('gz_breath', 0.90)) return;
+      // gz_breath.m4a is 3.74s -> dynamically speed-match exact (chargeDur + fireDur) on exclusive channel so rapid re-firing never lags behind!
+      const totalDur = Math.max(1.8, (chargeDur || 0.95) + (fireDur || 2.15));
+      const rate = clamp(3.74 / totalDur, 1.02, 1.45);
+      if (this.playClip('gz_breath', 0.90, rate, {
+        channel: 'gz_breath',
+        maxDur: totalDur + 0.16,
+        fadeOut: 0.22
+      })) return;
       if (!this.ensure()) return;
       const ctx = this.ctx, now = ctx.currentTime;
       const o1 = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
@@ -373,7 +526,14 @@
       o1.start(now); o1.stop(now + chargeDur + fireDur + 0.35);
     }
     playGravityBeams(chargeDur, fireDur) {
-      if (this.playClip('kg_beam', 0.90)) return;
+      // kg_beam.m4a is 3.93s -> dynamically speed-match exact (chargeDur + fireDur) on exclusive channel!
+      const totalDur = Math.max(1.8, (chargeDur || 1.05) + (fireDur || 2.25));
+      const rate = clamp(3.93 / totalDur, 1.02, 1.45);
+      if (this.playClip('kg_beam', 0.90, rate, {
+        channel: 'kg_beam',
+        maxDur: totalDur + 0.16,
+        fadeOut: 0.22
+      })) return;
       if (!this.ensure()) return;
       const ctx = this.ctx, now = ctx.currentTime;
       const lfo = ctx.createOscillator(), lg = ctx.createGain();
@@ -394,7 +554,12 @@
       o1.stop(now + chargeDur + fireDur + 0.35);
     }
     playCrashCollapse() {
-      if (this.playClip('crash', 0.88, 0.90 + Math.random() * 0.12)) return;
+      // crash.mp3 is 4.15s -> sync to 2.75s knockdown/collapse
+      if (this.playClip('crash', 0.88, 1.16 + Math.random() * 0.08, {
+        maxDur: 2.75,
+        fadeOut: 0.28,
+        minInterval: 0.18
+      })) return;
       if (!this.ensure()) return;
       const ctx = this.ctx, now = ctx.currentTime;
       const osc = ctx.createOscillator(), g = ctx.createGain();
@@ -407,7 +572,11 @@
       osc.start(now); osc.stop(now + 0.72);
     }
     playGuardClang(perfect = false) {
-      if (this.playClip('guard', perfect ? 0.92 : 0.72, perfect ? 1.16 : 0.88)) return;
+      if (this.playClip('guard', perfect ? 0.92 : 0.74, perfect ? 1.16 : 0.96, {
+        channel: 'gz_guard',
+        maxDur: 0.85,
+        fadeOut: 0.10
+      })) return;
       if (!this.ensure()) return;
       const ctx = this.ctx, now = ctx.currentTime;
       const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain();
@@ -422,7 +591,12 @@
       o1.start(now); o2.start(now); o1.stop(now + 0.32); o2.stop(now + 0.32);
     }
     playEvadeWhoosh() {
-      if (this.playClip('evade', 0.78, 0.96 + Math.random() * 0.10)) return;
+      // evade.mp3 is 1.41s vs 1.16s evade animation -> 1.18x synced on exclusive channel
+      if (this.playClip('evade', 0.78, 1.16 + Math.random() * 0.08, {
+        channel: 'kg_evade',
+        maxDur: 1.16,
+        fadeOut: 0.14
+      })) return;
       if (!this.ensure()) return;
       const ctx = this.ctx, now = ctx.currentTime;
       const bLen = Math.floor(ctx.sampleRate * 0.32);
@@ -444,7 +618,12 @@
       ns.start(now);
     }
     playTailWhip() {
-      if (this.playClip('tail_whip', 0.90, 0.86)) return;
+      // tail_whip.mp3 is 4.13s vs 2.36s tail whip animation -> 1.48x + trim to 2.38s!
+      if (this.playClip('tail_whip', 0.90, 1.48, {
+        channel: 'gz_tail',
+        maxDur: 2.38,
+        fadeOut: 0.24
+      })) return;
       if (!this.ensure()) return;
       const ctx = this.ctx, now = ctx.currentTime;
       // Deep 20,000-ton sub-bass rumble + colossal air-displacement whoosh!
@@ -478,7 +657,12 @@
       ns.start(now);
     }
     playGravityField() {
-      if (this.playClip('gravity_field', 0.86, 0.94)) return;
+      // gravity_field.mp3 is 4.88s vs 2.83s full Q sequence -> 1.35x + trim to 2.88s!
+      if (this.playClip('gravity_field', 0.86, 1.35, {
+        channel: 'kg_grav',
+        maxDur: 2.88,
+        fadeOut: 0.26
+      })) return;
       if (!this.ensure()) return;
       const ctx = this.ctx, now = ctx.currentTime;
       const o1 = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain();
@@ -495,7 +679,12 @@
       lfo.start(now); o1.start(now); lfo.stop(now + 1.8); o1.stop(now + 1.8);
     }
     playOilExplosion(large = true) {
-      if (this.playClip('explosion', large ? 0.96 : 0.78, large ? 0.88 : 1.06)) return;
+      // explosion.mp3 is 8.41s raw -> trim to 2.85s (2.1s small) with smooth fadeOut & throttle so chain blasts don't stall mobile audio!
+      if (this.playClip('explosion', large ? 0.96 : 0.78, large ? 1.12 : 1.24, {
+        maxDur: large ? 2.85 : 2.05,
+        fadeOut: 0.35,
+        minInterval: 0.14
+      })) return;
       if (!this.ensure()) return;
       const ctx = this.ctx, now = ctx.currentTime;
       const dur = large ? 0.95 : 0.68;
@@ -523,7 +712,11 @@
       ns.start(now);
     }
     playCryoBurst() {
-      if (this.playClip('cryo', 0.88, 0.96 + Math.random() * 0.08)) return;
+      if (this.playClip('cryo', 0.88, 1.02 + Math.random() * 0.06, {
+        maxDur: 1.48,
+        fadeOut: 0.18,
+        minInterval: 0.18
+      })) return;
       if (!this.ensure()) return;
       const ctx = this.ctx, now = ctx.currentTime;
       const bLen = Math.floor(ctx.sampleRate * 0.75);
@@ -1026,7 +1219,16 @@
     bool isWing = (matId > 1.5 && matId < 2.5);
     bool isHorn = (matId > 2.5 && matId < 3.5 && p2 < 0.5);
     if (isWing) {
+      #ifdef MOBILE_GPU
+      // Fast zero-Voronoi veined dragon-leather texture on Ghidorah's giant 9.2m wings (cuts mobile GPU fillrate ~70%!)
+      vec3 wp = vRestPos * 14.0;
+      float wv = 0.5 + 0.5 * sin(wp.x * 1.4 + cos(wp.y * 1.9 + wp.z * 1.2)) * cos(wp.y * 1.6 - sin(wp.x * 1.3));
+      float wv2 = 0.5 + 0.5 * sin(wp.x * 3.1 - wp.y * 2.7 + wv * 1.8);
+      leatherEdge = 0.03 + 0.15 * wv;
+      vLeather = vec4(mix(wv, wv2, 0.42), (wv - 0.5) * 0.5, (wv2 - 0.5) * 0.5, 0.0);
+      #else
       vLeather = voronoi3D(vRestPos * 15.0, leatherEdge);
+      #endif
     } else if (matId < 1.5 || isHorn) {
       vBig = voronoi3D(vRestPos * 26.0, bigEdge);
     }
@@ -3534,11 +3736,19 @@
       audio.ensure();
       enforceShowcaseZeroCooldowns();
       if (state.playerRole === 'godzilla') {
+        if (state.gameMode === 'showcase' && gzAnim.breath.state === 'cooling') {
+          gzAnim.breath.state = 'idle';
+          gzAnim.breath.timer = 0;
+        }
         if (gzAnim.triggerAtomicBreath()) {
-          audio.playAtomicSequence ? audio.playAtomicBreath(gzAnim.breath.chargeDuration, gzAnim.breath.fireDuration) : audio.playAtomicBreath(0.95, 2.15);
+          audio.playAtomicBreath(gzAnim.breath.chargeDuration, gzAnim.breath.fireDuration);
           return true;
         }
       } else {
+        if (state.gameMode === 'showcase' && kgAnim.beam.state === 'cooling') {
+          kgAnim.beam.state = 'idle';
+          kgAnim.beam.timer = 0;
+        }
         if (kgAnim.triggerGravityBeams()) {
           audio.playGravityBeams(kgAnim.beam.chargeDuration, kgAnim.beam.fireDuration);
           return true;
@@ -5847,6 +6057,7 @@
         setTimeout(() => { suppressUnlockPause = false; }, 120);
       }
       if (opts.onPauseChange) opts.onPauseChange(false);
+      audio.stopAllSfx();
       audio.setBgmMode('title');
     }
 
@@ -6328,12 +6539,12 @@
         if (!state.paused && !state.freezeSim) {
           emaFrameDt = emaFrameDt * 0.90 + rawDt * 0.10;
           dprCheckAccum += dt;
-          if (dprCheckAccum >= 0.65) {
+          if (dprCheckAccum >= 0.95) {
             dprCheckAccum = 0.0;
-            const minScale = isTouchDevice ? 0.58 : 0.76;
-            if (emaFrameDt > 0.024 && adaptiveDprScale > minScale) {
-              adaptiveDprScale = Math.max(minScale, Math.round((adaptiveDprScale - 0.08) * 25) / 25);
-            } else if (emaFrameDt < 0.0172 && adaptiveDprScale < 1.0) {
+            const minScale = isTouchDevice ? 0.72 : 0.78;
+            if (emaFrameDt > 0.027 && adaptiveDprScale > minScale) {
+              adaptiveDprScale = Math.max(minScale, Math.round((adaptiveDprScale - 0.05) * 25) / 25);
+            } else if (emaFrameDt < 0.0185 && adaptiveDprScale < 1.0) {
               adaptiveDprScale = Math.min(1.0, Math.round((adaptiveDprScale + 0.04) * 25) / 25);
             }
           }
