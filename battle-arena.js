@@ -4413,9 +4413,11 @@
           const dzF = foeAnim.pos[2] - meAnim.pos[2];
           const hDist = Math.hypot(dxF, dzF);
           if (hDist > 1.2) {
-            const targetCamYaw = Math.atan2(dxF, dzF) + Math.PI;
+            // Toe-in by atan2(shOffset, hDist) so the right-shoulder camera crosshair aims DEAD-CENTER at the enemy even at point-blank range!
+            const shOff = 0.65;
+            const targetCamYaw = Math.atan2(dxF, dzF) + Math.PI + Math.atan2(shOff, Math.max(3.2, hDist));
             const yDiff = Math.atan2(Math.sin(targetCamYaw - cam.wantYaw), Math.cos(targetCamYaw - cam.wantYaw));
-            cam.wantYaw += yDiff * (1.0 - Math.exp(-3.2 * dt));
+            cam.wantYaw += yDiff * (1.0 - Math.exp(-3.6 * dt));
             const targetPitch = clamp(0.19 - Math.atan2((foeAnim.pos[1] - meAnim.pos[1]) * 0.50, Math.max(4.5, hDist)), -0.02, 0.34);
             cam.wantPitch = lerp(cam.wantPitch, targetPitch, 1.0 - Math.exp(-2.2 * dt));
           }
@@ -4458,8 +4460,9 @@
         const ax = state.aim.worldPt[0] - playerAnimRef.pos[0];
         const az = state.aim.worldPt[2] - playerAnimRef.pos[2];
         const aimHorizDist = Math.hypot(ax, az);
-        if (aimHorizDist > 4.2) {
-          // Face the exact 3D crosshair point (compensates for right-shoulder camera offset!)
+        // Only pull monster yaw toward crosshair worldPt when locked onto enemy OR at mid/long range (>8.5m)
+        // so close-range right-shoulder parallax NEVER turns Godzilla/Ghidorah rightward!
+        if (state.aim.lockedOnEnemy || aimHorizDist > 8.5) {
           playerAimYaw = Math.atan2(ax, az);
         }
       }
@@ -5022,15 +5025,19 @@
         if (state.playerRole === 'godzilla' && state.cameraMode === 'follow') {
           const aimVec = v3.sub(state.aim.worldPt, ro);
           const aimDist = v3.len(aimVec);
-          if (aimDist > 0.5) {
+          const kgCtr = [kgAnim.pos[0], kgAnim.pos[1] + 1.85, kgAnim.pos[2]];
+          const toKg = v3.sub(kgCtr, ro);
+          const kgDist = v3.len(toKg);
+          const toKgDir = kgDist > 0.1 ? v3.scale(toKg, 1 / kgDist) : rd;
+          if (state.aim.lockedOnEnemy && aimDist > 0.4) {
             const toAim = v3.scale(aimVec, 1 / aimDist);
-            const align = v3.dot(rd, toAim);
-            if (state.aim.lockedOnEnemy && align > 0.45) {
-              rd = v3.norm(v3.lerp(rd, toAim, 0.95));
-            } else if (align > 0.78) {
-              const parallaxBlend = clamp((aimDist - 2.6) / 4.2, 0.25, 0.92);
-              rd = v3.norm(v3.lerp(rd, toAim, parallaxBlend));
-            }
+            if (v3.dot(rd, toAim) > 0.45) rd = v3.norm(v3.lerp(rd, toAim, 0.95));
+          } else if (kgDist < 10.0 && v3.dot(rd, toKgDir) > 0.88) {
+            // Close-range dead-ahead assist: prevents right-shoulder parallax from whiffing past Ghidorah!
+            rd = v3.norm(v3.lerp(rd, toKgDir, 0.85));
+          } else if (aimDist > 7.5) {
+            const toAim = v3.scale(aimVec, 1 / aimDist);
+            if (v3.dot(rd, toAim) > 0.85) rd = v3.norm(v3.lerp(rd, toAim, 0.78));
           }
         } else {
           const toKgDir = v3.norm(v3.sub([kgAnim.pos[0], kgAnim.pos[1] + 1.9, kgAnim.pos[2]], ro));
@@ -5110,15 +5117,17 @@
             const spreadOff = m === 0 ? [0, 0.08, 0] : m === 1 ? [0.28, -0.04, 0] : [-0.28, -0.04, 0];
             const aimVec = v3.sub(v3.add(state.aim.worldPt, spreadOff), ro);
             const aimDist = v3.len(aimVec);
-            if (aimDist > 0.5) {
+            const toGz = v3.sub(gzTarget, ro);
+            const gzDist = v3.len(toGz);
+            const toGzDir = gzDist > 0.1 ? v3.scale(toGz, 1 / gzDist) : rd;
+            if (state.aim.lockedOnEnemy && aimDist > 0.4) {
               const toAim = v3.scale(aimVec, 1 / aimDist);
-              const align = v3.dot(rd, toAim);
-              if (state.aim.lockedOnEnemy && align > 0.45) {
-                rd = v3.norm(v3.lerp(rd, toAim, 0.94));
-              } else if (align > 0.78) {
-                const parallaxBlend = clamp((aimDist - 2.6) / 4.2, 0.25, 0.90);
-                rd = v3.norm(v3.lerp(rd, toAim, parallaxBlend));
-              }
+              if (v3.dot(rd, toAim) > 0.45) rd = v3.norm(v3.lerp(rd, toAim, 0.94));
+            } else if (gzDist < 10.0 && v3.dot(rd, toGzDir) > 0.88) {
+              rd = v3.norm(v3.lerp(rd, toGzDir, 0.82));
+            } else if (aimDist > 7.5) {
+              const toAim = v3.scale(aimVec, 1 / aimDist);
+              if (v3.dot(rd, toAim) > 0.85) rd = v3.norm(v3.lerp(rd, toAim, 0.76));
             }
           } else {
             const toGzDir = v3.norm(v3.sub(gzTarget, ro));
@@ -5289,9 +5298,9 @@
       // Update Damped Over-The-Shoulder Action Camera Target!
       const pAnim = state.playerRole === 'godzilla' ? gzAnim : kgAnim;
       if (state.cameraMode === 'follow') {
-        // Over-the-right-shoulder offset so the player's own kaiju never blocks the center crosshair!
-        const shRightX = Math.cos(cam.yaw) * 1.18;
-        const shRightZ = -Math.sin(cam.yaw) * 1.18;
+        // Subtle 0.65m over-the-right-shoulder offset (tightened from 1.18m to eliminate close-range rightward aim parallax!)
+        const shRightX = Math.cos(cam.yaw) * 0.65;
+        const shRightZ = -Math.sin(cam.yaw) * 0.65;
         const tx = pAnim.pos[0] + shRightX;
         const ty = pAnim.pos[1] + (state.playerRole === 'ghidorah' ? 2.45 : 2.25);
         const tz = pAnim.pos[2] + shRightZ;
