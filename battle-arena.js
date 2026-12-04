@@ -585,7 +585,11 @@
   }
   float fbmCloud(vec2 p) {
     float v = 0.0, a = 0.5;
+    #ifdef MOBILE_GPU
+    for (int i = 0; i < 2; i++) {
+    #else
     for (int i = 0; i < 4; i++) {
+    #endif
       v += a * noise2(p);
       p = p * 2.07 + vec2(1.7, -1.3);
       a *= 0.5;
@@ -624,7 +628,11 @@
     // Dramatic multi-layered storm clouds with heavy dark bellies & subtle silver cloud-gap breaks
     vec2 cloudUV = dir.xz / (max(0.13, h + 0.16)) * 1.65 + vec2(uTime * 0.022, -uTime * 0.014);
     float c1 = fbmCloud(cloudUV);
+    #ifdef MOBILE_GPU
+    float c2 = c1;
+    #else
     float c2 = fbmCloud(cloudUV * 2.5 - vec2(uTime * 0.030, 0.016 * uTime));
+    #endif
     float cloudMask = smoothstep(0.01, 0.14, h);
     col = mix(col, vec3(0.022, 0.025, 0.030), smoothstep(0.32, 0.76, c1) * 0.78 * cloudMask);
     col += vec3(0.13, 0.14, 0.15) * smoothstep(0.56, 0.88, 1.0 - c1 * 0.70 + c2 * 0.34) * (1.0 - smoothstep(0.08, 0.45, h));
@@ -769,6 +777,12 @@
       vBig = voronoi3D(barkCoord, bigEdge);
     }
     if (matId < 2.5 || uFreezeLevel > 0.01) {
+      #ifdef MOBILE_GPU
+      vec3 fp = vRestPos * 54.0;
+      float fg = 0.5 + 0.5 * sin(fp.x * 1.7 + cos(fp.y * 1.9)) * cos(fp.z * 1.7 - sin(fp.y * 1.5));
+      fineEdge = 0.06 + 0.14 * fg;
+      vFine = vec4(fg, 0.0, 0.0, 0.0);
+      #else
       if (camDist < 12.5) {
         vFine = voronoi3D(vRestPos * 54.0, fineEdge);
       } else {
@@ -777,6 +791,7 @@
         fineEdge = 0.06 + 0.14 * fg;
         vFine = vec4(fg, 0.0, 0.0, 0.0);
       }
+      #endif
     }
 
     float rawBigBevel = smoothstep(0.008, 0.145, bigEdge);
@@ -1016,6 +1031,12 @@
       vBig = voronoi3D(vRestPos * 26.0, bigEdge);
     }
     if (matId < 2.5 || isHorn || uFreezeLevel > 0.01) {
+      #ifdef MOBILE_GPU
+      vec3 fp = vRestPos * 58.0;
+      float fg = 0.5 + 0.5 * sin(fp.x * 1.7 + cos(fp.y * 1.9)) * cos(fp.z * 1.7 - sin(fp.y * 1.5));
+      fineEdge = 0.06 + 0.14 * fg;
+      vFine = vec4(fg, 0.0, 0.0, 0.0);
+      #else
       if (camDist < 12.0) {
         vFine = voronoi3D(vRestPos * 58.0, fineEdge);
       } else {
@@ -1024,6 +1045,7 @@
         fineEdge = 0.06 + 0.14 * fg;
         vFine = vec4(fg, 0.0, 0.0, 0.0);
       }
+      #endif
     }
 
     float bigScales = mix(0.30, 1.0, smoothstep(0.008, 0.145, bigEdge)) * (0.38 + 0.62 * vBig.x);
@@ -1493,7 +1515,11 @@
   float fbm2(vec2 p) {
     float v = 0.0, a = 0.5;
     mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
+    #ifdef MOBILE_GPU
+    for (int i = 0; i < 2; i++) {
+    #else
     for (int i = 0; i < 3; i++) {
+    #endif
       v += a * snoise(p);
       p = rot * p * 2.03 + vec2(11.3, 27.9);
       a *= 0.5;
@@ -1526,6 +1552,9 @@
     vec2 n1 = vec2(fbm2(p1), fbm2(p1 + vec2(19.4, 7.2))) * 0.24;
 
     // Layer 2: Cross-chop interference ripples
+    #ifdef MOBILE_GPU
+    vec2 n2 = vec2(0.0), n3 = vec2(0.0), n4 = vec2(0.0);
+    #else
     vec2 p2 = vWorldPos.xz * 1.45 - warp * 0.25 + vec2(-uTime * 0.48, uTime * 0.62);
     vec2 n2 = vec2(fbm2(p2), fbm2(p2 + vec2(5.1, 13.8))) * 0.18;
 
@@ -1539,6 +1568,7 @@
         n4 = vec2(snoise(p4), snoise(p4 + vec2(12.7, 43.1))) * 0.095 * detailFade;
       }
     }
+    #endif
 
     vec2 microSlope = n1 + n2 + n3 + n4;
     vec3 noiseNormal = normalize(vec3(microSlope.x, 1.0, microSlope.y));
@@ -2173,12 +2203,13 @@
     const audio = new BattleAudio();
     const { v3 } = KgEngine;
 
-    // Compile all 8 WebGL2 programs (including Hardware-Instanced Particle & 3D Rubble Shaders!)
-    const progSky = createProg(gl, SKY_VS, SKY_FS);
-    const progGz = createProg(gl, GZ_VS, GZ_FS);
-    const progKg = createProg(gl, KG_VS, KG_FS);
+    // Compile all 8 WebGL2 programs (with compile-time MOBILE_GPU define on touch devices for ~60% less mobile ALU!)
+    const mobFS = (src) => isTouchDevice ? src.replace('#version 300 es', '#version 300 es\n#define MOBILE_GPU 1') : src;
+    const progSky = createProg(gl, SKY_VS, mobFS(SKY_FS));
+    const progGz = createProg(gl, GZ_VS, mobFS(GZ_FS));
+    const progKg = createProg(gl, KG_VS, mobFS(KG_FS));
     const progEnv = createProg(gl, ENV_VS, ENV_FS);
-    const progWater = createProg(gl, WATER_VS, WATER_FS);
+    const progWater = createProg(gl, WATER_VS, mobFS(WATER_FS));
     const progVfx = createProg(gl, VFX_VS, VFX_FS);
     const progInstPart = createProg(gl, INST_PART_VS, INST_PART_FS);
     const progInstRock = createProg(gl, INST_ROCK_VS, INST_ROCK_FS);
@@ -2284,7 +2315,7 @@
     // Build Pre-Culled Subdivided Tokyo Bay Ocean Mesh (skips inland city quads to save ~45% vertices & eliminate HSR-stalling discards!)
     const waterSurfaceY = typeof env.WATER_LEVEL === 'number' ? env.WATER_LEVEL : -0.58;
     const wPos = [], wIdx = [];
-    const wN = isTouchDevice ? 80 : 100, wMin = -46, wMax = 68;
+    const wN = isTouchDevice ? 56 : 100, wMin = -46, wMax = 68;
     const baySignedDist = (wx, wz) => {
       const cX = 13.5 - Math.sin(wz * 0.09) * 1.8;
       const cZ = -14.5 + Math.cos(wx * 0.08) * 1.6;
@@ -2452,6 +2483,7 @@
       cameraMode: opts.cameraMode || 'follow', // 'follow' | 'free' | 'cinematic'
       winner: null,
       shake: 0,
+      battleIntro: { active: false, phase: 'none', timer: 0, titleDur: 2.35, fightDur: 1.0, fightSfxPlayed: false },
       showcase: {
         demoWalk: false,
         autoRotate: false,
@@ -2503,8 +2535,8 @@
     const pendingChainTraps = [];
     const scorchMarks = [];
     const steamZones = [];
-    const MAX_ACTIVE_PARTICLES = isTouchDevice ? 720 : 1220;
-    const MAX_ACTIVE_DEBRIS    = isTouchDevice ? 140 : 250;
+    const MAX_ACTIVE_PARTICLES = isTouchDevice ? 460 : 1220;
+    const MAX_ACTIVE_DEBRIS    = isTouchDevice ? 96 : 250;
 
     // 4-Slot Dynamic Ocean Splash & Impact Ripple Ring Buffer (fed directly into WATER_VS / WATER_FS!)
     const waterRipples = [
@@ -3122,9 +3154,14 @@
 
       resetBuildings();
       snapFollowCamera();
-      // Opening Kaiju Roar on match start!
-      if (state.gameMode === 'battle' || state.gameMode === 'training') {
-        audio.playRoar(state.playerRole);
+      // Battle Mode Cinema Intro Sequence: "1949 銀座" (BOTH Kaiju Skyward Roar!) -> "FIGHT!" (1.0s) -> Combat Unlock!
+      if (state.gameMode === 'battle') {
+        state.battleIntro = { active: true, phase: 'title', timer: 0, titleDur: 2.45, fightDur: 1.0, titleRoarPlayed: false, kgRoarPlayed: false, fightSfxPlayed: false };
+      } else {
+        state.battleIntro = { active: false, phase: 'none', timer: 0, titleDur: 2.45, fightDur: 1.0, titleRoarPlayed: false, kgRoarPlayed: false, fightSfxPlayed: false };
+        if (state.gameMode === 'training') {
+          audio.playRoar(state.playerRole);
+        }
       }
     }
 
@@ -3476,7 +3513,7 @@
     }
 
     function triggerPlayerBite() {
-      if (state.winner) return false;
+      if (state.winner || state.battleIntro.active) return false;
       audio.ensure();
       enforceShowcaseZeroCooldowns();
       if (state.playerRole === 'godzilla') {
@@ -3493,7 +3530,7 @@
     }
 
     function triggerPlayerBreath() {
-      if (state.winner) return false;
+      if (state.winner || state.battleIntro.active) return false;
       audio.ensure();
       enforceShowcaseZeroCooldowns();
       if (state.playerRole === 'godzilla') {
@@ -3511,7 +3548,7 @@
     }
 
     function triggerPlayerJumpOrFlap() {
-      if (state.winner) return false;
+      if (state.winner || state.battleIntro.active) return false;
       audio.ensure();
       enforceShowcaseZeroCooldowns();
       if (state.playerRole === 'godzilla') {
@@ -3536,7 +3573,7 @@
 
     let evadeAltSign = 1;
     function triggerPlayerSkillE() {
-      if (state.winner) return false;
+      if (state.winner || state.battleIntro.active) return false;
       audio.ensure();
       enforceShowcaseZeroCooldowns();
       if (state.playerRole === 'godzilla') {
@@ -3593,7 +3630,7 @@
     }
 
     function triggerPlayerSkillQ() {
-      if (state.winner) return false;
+      if (state.winner || state.battleIntro.active) return false;
       audio.ensure();
       enforceShowcaseZeroCooldowns();
       if (state.playerRole === 'godzilla') {
@@ -4427,7 +4464,39 @@
         }
       }
       const playerAimPitch = clamp(cam.pitch - 0.16, -0.40, 0.42);
-      const pInput = {
+      // Battle Mode Intro Countdown ("1949 銀座" + BOTH Kaiju Skyward Roars! -> "FIGHT!" 1.0s -> Combat Unlock!)
+      if (state.battleIntro.active) {
+        state.battleIntro.timer += dt;
+        const bt = state.battleIntro.timer;
+        if (bt < state.battleIntro.titleDur) {
+          state.battleIntro.phase = 'title';
+          if (!state.battleIntro.titleRoarPlayed) {
+            state.battleIntro.titleRoarPlayed = true;
+            if (gzAnim.triggerRoar) gzAnim.triggerRoar();
+            if (kgAnim.triggerRoar) kgAnim.triggerRoar();
+            audio.playRoar('godzilla');
+            state.shake = Math.max(state.shake, 0.34);
+          }
+          if (!state.battleIntro.kgRoarPlayed && bt >= 0.24) {
+            state.battleIntro.kgRoarPlayed = true;
+            audio.playRoar('ghidorah');
+            state.shake = Math.max(state.shake, 0.30);
+          }
+        } else if (bt < state.battleIntro.titleDur + state.battleIntro.fightDur) {
+          state.battleIntro.phase = 'fight';
+          if (!state.battleIntro.fightSfxPlayed) {
+            state.battleIntro.fightSfxPlayed = true;
+            audio.playStomp(1.0, false);
+            state.shake = Math.max(state.shake, 0.45);
+          }
+        } else {
+          state.battleIntro.active = false;
+          state.battleIntro.phase = 'none';
+        }
+      }
+
+      const introLocked = !!state.battleIntro.active;
+      const pInput = introLocked ? { worldMoveX: 0, worldMoveZ: 0, forward: 0, turn: 0 } : {
         worldMoveX: wmx,
         worldMoveZ: wmz,
         forward: moveFwd,
@@ -4436,8 +4505,8 @@
         aimPitch: state.cameraMode === 'follow' ? playerAimPitch : 0
       };
 
-      const gzInput = state.playerRole === 'godzilla' ? Object.assign({}, pInput) : computeAIInput(dt, 'godzilla');
-      const kgInput = state.playerRole === 'ghidorah' ? Object.assign({}, pInput) : computeAIInput(dt, 'ghidorah');
+      const gzInput = introLocked ? {} : (state.playerRole === 'godzilla' ? Object.assign({}, pInput) : computeAIInput(dt, 'godzilla'));
+      const kgInput = introLocked ? {} : (state.playerRole === 'ghidorah' ? Object.assign({}, pInput) : computeAIInput(dt, 'ghidorah'));
 
       // Supply exact Sloped Seabed Height & Progressive Tokyo Bay Water Depth!
       gzInput.groundY = EnvEngine.getGroundHeight ? EnvEngine.getGroundHeight(gzAnim.pos[0], gzAnim.pos[2]) : 0.0;
@@ -4946,16 +5015,22 @@
         });
       }
 
-      // Process Godzilla Continuous Atomic Breath Raycast (Guided by Damped Crosshair when Player!)
+      // Process Godzilla Continuous Atomic Breath Raycast (Parallax-Safe Close-Range Aim!)
       if (gzAnim.breath.beamPower > 0.05) {
         const ro = gzAnim.breath.muzzleWorldPos;
         let rd = gzAnim.breath.beamDirWorld;
         if (state.playerRole === 'godzilla' && state.cameraMode === 'follow') {
-          const toAim = v3.norm(v3.sub(state.aim.worldPt, ro));
-          if (v3.dot(rd, toAim) > 0.35) {
-            rd = v3.norm(v3.lerp(rd, toAim, 0.96));
-          } else {
-            rd = v3.norm(v3.lerp(rd, toAim, 0.72));
+          const aimVec = v3.sub(state.aim.worldPt, ro);
+          const aimDist = v3.len(aimVec);
+          if (aimDist > 0.5) {
+            const toAim = v3.scale(aimVec, 1 / aimDist);
+            const align = v3.dot(rd, toAim);
+            if (state.aim.lockedOnEnemy && align > 0.45) {
+              rd = v3.norm(v3.lerp(rd, toAim, 0.95));
+            } else if (align > 0.78) {
+              const parallaxBlend = clamp((aimDist - 2.6) / 4.2, 0.25, 0.92);
+              rd = v3.norm(v3.lerp(rd, toAim, parallaxBlend));
+            }
           }
         } else {
           const toKgDir = v3.norm(v3.sub([kgAnim.pos[0], kgAnim.pos[1] + 1.9, kgAnim.pos[2]], ro));
@@ -5033,11 +5108,17 @@
           let rd = kgAnim.muzzles[m].dir;
           if (state.playerRole === 'ghidorah' && state.cameraMode === 'follow') {
             const spreadOff = m === 0 ? [0, 0.08, 0] : m === 1 ? [0.28, -0.04, 0] : [-0.28, -0.04, 0];
-            const toAim = v3.norm(v3.sub(v3.add(state.aim.worldPt, spreadOff), ro));
-            if (v3.dot(rd, toAim) > 0.35) {
-              rd = v3.norm(v3.lerp(rd, toAim, 0.95));
-            } else {
-              rd = v3.norm(v3.lerp(rd, toAim, 0.70));
+            const aimVec = v3.sub(v3.add(state.aim.worldPt, spreadOff), ro);
+            const aimDist = v3.len(aimVec);
+            if (aimDist > 0.5) {
+              const toAim = v3.scale(aimVec, 1 / aimDist);
+              const align = v3.dot(rd, toAim);
+              if (state.aim.lockedOnEnemy && align > 0.45) {
+                rd = v3.norm(v3.lerp(rd, toAim, 0.94));
+              } else if (align > 0.78) {
+                const parallaxBlend = clamp((aimDist - 2.6) / 4.2, 0.25, 0.90);
+                rd = v3.norm(v3.lerp(rd, toAim, parallaxBlend));
+              }
             }
           } else {
             const toGzDir = v3.norm(v3.sub(gzTarget, ro));
@@ -5225,7 +5306,7 @@
     let adaptiveDprScale = 1.0;
 
     function renderFrame(nowSec) {
-      const baseMaxDpr = isTouchDevice ? 1.25 : 1.85;
+      const baseMaxDpr = isTouchDevice ? 0.92 : 1.85;
       const dpr = Math.min(window.devicePixelRatio || 1, baseMaxDpr) * adaptiveDprScale;
       const cw = Math.max(1, Math.floor(canvas.clientWidth * dpr));
       const ch = Math.max(1, Math.floor(canvas.clientHeight * dpr));
@@ -5286,23 +5367,24 @@
         const fw = invVP[3]*nx + invVP[7]*ny + invVP[11]*1.0 + invVP[15] || 1e-6;
         const farWorld = [fx / fw, fy / fw, fz / fw];
         const aimDir = v3.norm(v3.sub(farWorld, eye));
-        const startT = Math.max(2.0, safeDist - 1.2);
+        // Start aim ray past the player's muzzle plane so right-shoulder camera parallax never pulls close-range breath rightward!
+        const startT = Math.max(2.6, safeDist + 0.85);
         const rayStart = v3.add(eye, v3.scale(aimDir, startT));
 
         let bestAimT = 26.0;
         if (aimDir[1] < -0.01) {
           const tg = (0.02 - rayStart[1]) / aimDir[1];
-          if (tg > 0.2 && tg < bestAimT) bestAimT = tg;
+          if (tg > 2.8 && tg < bestAimT) bestAimT = tg;
         }
         for (let i = 0; i < env.buildings.length; i++) {
           const b = env.buildings[i];
           if (b.destroyed) continue;
           const tb = rayBoxHit(rayStart, aimDir, [b.x - b.halfX, 0, b.z - b.halfZ], [b.x + b.halfX, b.h, b.z + b.halfZ], bestAimT);
-          if (tb !== null && tb < bestAimT) bestAimT = tb;
+          if (tb !== null && tb > 2.2 && tb < bestAimT) bestAimT = tb;
         }
         const foeAnim = state.playerRole === 'godzilla' ? kgAnim : gzAnim;
         const foeCenter = [foeAnim.pos[0], foeAnim.pos[1] + 1.85, foeAnim.pos[2]];
-        const tFoe = raySphereHit(rayStart, aimDir, foeCenter, 2.05, bestAimT);
+        const tFoe = raySphereHit(rayStart, aimDir, foeCenter, 2.25, bestAimT);
         if (tFoe !== null) {
           bestAimT = tFoe;
           state.aim.lockedOnEnemy = true;
@@ -5629,11 +5711,15 @@
       if (showGz && gzAnim.breath.beamPower > 0.01) {
         drawBeamSeg(gzAnim.breath.muzzleWorldPos, gzBeamHit, gzCoreCyl, gzAuraCyl, gzAnim.breath.beamPower, 0.0);
         gl.bindVertexArray(vaoRing);
-        for (const pt of [gzAnim.breath.muzzleWorldPos, gzBeamHit]) {
-          const m = matBasisOrigin(v3.scale(camRight, 2.1), v3.scale(camUp, 2.1), camFwd, pt);
+        const gzFlares = [
+          { pt: gzAnim.breath.muzzleWorldPos, rad: 0.78, pwr: 1.25 },
+          { pt: gzBeamHit, rad: 1.85, pwr: 1.55 }
+        ];
+        for (const fl of gzFlares) {
+          const m = matBasisOrigin(v3.scale(camRight, fl.rad), v3.scale(camUp, fl.rad), camFwd, fl.pt);
           gl.uniformMatrix4fv(uVfx.uModel, false, m);
           gl.uniform4f(uVfx.uTint, 0.38, 0.90, 1.15, 1.0);
-          gl.uniform1f(uVfx.uPower, gzAnim.breath.beamPower * 1.55);
+          gl.uniform1f(uVfx.uPower, gzAnim.breath.beamPower * fl.pwr);
           gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
         }
       }
@@ -5642,11 +5728,15 @@
         for (let i = 0; i < 3; i++) {
           drawBeamSeg(kgAnim.muzzles[i].pos, kgBeamHits[i], kgBoltCore, kgBoltAura, kgAnim.beam.beamPower, i * 2.3 + 1.1);
           gl.bindVertexArray(vaoRing);
-          for (const pt of [kgAnim.muzzles[i].pos, kgBeamHits[i]]) {
-            const m = matBasisOrigin(v3.scale(camRight, 1.55), v3.scale(camUp, 1.55), camFwd, pt);
+          const kgFlares = [
+            { pt: kgAnim.muzzles[i].pos, rad: 0.55, pwr: 1.15 },
+            { pt: kgBeamHits[i], rad: 1.35, pwr: 1.45 }
+          ];
+          for (const fl of kgFlares) {
+            const m = matBasisOrigin(v3.scale(camRight, fl.rad), v3.scale(camUp, fl.rad), camFwd, fl.pt);
             gl.uniformMatrix4fv(uVfx.uModel, false, m);
             gl.uniform4f(uVfx.uTint, 1.15, 0.86, 0.24, 1.0);
-            gl.uniform1f(uVfx.uPower, kgAnim.beam.beamPower * 1.45);
+            gl.uniform1f(uVfx.uPower, kgAnim.beam.beamPower * fl.pwr);
             gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
           }
         }
@@ -5658,11 +5748,15 @@
         if (gw.beamPower > 0.02) {
           drawBeamSeg(kgAnim.muzzles[0].pos, kgBlueGravHit, kgBlueBoltCore, kgBlueBoltAura, gw.beamPower * 1.18, 5.7);
           gl.bindVertexArray(vaoRing);
-          for (const pt of [kgAnim.muzzles[0].pos, kgBlueGravHit]) {
-            const m = matBasisOrigin(v3.scale(camRight, 1.65), v3.scale(camUp, 1.65), camFwd, pt);
+          const gwFlares = [
+            { pt: kgAnim.muzzles[0].pos, rad: 0.60, pwr: 1.20 },
+            { pt: kgBlueGravHit, rad: 1.45, pwr: 1.55 }
+          ];
+          for (const fl of gwFlares) {
+            const m = matBasisOrigin(v3.scale(camRight, fl.rad), v3.scale(camUp, fl.rad), camFwd, fl.pt);
             gl.uniformMatrix4fv(uVfx.uModel, false, m);
             gl.uniform4f(uVfx.uTint, 0.22, 0.84, 1.0, 1.0);
-            gl.uniform1f(uVfx.uPower, gw.beamPower * 1.55);
+            gl.uniform1f(uVfx.uPower, gw.beamPower * fl.pwr);
             gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
           }
         }
@@ -5779,6 +5873,14 @@
         state.gameMode = (urlMode === 'training' || urlMode === 'test') ? 'training' : 'battle';
         state.aiEnabled = (state.gameMode === 'battle');
         if (urlRole === 'ghidorah') resetMatch('ghidorah');
+        else if (state.gameMode === 'battle' && !demo) {
+          state.battleIntro = { active: true, phase: 'title', timer: 0, titleDur: 2.35, fightDur: 1.0, fightSfxPlayed: false };
+        }
+        if (qs.get('intro') === 'title') {
+          state.battleIntro = { active: true, phase: 'title', timer: 0.95, titleDur: 2.35, fightDur: 1.0, fightSfxPlayed: false };
+        } else if (qs.get('intro') === 'fight') {
+          state.battleIntro = { active: true, phase: 'fight', timer: 2.55, titleDur: 2.35, fightDur: 1.0, fightSfxPlayed: true };
+        }
         if (qs.get('ai') === '1') state.aiEnabled = true;
         if (qs.get('ai') === '0') state.aiEnabled = false;
       } else if (urlRole === 'ghidorah') {
@@ -6194,6 +6296,12 @@
       }
       if (qs.get('freeze') === '1') {
         state.freezeSim = true;
+        state.battleIntro.active = false;
+        state.battleIntro.phase = 'none';
+      }
+      if (demo) {
+        state.battleIntro.active = false;
+        state.battleIntro.phase = 'none';
       }
     }
     audio.setBgmMode(state.gameMode === 'title' ? 'title' : 'battle');
@@ -6213,7 +6321,7 @@
           dprCheckAccum += dt;
           if (dprCheckAccum >= 0.65) {
             dprCheckAccum = 0.0;
-            const minScale = isTouchDevice ? 0.68 : 0.76;
+            const minScale = isTouchDevice ? 0.58 : 0.76;
             if (emaFrameDt > 0.024 && adaptiveDprScale > minScale) {
               adaptiveDprScale = Math.max(minScale, Math.round((adaptiveDprScale - 0.08) * 25) / 25);
             } else if (emaFrameDt < 0.0172 && adaptiveDprScale < 1.0) {

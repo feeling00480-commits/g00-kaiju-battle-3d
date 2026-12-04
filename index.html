@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#0a0c10" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
-  <link rel="manifest" href="./manifest.json?v=20261204-4" />
+  <link rel="manifest" href="./manifest.json?v=20261204-5" />
   <title>G -0.0 ｜ 1949 焦土銀座與東京灣 怪獸大決戰</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -171,28 +171,111 @@
     }
     #winBanner h2 { font-size: 19px; letter-spacing: 0.18em; margin-bottom: 10px; color: #ffffff; }
 
-    /* ESC In-Game Pause Menu (Minimalist White-Text Cinema Overlay) */
+    /* ESC In-Game Pause Menu — Compact 2-Column Landscape Layout (Zero Vertical Scroll on Mobile!) */
     #pauseOverlay {
       display: none; position: fixed; inset: 0; z-index: 35;
-      background: rgba(8, 10, 14, 0.74); backdrop-filter: blur(7px);
-      flex-direction: column; justify-content: center; align-items: center; gap: 12px;
+      background: rgba(6, 8, 12, 0.80); backdrop-filter: blur(7px);
+      flex-direction: column; justify-content: center; align-items: center; padding: 12px;
     }
     #pauseOverlay.open { display: flex; }
     .pause-title {
-      font-size: 22px; font-weight: 500; letter-spacing: 0.34em; color: #ffffff;
-      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9);
+      font-size: clamp(18px, 2.6vw, 24px); font-weight: 600; letter-spacing: 0.24em; color: #ffffff;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
     }
     .pause-sub {
-      font-size: 12px; letter-spacing: 0.18em; color: rgba(255, 255, 255, 0.68);
+      font-size: clamp(11px, 1.5vw, 13px); letter-spacing: 0.12em; color: rgba(255, 255, 255, 0.68);
     }
-    .pause-role-row {
-      display: flex; align-items: center; gap: 18px; margin: 2px 0; flex-wrap: wrap; justify-content: center;
+    .pause-panel-box {
+      width: min(860px, 84vw);
+      min-height: min(440px, 78vh);
+      max-height: 86vh;
+      background: rgba(14, 17, 24, 0.90);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 14px;
+      padding: clamp(12px, 2.2vh, 20px) clamp(14px, 2.4vw, 24px);
+      display: flex; flex-direction: column; justify-content: space-between; gap: clamp(10px, 1.8vh, 16px);
+      box-shadow: 0 16px 44px rgba(0, 0, 0, 0.72);
     }
+    .pause-header-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14); padding-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .pause-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pause-btn {
+      background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.24);
+      color: #ffffff; padding: clamp(7px, 1.4vh, 10px) clamp(12px, 1.8vw, 18px); border-radius: 7px;
+      font-size: clamp(12px, 1.6vw, 14px);
+      letter-spacing: 0.08em; cursor: pointer; font-family: inherit; transition: 0.14s;
+      white-space: nowrap;
+    }
+    .pause-btn:hover { background: rgba(255, 255, 255, 0.18); }
+    .pause-btn.primary { background: rgba(255, 255, 255, 0.94); color: #0c0e13; border-color: #ffffff; font-weight: 700; }
+    .pause-btn.is-active { border-color: #ffe28a; background: rgba(255, 226, 138, 0.22); color: #ffe8a3; font-weight: 600; }
+    .pause-grid {
+      flex: 1;
+      display: grid; grid-template-columns: 1fr 1fr; gap: clamp(12px, 2vw, 18px); align-items: stretch;
+    }
+    .pause-col {
+      display: flex; flex-direction: column; justify-content: space-between; gap: clamp(8px, 1.4vh, 12px);
+      background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 10px; padding: clamp(10px, 1.8vh, 16px) clamp(12px, 1.8vw, 18px);
+    }
+    .pause-sec-lbl { font-size: clamp(11px, 1.4vw, 13px); color: rgba(255, 255, 255, 0.62); letter-spacing: 0.10em; }
+    .pause-btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pause-vol-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      font-size: clamp(12px, 1.5vw, 13px); color: rgba(255,255,255,0.90);
+    }
+    .pause-toggle-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: 1; align-content: center; }
+    .pause-toggle-grid .pause-btn { font-size: clamp(11px, 1.45vw, 13px); padding: clamp(8px, 1.6vh, 12px) 10px; text-align: center; }
     .menu-link.is-active {
       color: #ffe28a;
       text-shadow: 0 0 16px rgba(255, 215, 110, 0.75), 0 2px 10px rgba(0, 0, 0, 0.95);
     }
     .menu-link.is-active::after { width: 82%; background: #ffe28a; }
+
+    /* Minimal Top-Center Single Menu Icon (No Mode Pill / Reset / Volume Clutter!) */
+    #btnOpenPause {
+      width: 30px; height: 30px; border-radius: 50%; padding: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(12, 14, 20, 0.40); border: 1px solid rgba(255, 255, 255, 0.24);
+      color: rgba(255, 255, 255, 0.78); font-size: 14px; cursor: pointer;
+      transition: 0.15s;
+    }
+    #btnOpenPause:hover { background: rgba(255, 255, 255, 0.18); color: #ffffff; border-color: rgba(255,255,255,0.6); }
+
+    /* ==================== Battle Mode Cinema Intro ("1949 銀座" -> "FIGHT!") ==================== */
+    #battleIntroOverlay {
+      display: none; position: fixed; inset: 0; z-index: 28; pointer-events: none;
+      align-items: center; justify-content: center; flex-direction: column;
+    }
+    #battleIntroOverlay.active { display: flex; }
+    #introStageTitle {
+      display: none; flex-direction: column; align-items: center; gap: 10px;
+      color: #ffffff; text-align: center;
+    }
+    #introStageTitle .intro-main {
+      font-size: clamp(28px, 5.2vw, 54px); font-weight: 500; letter-spacing: 0.48em;
+      padding-left: 0.48em;
+      text-shadow: 0 4px 28px rgba(0, 0, 0, 0.95), 0 0 12px rgba(255, 255, 255, 0.28);
+    }
+    #introStageTitle .intro-rule {
+      width: clamp(140px, 28vw, 300px); height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.78), transparent);
+    }
+    #introFightText {
+      display: none;
+      font-family: Impact, "Arial Black", "Noto Sans TC", sans-serif;
+      font-size: clamp(58px, 11vw, 124px); font-weight: 900; font-style: italic;
+      letter-spacing: 0.14em; padding-left: 0.10em;
+      color: #ffffff;
+      -webkit-text-stroke: 2px rgba(10, 12, 18, 0.85);
+      text-shadow:
+        0 0 28px rgba(255, 255, 255, 0.88),
+        0 0 64px rgba(140, 215, 255, 0.55),
+        0 8px 26px rgba(0, 0, 0, 0.95);
+    }
 
     /* Bottom Clean Strip (Battle Hint, Training Mode Dock, OR Showcase Studio Dock) */
     .hud-bottom {
@@ -392,6 +475,10 @@
       cursor: pointer; font-family: inherit;
     }
 
+    @media (pointer: coarse) {
+      /* Disable expensive CSS backdrop-filter blur passes on mobile GPUs for smoother WebGL2 FPS! */
+      .fighter-strip, .tbtn, .mshow-pill, #joyBase, #pauseOverlay { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+    }
     @media (max-width: 820px) {
       .hud-top { top: 8px; left: 10px; right: 10px; gap: 8px; }
       .fighter-strip { padding: 5px 8px; }
@@ -399,9 +486,11 @@
       .fighter-state { display: none; }
       .sub-row { font-size: 9px; }
       #skillInfoGz, #skillInfoKg { display: none; }
-      .mode-pill { font-size: 10px; padding: 2px 8px; }
       .ghost-btn { font-size: 10px; padding: 3px 7px; }
-      .key-grid { grid-template-columns: 1fr; }
+      .key-grid { grid-template-columns: 1fr 1fr; }
+      .pause-panel-box { width: 88vw; min-height: 78vh; padding: 10px 14px; gap: 8px; }
+      .pause-col { padding: 8px 10px; gap: 6px; }
+      .pause-btn { font-size: 12px; padding: 6px 10px; }
     }
     @media (orientation: portrait) and (pointer: coarse) {
       #landscapeGate { display: flex; }
@@ -484,13 +573,7 @@
       </div>
 
       <div class="top-center">
-        <div id="modeTitlePill" class="mode-pill">對戰模式 ｜ 1949 銀座</div>
-        <div id="showcaseSpecLine" class="showcase-spec-line hidden-el"></div>
-        <div class="top-nav-links">
-          <button id="btnOpenPause" class="ghost-btn">選單 (ESC)</button>
-          <button id="btnResetTop" class="ghost-btn">重置 (R)</button>
-          <button id="btnMute" class="ghost-btn">🔊</button>
-        </div>
+        <button id="btnOpenPause" title="設定選單 (ESC)" aria-label="設定選單">☰</button>
       </div>
 
       <div id="cardKg" class="fighter-strip">
@@ -507,6 +590,16 @@
       </div>
     </div>
 
+    <!-- Battle Mode Cinema Intro Overlay ("1949 銀座" -> "FIGHT!") -->
+    <div id="battleIntroOverlay">
+      <div id="introStageTitle">
+        <div class="intro-rule"></div>
+        <div class="intro-main">1949 銀座</div>
+        <div class="intro-rule"></div>
+      </div>
+      <div id="introFightText">FIGHT!</div>
+    </div>
+
     <!-- Victory Banner -->
     <div id="winBanner">
       <h2 id="winTitle">決戰結束</h2>
@@ -516,54 +609,64 @@
       </div>
     </div>
 
-    <!-- ESC In-Game Pause & Settings Menu -->
+    <!-- ESC In-Game Pause & Settings Menu (Compact 2-Column Landscape Grid — Fits Mobile Without Scrolling!) -->
     <div id="pauseOverlay">
-      <div id="pauseMainView">
-        <div class="pause-title">設定選單</div>
-        <div id="pauseModeInfo" class="pause-sub">對戰模式 ｜ 按 ESC 繼續遊戲</div>
-        <div class="menu-divider" style="margin: 2px 0 6px;"></div>
-
-        <button id="btnPauseResume" class="menu-link">繼續遊戲</button>
-
-        <div id="pauseRoleHeading" class="pause-sub" style="margin-top:4px;">切換角色（自動重新開局）</div>
-        <div class="pause-role-row">
-          <button id="btnPauseGz" class="menu-link sub-sm is-active">哥吉拉</button>
-          <span style="color:rgba(255,255,255,0.35);">｜</span>
-          <button id="btnPauseKg" class="menu-link sub-sm">王者基多拉</button>
+      <div id="pauseMainView" class="pause-panel-box">
+        <div class="pause-header-bar">
+          <div>
+            <div class="pause-title">設定選單</div>
+            <div id="pauseModeInfo" class="pause-sub">對戰模式 ｜ ESC 繼續</div>
+          </div>
+          <div class="pause-head-actions">
+            <button id="btnPauseResume" class="pause-btn primary">繼續遊戲</button>
+            <button id="btnPauseRestart" class="pause-btn">重新開局</button>
+            <button id="btnMute" class="pause-btn">🔊 音效開</button>
+            <button id="btnPauseToTitle" class="pause-btn">回主選單</button>
+          </div>
         </div>
 
-        <button id="btnPauseTrainAI" class="menu-link sub-sm hidden-el">訓練 AI 對手：關閉（點此開啟互打不死）</button>
-        <button id="btnPauseShowEnv" class="menu-link sub-sm hidden-el">展示背景：純灰展示棚（點此切回 1949 銀座）</button>
-        <button id="btnPauseCrosshair" class="menu-link sub-sm">輔助準心：關閉（純淨電影畫面）</button>
-        <button id="btnPauseSoftLock" class="menu-link sub-sm">鏡頭軟鎖定對手：關閉</button>
-        <button id="btnPauseTouchToggle" class="menu-link sub-sm">觸控按鍵：自動偵測</button>
-        <button id="btnPauseOpenControls" class="menu-link sub-sm" style="color:#ffe28a;">按鍵設定 / 操作說明</button>
+        <div class="pause-grid">
+          <!-- Left Column: Role + Mode + Audio Volumes -->
+          <div class="pause-col">
+            <div id="pauseRoleHeading" class="pause-sec-lbl">切換角色（自動重開）</div>
+            <div class="pause-btn-row">
+              <button id="btnPauseGz" class="pause-btn is-active">哥吉拉</button>
+              <button id="btnPauseKg" class="pause-btn">王者基多拉</button>
+            </div>
 
-        <div style="display:flex; flex-direction:column; gap:6px; width:260px; margin:4px 0; padding:8px 12px; border-radius:6px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14);">
-          <label style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12px; color:rgba(255,255,255,0.88); letter-spacing:0.08em;">
-            <span>BGM 音量</span>
-            <input id="rngBgmVol" type="range" min="0" max="100" value="20" style="flex:1; accent-color:#ffe28a; cursor:pointer;" />
-            <span id="lblBgmVol" style="width:36px; text-align:right; color:#ffe28a;">20%</span>
-          </label>
-          <label style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12px; color:rgba(255,255,255,0.88); letter-spacing:0.08em;">
-            <span>音效音量</span>
-            <input id="rngSfxVol" type="range" min="0" max="100" value="85" style="flex:1; accent-color:#7be0ff; cursor:pointer;" />
-            <span id="lblSfxVol" style="width:36px; text-align:right; color:#7be0ff;">85%</span>
-          </label>
+            <div class="pause-sec-lbl" style="margin-top:2px;">切換遊戲模式</div>
+            <div class="pause-btn-row">
+              <button id="btnPauseModeBattle" class="pause-btn">對戰</button>
+              <button id="btnPauseModeTraining" class="pause-btn">訓練</button>
+              <button id="btnPauseModeShowcase" class="pause-btn">展示</button>
+            </div>
+
+            <div class="pause-sec-lbl" style="margin-top:2px;">音量控制</div>
+            <label class="pause-vol-row">
+              <span>BGM</span>
+              <input id="rngBgmVol" type="range" min="0" max="100" value="20" style="flex:1; accent-color:#ffe28a; cursor:pointer;" />
+              <span id="lblBgmVol" style="width:34px; text-align:right; color:#ffe28a;">20%</span>
+            </label>
+            <label class="pause-vol-row">
+              <span>音效</span>
+              <input id="rngSfxVol" type="range" min="0" max="100" value="85" style="flex:1; accent-color:#7be0ff; cursor:pointer;" />
+              <span id="lblSfxVol" style="width:34px; text-align:right; color:#7be0ff;">85%</span>
+            </label>
+          </div>
+
+          <!-- Right Column: Toggles & Controls Guide -->
+          <div class="pause-col">
+            <div class="pause-sec-lbl">畫面與操控選項</div>
+            <div class="pause-toggle-grid">
+              <button id="btnPauseTrainAI" class="pause-btn hidden-el">訓練 AI：關</button>
+              <button id="btnPauseShowEnv" class="pause-btn hidden-el">背景：純灰棚</button>
+              <button id="btnPauseCrosshair" class="pause-btn">準心：關</button>
+              <button id="btnPauseSoftLock" class="pause-btn">軟鎖定：關</button>
+              <button id="btnPauseTouchToggle" class="pause-btn">觸控：自動</button>
+              <button id="btnPauseOpenControls" class="pause-btn" style="color:#ffe28a;">操作說明</button>
+            </div>
+          </div>
         </div>
-
-        <button id="btnPauseRestart" class="menu-link">重新開局</button>
-
-        <div class="pause-sub" style="margin-top:4px;">切換遊戲模式</div>
-        <div class="pause-role-row">
-          <button id="btnPauseModeBattle" class="menu-link sub-sm">對戰模式</button>
-          <span style="color:rgba(255,255,255,0.35);">｜</span>
-          <button id="btnPauseModeTraining" class="menu-link sub-sm">訓練模式</button>
-          <span style="color:rgba(255,255,255,0.35);">｜</span>
-          <button id="btnPauseModeShowcase" class="menu-link sub-sm">展示模式</button>
-        </div>
-
-        <button id="btnPauseToTitle" class="menu-link sub-sm" style="margin-top:4px;">回到主選單</button>
       </div>
 
       <!-- Dedicated Controls / Keybindings Sub-Panel (keeps Battle HUD 100% clean!) -->
@@ -683,12 +786,12 @@
     </div>
   </div>
 
-  <script src="./title-asset.js?v=20261204-4"></script>
-  <script src="./title-screen.js?v=20261204-4"></script>
-  <script src="./godzilla-model.js?v=20261204-4"></script>
-  <script src="./ghidorah-model.js?v=20261204-4"></script>
-  <script src="./ginza-1949-env.js?v=20261204-4"></script>
-  <script src="./battle-arena.js?v=20261204-4"></script>
+  <script src="./title-asset.js?v=20261204-5"></script>
+  <script src="./title-screen.js?v=20261204-5"></script>
+  <script src="./godzilla-model.js?v=20261204-5"></script>
+  <script src="./ghidorah-model.js?v=20261204-5"></script>
+  <script src="./ginza-1949-env.js?v=20261204-5"></script>
+  <script src="./battle-arena.js?v=20261204-5"></script>
   <script>
     (function () {
       const titleScreen = document.getElementById('titleScreen');
@@ -698,8 +801,9 @@
       const pickHeading = document.getElementById('pickHeading');
       const gameUI = document.getElementById('gameUI');
       const showcaseDock = document.getElementById('showcaseDock');
-      const modeTitlePill = document.getElementById('modeTitlePill');
-      const showcaseSpecLine = document.getElementById('showcaseSpecLine');
+      const battleIntroOverlay = document.getElementById('battleIntroOverlay');
+      const introStageTitle = document.getElementById('introStageTitle');
+      const introFightText = document.getElementById('introFightText');
       const touchControls = document.getElementById('touchControls');
       const landscapeGate = document.getElementById('landscapeGate');
       const btnForceLandscape = document.getElementById('btnForceLandscape');
@@ -752,7 +856,6 @@
       const btnShowDown = document.getElementById('btnShowDown');
       const btnShowSlow = document.getElementById('btnShowSlow');
       const btnShowRotate = document.getElementById('btnShowRotate');
-      const btnResetTop = document.getElementById('btnResetTop');
 
       const pauseOverlay = document.getElementById('pauseOverlay');
       const pauseMainView = document.getElementById('pauseMainView');
@@ -895,11 +998,9 @@
         canvas.classList.toggle('showcase-cursor', isShowcase);
         cardGz.classList.toggle('hidden-el', isShowcase);
         cardKg.classList.toggle('hidden-el', isShowcase);
-        showcaseSpecLine.classList.toggle('hidden-el', !isShowcase);
 
         const isMobileUI = !!arena.state.isTouchDevice || touchPref === 'on';
         showcaseDock.style.display = (isShowcase && !isMobileUI) ? 'flex' : 'none';
-        btnResetTop.textContent = isShowcase ? '重置姿勢' : '重置';
         touchControls.classList.toggle('visible', shouldShowTouchHUD(arena.state));
         touchControls.classList.toggle('showcase-touch', isShowcase);
         if (typeof syncLandscapeLock === 'function') syncLandscapeLock();
@@ -920,16 +1021,11 @@
           if (isShowcase) {
             crosshairLayer.style.display = 'none';
             winBanner.style.display = 'none';
-            modeTitlePill.textContent = isGz
-              ? `展示模式 ｜ 哥吉拉 · ${st.showcase.envMode === 'studio' ? '純灰展示棚' : '1949 銀座'}`
-              : `展示模式 ｜ 王者基多拉 · ${st.showcase.envMode === 'studio' ? '純灰展示棚' : '1949 銀座'}`;
-            showcaseSpecLine.textContent = isGz
-              ? (gz.anim.overheatMode ? '🔥 過載灼傷（胸口炭火紅光・技能零冷卻）' : '🛡️ 哥吉拉 -1.0（28 骨骼雕塑・技能零冷卻）')
-              : (kg.anim.wingsSpread ? '🦅 巨翼展翅（無限飛行體力・技能零冷卻）' : '🐾 趴地四足（翼指折疊・技能零冷卻）');
+            if (battleIntroOverlay) battleIntroOverlay.classList.remove('active');
+            const isStudioEnv = st.showcase.envMode === 'studio';
 
             btnShowGz.classList.toggle('active', isGz);
             btnShowKg.classList.toggle('active', !isGz);
-            const isStudioEnv = st.showcase.envMode === 'studio';
             btnShowEnv.textContent = isStudioEnv ? '背景：純灰展示棚' : '背景：1949 銀座';
             btnShowEnv.classList.toggle('active', isStudioEnv);
 
@@ -1033,11 +1129,31 @@
           cardGz.classList.toggle('active-role', isGz);
           cardKg.classList.toggle('active-role', !isGz);
 
-          const p = (isGz ? gz.anim : kg.anim).pos;
-          const locName = env.isWaterAt(p[0], p[2]) ? '東京灣海域' : '1949 銀座';
-          modeTitlePill.textContent = isTraining
-            ? `訓練模式（${st.aiEnabled ? 'AI 互打不死' : '木樁練習'}） ｜ ${locName}`
-            : `對戰模式 ｜ ${locName}`;
+          // Battle Mode Cinema Intro Animation ("1949 銀座" fade in/out -> "FIGHT!" 1.0s impact!)
+          const bi = st.battleIntro;
+          if (battleIntroOverlay && bi && bi.active && !st.paused) {
+            battleIntroOverlay.classList.add('active');
+            if (bi.phase === 'title') {
+              introStageTitle.style.display = 'flex';
+              introFightText.style.display = 'none';
+              const t = bi.timer;
+              const fadeIn = Math.min(1, t / 0.52);
+              const fadeOut = t > (bi.titleDur - 0.65) ? Math.max(0, (bi.titleDur - t) / 0.65) : 1;
+              introStageTitle.style.opacity = (fadeIn * fadeOut).toFixed(3);
+              const sc = 0.96 + 0.04 * fadeIn;
+              introStageTitle.style.transform = `scale(${sc.toFixed(3)})`;
+            } else if (bi.phase === 'fight') {
+              introStageTitle.style.display = 'none';
+              introFightText.style.display = 'block';
+              const ft = bi.timer - bi.titleDur;
+              const punch = ft < 0.14 ? (1.58 - 0.58 * (ft / 0.14)) : (1.0 + 0.05 * Math.sin(ft * 26.0) * Math.max(0, 1 - ft * 1.4));
+              const op = ft > 0.72 ? Math.max(0, (1.0 - ft) / 0.28) : Math.min(1, ft / 0.07);
+              introFightText.style.opacity = op.toFixed(3);
+              introFightText.style.transform = `scale(${punch.toFixed(3)})`;
+            }
+          } else if (battleIntroOverlay) {
+            battleIntroOverlay.classList.remove('active');
+          }
 
           // Crosshair is hidden by default for pure cinema framing unless toggled ON in ESC menu!
           crosshairLayer.style.display = (st.showCrosshair && st.cameraMode === 'follow' && !st.paused) ? 'flex' : 'none';
@@ -1326,13 +1442,12 @@
       btnPauseModeShowcase.onclick = () => switchGameMode('showcase');
       document.getElementById('btnPauseToTitle').onclick = goTitle;
       document.getElementById('btnWinTitle').onclick = goTitle;
-      btnResetTop.onclick = () => { arena.resetMatch(); canvas.focus(); };
       document.getElementById('btnRematch').onclick = () => { arena.resetMatch(); canvas.focus(); };
       const btnMute = document.getElementById('btnMute');
       const btnTitleMute = document.getElementById('btnTitleMute');
       const syncMuteButtons = () => {
         const on = arena.audio.enabled;
-        if (btnMute) btnMute.textContent = on ? '🔊' : '🔇';
+        if (btnMute) btnMute.textContent = on ? '🔊 音效開' : '🔇 已靜音';
         if (btnTitleMute) btnTitleMute.textContent = on ? '🔊 音樂' : '🔇 靜音';
       };
       const toggleAudioMute = () => {
