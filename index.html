@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#0a0c10" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
-  <link rel="manifest" href="./manifest.json?v=20261204-7" />
+  <link rel="manifest" href="./manifest.json?v=20261204-11" />
   <title>G -0.0 ｜ 1949 焦土銀座與東京灣 怪獸大決戰</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -129,14 +129,16 @@
     .fighter-strip.active-role { border-bottom: 2px solid rgba(255, 218, 120, 0.92); }
     .fighter-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; font-size: 13px; }
     .fighter-name { font-weight: 700; letter-spacing: 0.08em; }
-    .fighter-state { font-size: 11px; color: #b8dcff; margin-left: 6px; font-family: system-ui, sans-serif; }
+    .fighter-state { font-size: 11px; color: #b8dcff; margin: 0 6px; font-family: system-ui, sans-serif; }
     .bar-track { width: 100%; height: 7px; background: rgba(0, 0, 0, 0.55); border-radius: 4px; overflow: hidden; }
     .hp-fill-gz { height: 100%; width: 100%; background: linear-gradient(90deg, #1b82d4, #6ee5ff); transition: width 0.1s; }
     .hp-fill-kg { height: 100%; width: 100%; background: linear-gradient(90deg, #c97d14, #ffe06b); transition: width 0.1s; }
+    .hp-fill-ml { height: 100%; width: 100%; background: linear-gradient(90deg, #8c5233, #66d9ff); transition: width 0.1s; }
     .sub-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 11px; color: rgba(255,255,255,0.72); font-family: system-ui, sans-serif; }
     .mini-track { flex: 1; height: 4px; background: rgba(255, 255, 255, 0.12); border-radius: 2px; overflow: hidden; }
     .stagger-fill { height: 100%; width: 0%; background: #ff5b3b; }
     .flight-fill { height: 100%; width: 100%; background: #5be39d; }
+    .silk-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #c8e6ff, #ffffff); }
 
     .top-center {
       display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: auto;
@@ -532,6 +534,14 @@
         <div class="white-menu-row horizontal">
           <button id="btnPickGz" class="menu-link">哥吉拉</button>
           <button id="btnPickKg" class="menu-link">王者基多拉</button>
+          <button id="btnPickMl" class="menu-link">摩斯拉幼蟲</button>
+        </div>
+        <div id="pickOppRow" class="white-menu-row horizontal" style="gap:10px; margin-top:2px;">
+          <span class="title-sub" style="margin:0; font-size:11px; letter-spacing:0.16em;">對手：</span>
+          <button id="btnPickOppAuto" class="ghost-btn active" type="button">自動</button>
+          <button id="btnPickOppGz" class="ghost-btn" type="button">哥吉拉</button>
+          <button id="btnPickOppKg" class="ghost-btn" type="button">基多拉</button>
+          <button id="btnPickOppMl" class="ghost-btn" type="button">摩斯拉幼蟲</button>
         </div>
         <button id="btnPickBack" class="menu-link sub-sm">返回</button>
       </div>
@@ -557,16 +567,16 @@
       <div id="aimModeBadge">準心跟隨</div>
     </div>
 
-    <!-- Minimal Top HUD -->
+    <!-- Minimal Top HUD (Dynamic Left = Player, Right = Opponent for all 3 Kaiju!) -->
     <div class="hud-top">
       <div id="cardGz" class="fighter-strip active-role">
         <div class="fighter-row">
-          <div><span class="fighter-name">哥吉拉</span><span id="gzStateTag" class="fighter-state">就緒</span></div>
+          <div><span id="leftFighterName" class="fighter-name">哥吉拉</span><span id="gzStateTag" class="fighter-state">就緒</span></div>
           <span id="hpTextGz" style="font-size:11px; opacity:0.85;">1000</span>
         </div>
         <div class="bar-track"><div id="hpGz" class="hp-fill-gz"></div></div>
         <div class="sub-row">
-          <span>暈眩</span>
+          <span id="leftSubLabel">暈眩</span>
           <div class="mini-track"><div id="stagGz" class="stagger-fill"></div></div>
           <span id="skillInfoGz" style="font-size:10px; color:#9ed9ff; margin-left:4px;">E架盾 就緒 · Q甩尾 就緒</span>
         </div>
@@ -579,12 +589,12 @@
       <div id="cardKg" class="fighter-strip">
         <div class="fighter-row">
           <span id="hpTextKg" style="font-size:11px; opacity:0.85;">1000</span>
-          <div><span id="kgStateTag" class="fighter-state" style="color:#ffe484;">展翼</span><span class="fighter-name">王者基多拉</span></div>
+          <div><span id="kgStateTag" class="fighter-state" style="color:#ffe484;">展翼</span><span id="rightFighterName" class="fighter-name">王者基多拉</span></div>
         </div>
         <div class="bar-track"><div id="hpKg" class="hp-fill-kg"></div></div>
         <div class="sub-row">
           <span id="skillInfoKg" style="font-size:10px; color:#ffe484; margin-right:4px;">E側閃 就緒 · Q引力場 就緒</span>
-          <span>展翅體力</span>
+          <span id="rightSubLabel">展翅體力</span>
           <div class="mini-track"><div id="flyKg" class="flight-fill"></div></div>
         </div>
       </div>
@@ -626,12 +636,20 @@
         </div>
 
         <div class="pause-grid">
-          <!-- Left Column: Role + Mode + Audio Volumes -->
+          <!-- Left Column: Role + Opponent + Mode + Audio Volumes -->
           <div class="pause-col">
             <div id="pauseRoleHeading" class="pause-sec-lbl">切換角色（自動重開）</div>
             <div class="pause-btn-row">
               <button id="btnPauseGz" class="pause-btn is-active">哥吉拉</button>
               <button id="btnPauseKg" class="pause-btn">王者基多拉</button>
+              <button id="btnPauseMl" class="pause-btn">摩斯拉幼蟲</button>
+            </div>
+
+            <div id="pauseOppSec" class="pause-sec-lbl" style="margin-top:2px;">切換對手</div>
+            <div id="pauseOppRow" class="pause-btn-row">
+              <button id="btnOppGz" class="pause-btn">哥吉拉</button>
+              <button id="btnOppKg" class="pause-btn">基多拉</button>
+              <button id="btnOppMl" class="pause-btn">摩斯拉幼蟲</button>
             </div>
 
             <div class="pause-sec-lbl" style="margin-top:2px;">切換遊戲模式</div>
@@ -678,12 +696,12 @@
             <h4>PC 鍵盤與滑鼠</h4>
             <div class="key-row"><span><kbd>WASD</kbd></span><span>移動平移</span></div>
             <div class="key-row"><span><b>滑鼠移動</b></span><span>控制鏡頭與吐息瞄準</span></div>
-            <div class="key-row"><span><kbd>左鍵</kbd></span><span>重咬 / 三頭蛇撲</span></div>
-            <div class="key-row"><span><kbd>右鍵</kbd></span><span>原子吐息 / 引力光線</span></div>
-            <div class="key-row"><span><kbd>E</kbd></span><span>護胸衝撞 / 展翅側閃</span></div>
-            <div class="key-row"><span><kbd>Q</kbd></span><span>重型甩尾 / 單首藍引力場</span></div>
-            <div class="key-row"><span><kbd>Space</kbd></span><span>跳躍 / 連按拍翼飛行</span></div>
-            <div class="key-row"><span><kbd>F</kbd></span><span>過載紅光 / 展翅趴地切換</span></div>
+            <div class="key-row"><span><kbd>左鍵</kbd></span><span>重咬 / 三頭蛇撲 / 猛力衝撞</span></div>
+            <div class="key-row"><span><kbd>右鍵</kbd></span><span>原子吐息 / 引力光線 / 吐絲(+20%受困)</span></div>
+            <div class="key-row"><span><kbd>E</kbd></span><span>護胸衝撞 / 展翅側閃 / 白絲護甲(+30%防)</span></div>
+            <div class="key-row"><span><kbd>Q</kbd></span><span>重型甩尾 / 藍引力場 / 蜘蛛網(-50%速5s)</span></div>
+            <div class="key-row"><span><kbd>Space</kbd></span><span>跳躍 / 拍翼飛行 / 壓縮前彈跳</span></div>
+            <div class="key-row"><span><kbd>F</kbd></span><span>過載紅光 / 展翅趴地（摩斯拉無變身）</span></div>
             <div class="key-row"><span><kbd>R</kbd> / <kbd>ESC</kbd></span><span>重置開局 / 設定選單</span></div>
           </div>
           <div class="key-card">
@@ -757,6 +775,7 @@
           <span class="dock-label">怪獸</span>
           <button id="btnShowGz" class="ghost-btn active">哥吉拉 (-1.0)</button>
           <button id="btnShowKg" class="ghost-btn">王者基多拉</button>
+          <button id="btnShowMl" class="ghost-btn">摩斯拉幼蟲</button>
           <span class="dock-sep"></span>
           <button id="btnShowEnv" class="ghost-btn active">背景：純灰展示棚</button>
           <span class="dock-sep"></span>
@@ -786,12 +805,13 @@
     </div>
   </div>
 
-  <script src="./title-asset.js?v=20261204-7"></script>
-  <script src="./title-screen.js?v=20261204-7"></script>
-  <script src="./godzilla-model.js?v=20261204-7"></script>
-  <script src="./ghidorah-model.js?v=20261204-7"></script>
-  <script src="./ginza-1949-env.js?v=20261204-7"></script>
-  <script src="./battle-arena.js?v=20261204-7"></script>
+  <script src="./title-asset.js?v=20261204-11"></script>
+  <script src="./title-screen.js?v=20261204-11"></script>
+  <script src="./godzilla-model.js?v=20261204-11"></script>
+  <script src="./ghidorah-model.js?v=20261204-11"></script>
+  <script src="./mothra-larva-model.js?v=20261204-11"></script>
+  <script src="./ginza-1949-env.js?v=20261204-11"></script>
+  <script src="./battle-arena.js?v=20261204-11"></script>
   <script>
     (function () {
       const titleScreen = document.getElementById('titleScreen');
@@ -840,6 +860,16 @@
 
       const btnShowGz = document.getElementById('btnShowGz');
       const btnShowKg = document.getElementById('btnShowKg');
+      const btnShowMl = document.getElementById('btnShowMl');
+      const leftFighterName = document.getElementById('leftFighterName');
+      const rightFighterName = document.getElementById('rightFighterName');
+      const leftSubLabel = document.getElementById('leftSubLabel');
+      const rightSubLabel = document.getElementById('rightSubLabel');
+      const pickOppRow = document.getElementById('pickOppRow');
+      const btnPickOppAuto = document.getElementById('btnPickOppAuto');
+      const btnPickOppGz = document.getElementById('btnPickOppGz');
+      const btnPickOppKg = document.getElementById('btnPickOppKg');
+      const btnPickOppMl = document.getElementById('btnPickOppMl');
       const btnShowEnv = document.getElementById('btnShowEnv');
       const btnCamHero = document.getElementById('btnCamHero');
       const btnCamHead = document.getElementById('btnCamHead');
@@ -864,6 +894,12 @@
       const pauseRoleHeading = document.getElementById('pauseRoleHeading');
       const btnPauseGz = document.getElementById('btnPauseGz');
       const btnPauseKg = document.getElementById('btnPauseKg');
+      const btnPauseMl = document.getElementById('btnPauseMl');
+      const pauseOppSec = document.getElementById('pauseOppSec');
+      const pauseOppRow = document.getElementById('pauseOppRow');
+      const btnOppGz = document.getElementById('btnOppGz');
+      const btnOppKg = document.getElementById('btnOppKg');
+      const btnOppMl = document.getElementById('btnOppMl');
       const btnPauseTrainAI = document.getElementById('btnPauseTrainAI');
       const btnPauseShowEnv = document.getElementById('btnPauseShowEnv');
       const btnPauseCrosshair = document.getElementById('btnPauseCrosshair');
@@ -877,9 +913,11 @@
       const titleRenderer = window.G00TitleScreen.createTitleRenderer(titleCanvas, { logoScale: 0.86, logoOffsetY: 0.08 });
 
       let pendingMode = 'battle';
+      let pendingOpp = 'auto'; // 'auto' | 'godzilla' | 'ghidorah' | 'mothra'
       let touchPref = 'auto'; // 'auto' | 'on' | 'off'
       let portraitAutoPaused = false;
       let lastTouchIconRole = '';
+      const ROLE_NAME = { godzilla: '哥吉拉', ghidorah: '王者基多拉', mothra: '摩斯拉幼蟲' };
 
       // High-Detail Pure-White Solid Silhouette SVG Skill Emblems (Matched to Reference Style!)
       const SVG_ICONS = {
@@ -894,7 +932,13 @@
         gzJump: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M32 10L48 28H38V44H26V28H16L32 10Z"/><path d="M12 49C18 46 46 46 52 49L49 54C42 51.5 22 51.5 15 54Z"/></svg>',
         kgFlap: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M32 10L41 23H35.5V41H28.5V23H23L32 10Z"/><path d="M30 48L26 42L21 31L9 25C10 34 13 43 20 48L24 44L27 49Z"/><path d="M13 30L23 39M16 37L24 43" fill="none" stroke="#11141b" stroke-width="2" stroke-linecap="round"/><path d="M34 48L38 42L43 31L55 25C54 34 51 43 44 48L40 44L37 49Z"/><path d="M51 30L41 39M48 37L40 43" fill="none" stroke="#11141b" stroke-width="2" stroke-linecap="round"/></svg>',
         gzForm: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M33 8C39 18 50 24 50 37C50 47.5 42 55 32 55C22 55 14 47.5 14 37C14 27 21 20 24 15C25 20 28 22 30 23C32 17 33 12 33 8ZM32 28C27 33 24 37 24 41.5C24 46 27.5 49.5 32 49.5C36.5 49.5 40 46 40 41.5C40 37 37 33 32 28Z"/></svg>',
-        kgForm: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M32 39C25 32 23 22 21 17C14 21 9 27 6 33L11 31L9 43L15 37L19 42L24 38Z"/><path d="M32 39C39 32 41 22 43 17C50 21 55 27 58 33L53 31L55 43L49 37L45 42L40 38Z"/><path d="M32 19L35 24L34 31L32 35L30 31L29 24Z"/><path d="M23 31L27 33L28 40L23 41L21 36Z"/><path d="M41 31L37 33L36 40L41 41L43 36Z"/><path d="M12 48H52" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/></svg>'
+        kgForm: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M32 39C25 32 23 22 21 17C14 21 9 27 6 33L11 31L9 43L15 37L19 42L24 38Z"/><path d="M32 39C39 32 41 22 43 17C50 21 55 27 58 33L53 31L55 43L49 37L45 42L40 38Z"/><path d="M32 19L35 24L34 31L32 35L30 31L29 24Z"/><path d="M23 31L27 33L28 40L23 41L21 36Z"/><path d="M41 31L37 33L36 40L41 41L43 36Z"/><path d="M12 48H52" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/></svg>',
+        // Mothra Larva Pure-White Silhouette Skill Icons
+        mlRam: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M10 38C10 31 15 26 22 26C26 26 29 24 34 24C42 24 48 28 52 34L57 32L53 39L57 42L48 44H14C11 44 10 41 10 38Z"/><path d="M8 22H24M6 30H18M9 48H46L43 44L56 49L43 54L46 50H9Z" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/></svg>',
+        mlSilk: '<svg viewBox="0 0 64 64" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"><path d="M10 34C20 26 28 40 38 30C45 23 50 24 56 20"/><path d="M10 34C22 36 32 24 44 33C49 37 53 35 56 32"/><path d="M10 34C20 44 32 42 42 46C48 48 53 45 56 42"/><circle cx="11" cy="34" r="4" fill="#ffffff" stroke="none"/></svg>',
+        mlArmor: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M32 9L52 16V31C52 44 43 52 32 56C21 52 12 44 12 31V16L32 9ZM32 15L18 20V31C18 40 24 46 32 49.5C40 46 46 40 46 31V20L32 15Z"/><path d="M19 25L45 36M45 25L19 36M22 41L42 21" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round"/></svg>',
+        mlWeb: '<svg viewBox="0 0 64 64" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"><path d="M32 8V56M8 32H56M15 15L49 49M49 15L15 49"/><polygon points="32,14 45,19 50,32 45,45 32,50 19,45 14,32 19,19"/><polygon points="32,22 39,25 42,32 39,39 32,42 25,39 22,32 25,25"/></svg>',
+        mlJump: '<svg viewBox="0 0 64 64" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 48C14 30 24 18 42 18H50"/><polyline points="41 10 51 18 41 26"/><path d="M10 52C18 46 26 54 34 48" stroke-width="3"/></svg>'
       };
 
       const setBtnIcon = (el, svgHtml) => {
@@ -905,13 +949,16 @@
         if (lastTouchIconRole === role) return;
         lastTouchIconRole = role;
         const isGz = (role === 'godzilla');
-        setBtnIcon(tbtnBite, isGz ? SVG_ICONS.gzBite : SVG_ICONS.kgBite);
-        setBtnIcon(tbtnBreath, isGz ? SVG_ICONS.gzBreath : SVG_ICONS.kgBeam);
-        tbtnBreath.classList.toggle('role-kg', !isGz);
-        setBtnIcon(tbtnSkillE, isGz ? SVG_ICONS.gzGuard : SVG_ICONS.kgEvade);
-        setBtnIcon(tbtnSkillQ, isGz ? SVG_ICONS.gzTail : SVG_ICONS.kgGrav);
-        setBtnIcon(tbtnJump, isGz ? SVG_ICONS.gzJump : SVG_ICONS.kgFlap);
-        setBtnIcon(tbtnForm, isGz ? SVG_ICONS.gzForm : SVG_ICONS.kgForm);
+        const isMl = (role === 'mothra');
+        setBtnIcon(tbtnBite, isMl ? SVG_ICONS.mlRam : (isGz ? SVG_ICONS.gzBite : SVG_ICONS.kgBite));
+        setBtnIcon(tbtnBreath, isMl ? SVG_ICONS.mlSilk : (isGz ? SVG_ICONS.gzBreath : SVG_ICONS.kgBeam));
+        tbtnBreath.classList.toggle('role-kg', role === 'ghidorah');
+        setBtnIcon(tbtnSkillE, isMl ? SVG_ICONS.mlArmor : (isGz ? SVG_ICONS.gzGuard : SVG_ICONS.kgEvade));
+        setBtnIcon(tbtnSkillQ, isMl ? SVG_ICONS.mlWeb : (isGz ? SVG_ICONS.gzTail : SVG_ICONS.kgGrav));
+        setBtnIcon(tbtnJump, isMl ? SVG_ICONS.mlJump : (isGz ? SVG_ICONS.gzJump : SVG_ICONS.kgFlap));
+        // Mothra Larva has NO form transformation -> hide F button completely!
+        tbtnForm.style.display = isMl ? 'none' : 'flex';
+        if (!isMl) setBtnIcon(tbtnForm, isGz ? SVG_ICONS.gzForm : SVG_ICONS.kgForm);
       };
 
       const setCooldownVisual = (el, cdSec) => {
@@ -936,13 +983,22 @@
           pauseMainView.classList.remove('hidden-el');
         }
         if (showPause) {
-          const isGz = st.playerRole === 'godzilla';
+          const role = st.playerRole;
+          const opp = st.opponentRole;
           const isShowcase = st.gameMode === 'showcase';
           const isTraining = st.gameMode === 'training';
-          btnPauseGz.classList.toggle('is-active', isGz);
-          btnPauseKg.classList.toggle('is-active', !isGz);
+          btnPauseGz.classList.toggle('is-active', role === 'godzilla');
+          btnPauseKg.classList.toggle('is-active', role === 'ghidorah');
+          if (btnPauseMl) btnPauseMl.classList.toggle('is-active', role === 'mothra');
+          if (pauseOppSec) pauseOppSec.classList.toggle('hidden-el', isShowcase);
+          if (pauseOppRow) pauseOppRow.classList.toggle('hidden-el', isShowcase);
+          if (!isShowcase) {
+            if (btnOppGz) { btnOppGz.classList.toggle('is-active', opp === 'godzilla'); btnOppGz.disabled = (role === 'godzilla'); btnOppGz.style.opacity = role === 'godzilla' ? '0.35' : '1'; }
+            if (btnOppKg) { btnOppKg.classList.toggle('is-active', opp === 'ghidorah'); btnOppKg.disabled = (role === 'ghidorah'); btnOppKg.style.opacity = role === 'ghidorah' ? '0.35' : '1'; }
+            if (btnOppMl) { btnOppMl.classList.toggle('is-active', opp === 'mothra'); btnOppMl.disabled = (role === 'mothra'); btnOppMl.style.opacity = role === 'mothra' ? '0.35' : '1'; }
+          }
           const mName = isShowcase ? '展示模式' : (isTraining ? '訓練模式（不死）' : '對戰模式');
-          pauseModeInfo.textContent = `${mName} ｜ 目前怪獸：${isGz ? '哥吉拉' : '王者基多拉'}`;
+          pauseModeInfo.textContent = `${mName} ｜ 目前怪獸：${ROLE_NAME[role] || role}`;
           pauseRoleHeading.textContent = isShowcase ? '切換展示怪獸' : '切換操控角色（自動重新開局）';
           btnPauseRestart.textContent = isShowcase ? '重置展示姿勢' : '重新開局';
 
@@ -1014,7 +1070,12 @@
           if (st.gameMode === 'title') return;
           const gz = st.fighters.godzilla;
           const kg = st.fighters.ghidorah;
-          const isGz = st.playerRole === 'godzilla';
+          const ml = st.fighters.mothra;
+          const role = st.playerRole;
+          const oppRole = st.opponentRole;
+          const isGz = role === 'godzilla';
+          const isKg = role === 'ghidorah';
+          const isMl = role === 'mothra';
           const isShowcase = st.gameMode === 'showcase';
           const isTraining = st.gameMode === 'training';
 
@@ -1025,7 +1086,8 @@
             const isStudioEnv = st.showcase.envMode === 'studio';
 
             btnShowGz.classList.toggle('active', isGz);
-            btnShowKg.classList.toggle('active', !isGz);
+            btnShowKg.classList.toggle('active', isKg);
+            if (btnShowMl) btnShowMl.classList.toggle('active', isMl);
             btnShowEnv.textContent = isStudioEnv ? '背景：純灰展示棚' : '背景：1949 銀座';
             btnShowEnv.classList.toggle('active', isStudioEnv);
 
@@ -1036,33 +1098,36 @@
             btnCamSpecial.classList.toggle('active', pre === 'special');
             btnCamTail.classList.toggle('active', pre === 'tail');
 
-            btnCamHead.textContent = isGz ? '2 頭部銳齒' : '2 三龍首特寫';
-            btnCamSide.textContent = isGz ? '3 背鰭輪廓' : '3 恐龍後腿';
-            btnCamSpecial.textContent = isGz ? '4 胸口炭火' : '4 巨翼展翅';
-            btnCamTail.textContent = isGz ? '5 巨尾特寫' : '5 雙尾特寫';
+            btnCamHead.textContent = isMl ? '2 頭部特寫' : (isGz ? '2 頭部銳齒' : '2 三龍首特寫');
+            btnCamSide.textContent = isMl ? '3 側面圓節' : (isGz ? '3 背鰭輪廓' : '3 恐龍後腿');
+            btnCamSpecial.textContent = isMl ? '4 額凹藍眼' : (isGz ? '4 胸口炭火' : '4 巨翼展翅');
+            btnCamTail.textContent = isMl ? '5 尾棘特寫' : (isGz ? '5 巨尾特寫' : '5 雙尾特寫');
 
-            btnShowSkillE.textContent = isGz ? 'E：護胸短衝防禦' : 'E：高速側閃';
-            btnShowSkillQ.textContent = isGz ? 'Q：重型迴旋甩尾' : 'Q：單首藍引力線';
-            btnShowBite.textContent = isGz ? '霸體前衝啃咬' : '三頭蛇撲撕咬';
-            btnShowBeam.textContent = isGz ? '原子吐息' : '三道引力射線';
-            btnShowStance.textContent = isGz
-              ? (gz.anim.overheatMode ? 'F：切回普通防禦' : 'F：開啟過載紅光')
-              : (kg.anim.wingsSpread ? 'F：切為趴地收翼' : 'F：展開 9.2m 巨翼');
-            btnShowJump.textContent = isGz ? '巨獸躍起' : (kg.anim.wingsSpread ? '拍翼飛起滑翔' : '四足蓄力跳躍');
+            btnShowSkillE.textContent = isMl ? 'E：白絲護甲 (+30%防)' : (isGz ? 'E：護胸短衝防禦' : 'E：高速側閃');
+            btnShowSkillQ.textContent = isMl ? 'Q：蜘蛛網彈 (-50%速)' : (isGz ? 'Q：重型迴旋甩尾' : 'Q：單首藍引力線');
+            btnShowBite.textContent = isMl ? '猛力衝撞' : (isGz ? '霸體前衝啃咬' : '三頭蛇撲撕咬');
+            btnShowBeam.textContent = isMl ? '快速吐絲' : (isGz ? '原子吐息' : '三道引力射線');
+            btnShowStance.style.display = isMl ? 'none' : '';
+            if (!isMl) {
+              btnShowStance.textContent = isGz
+                ? (gz.anim.overheatMode ? 'F：切回普通防禦' : 'F：開啟過載紅光')
+                : (kg.anim.wingsSpread ? 'F：切為趴地收翼' : 'F：展開 9.2m 巨翼');
+            }
+            btnShowJump.textContent = isMl ? '壓縮彈跳' : (isGz ? '巨獸躍起' : (kg.anim.wingsSpread ? '拍翼飛起滑翔' : '四足蓄力跳躍'));
 
             btnShowWalk.classList.toggle('active', st.showcase.demoWalk);
             btnShowSlow.classList.toggle('active', st.showcase.slowMo);
             btnShowRotate.classList.toggle('active', st.showcase.autoRotate);
 
-            // Sync Mobile Showcase Touch Icons & Compact Pills (preserve inner SVG badge!)
-            syncTouchIcons(st.playerRole);
+            // Sync Mobile Showcase Touch Icons & Compact Pills
+            syncTouchIcons(role);
             const mShowRole = document.getElementById('mShowRole');
             const mShowEnv = document.getElementById('mShowEnv');
             const mShowWalk = document.getElementById('mShowWalk');
             const mShowRot = document.getElementById('mShowRot');
             if (mShowRole) {
               const t = mShowRole.querySelector('.pill-txt');
-              if (t) t.textContent = isGz ? '換：基多拉' : '換：哥吉拉';
+              if (t) t.textContent = isGz ? '換：基多拉' : (isKg ? '換：摩斯拉' : '換：哥吉拉');
             }
             if (mShowEnv) {
               const t = mShowEnv.querySelector('.pill-txt');
@@ -1074,60 +1139,99 @@
             setCooldownVisual(tbtnSkillE, 0);
             setCooldownVisual(tbtnSkillQ, 0);
             setCooldownVisual(tbtnBreath, 0);
-            tbtnForm.classList.toggle('active-form', isGz ? !!gz.anim.overheatMode : !!kg.anim.wingsSpread);
+            if (!isMl) tbtnForm.classList.toggle('active-form', isGz ? !!gz.anim.overheatMode : !!kg.anim.wingsSpread);
             return;
           }
 
-          // Battle & Training Mode HUD
-          hpGz.style.width = ((gz.hp / gz.maxHp) * 100).toFixed(1) + '%';
-          hpKg.style.width = ((kg.hp / kg.maxHp) * 100).toFixed(1) + '%';
-          hpTextGz.textContent = isTraining ? `${Math.ceil(gz.hp)} (不死)` : `${Math.ceil(gz.hp)} / ${gz.maxHp}`;
-          hpTextKg.textContent = isTraining ? `${Math.ceil(kg.hp)} (不死)` : `${Math.ceil(kg.hp)} / ${kg.maxHp}`;
-          stagGz.style.width = Math.min(100, gz.stagger).toFixed(0) + '%';
-          flyKg.style.width = ((kg.anim.flight.energy / kg.anim.flight.maxEnergy) * 100).toFixed(0) + '%';
+          // Dynamic Battle & Training Mode HUD (Left = Player, Right = Opponent!)
+          const formatFighterHUD = (rKey, isLeft) => {
+            const ft = st.fighters[rKey];
+            const a = ft.anim;
+            const nameEl = isLeft ? leftFighterName : rightFighterName;
+            const hpBarEl = isLeft ? hpGz : hpKg;
+            const hpTxtEl = isLeft ? hpTextGz : hpTextKg;
+            const subLblEl = isLeft ? leftSubLabel : rightSubLabel;
+            const subBarEl = isLeft ? stagGz : flyKg;
+            const skillEl = isLeft ? skillInfoGz : skillInfoKg;
+            const stateEl = isLeft ? gzStateTag : kgStateTag;
 
-          const gzE = gz.anim.guard.active ? '架盾中' : (gz.anim.guard.cooldownLeft > 0.05 ? `${gz.anim.guard.cooldownLeft.toFixed(1)}s` : '就緒');
-          const gzQ = gz.anim.tailWhip.active ? '甩尾中' : (gz.anim.tailWhip.cooldownLeft > 0.05 ? `${gz.anim.tailWhip.cooldownLeft.toFixed(1)}s` : '就緒');
-          skillInfoGz.textContent = `E架盾:${gzE} · Q甩尾:${gzQ}`;
+            if (nameEl) nameEl.textContent = ROLE_NAME[rKey] || rKey;
+            hpBarEl.className = rKey === 'godzilla' ? 'hp-fill-gz' : (rKey === 'ghidorah' ? 'hp-fill-kg' : 'hp-fill-ml');
+            hpBarEl.style.width = ((ft.hp / ft.maxHp) * 100).toFixed(1) + '%';
+            hpTxtEl.textContent = isTraining ? `${Math.ceil(ft.hp)} (不死)` : `${Math.ceil(ft.hp)} / ${ft.maxHp}`;
 
-          const kgE = kg.anim.evade.active ? (kg.anim.isInvulnerable() ? '無敵閃避!' : '硬直破綻') : (kg.anim.evade.cooldownLeft > 0.05 ? `${kg.anim.evade.cooldownLeft.toFixed(1)}s` : '就緒');
-          const kgQ = kg.anim.gravWave.active ? '引力場!' : (kg.anim.gravWave.cooldownLeft > 0.05 ? `${kg.anim.gravWave.cooldownLeft.toFixed(1)}s` : '就緒');
-          skillInfoKg.textContent = `E側閃:${kgE} · Q引力:${kgQ}`;
+            // Sub-meter: show 白絲受困值 % if Mothra is in the match & this fighter is facing Mothra (or has silk buildup)!
+            const showSilkMeter = (rKey !== 'mothra' && (role === 'mothra' || oppRole === 'mothra'));
+            if (showSilkMeter) {
+              if (subLblEl) subLblEl.textContent = `受困 ${Math.round(ft.silkTrapMeter || 0)}%`;
+              subBarEl.className = 'silk-fill';
+              subBarEl.style.width = Math.min(100, ft.silkTrapMeter || 0).toFixed(0) + '%';
+            } else if (rKey === 'ghidorah') {
+              if (subLblEl) subLblEl.textContent = '展翅體力';
+              subBarEl.className = 'flight-fill';
+              subBarEl.style.width = ((a.flight.energy / a.flight.maxEnergy) * 100).toFixed(0) + '%';
+            } else if (rKey === 'mothra') {
+              if (subLblEl) subLblEl.textContent = a.silkArmor.buffTimer > 0 ? `護甲 ${a.silkArmor.buffTimer.toFixed(0)}s` : '護甲';
+              subBarEl.className = 'silk-fill';
+              subBarEl.style.width = ((a.silkArmor.buffTimer / a.silkArmor.buffDuration) * 100).toFixed(0) + '%';
+            } else {
+              if (subLblEl) subLblEl.textContent = '暈眩';
+              subBarEl.className = 'stagger-fill';
+              subBarEl.style.width = Math.min(100, ft.stagger).toFixed(0) + '%';
+            }
 
-          const gzWade = gz.anim.waterDepth > 0.15 ? ` 🌊涉水-${Math.round(Math.min(1, gz.anim.waterDepth / 1.75) * 32)}%` : '';
-          const gzForm = (gz.anim.overheatMode ? '🔥 過載灼傷' : '🛡️ 普通防禦') + gzWade;
-          gzStateTag.textContent = gz.anim.freeze.active
-            ? `❄️ 液態氮冰封 (${gz.anim.freeze.timer.toFixed(1)}s)`
-            : gz.anim.gravLift.active
-              ? '🌀 引力浮空掙扎!'
-              : gz.anim.down.active
-                ? (gz.anim.down.fatal ? '戰敗倒地' : '擊倒趴下')
-                : gz.anim.guard.active
-                  ? '🛡️ 雙手護胸衝鋒 (-70%傷·霸體)'
-                  : gz.anim.tailWhip.active
-                    ? '🌪️ 重型水平迴旋甩尾'
-                    : (typeof gz.anim.hasSuperArmor === 'function' && gz.anim.hasSuperArmor())
-                      ? '🛡️ 霸體前衝啃咬'
-                      : gz.anim.jump.airborne ? '躍起' : gz.anim.breath.state !== 'idle' ? '原子吐息' : gzForm;
-          gzStateTag.style.color = gz.anim.freeze.active ? '#8be8ff' : (gz.anim.overheatMode ? '#ff8b52' : '#9ed9ff');
+            if (rKey === 'godzilla') {
+              const eTxt = a.guard.active ? '架盾中' : (a.guard.cooldownLeft > 0.05 ? `${a.guard.cooldownLeft.toFixed(1)}s` : '就緒');
+              const qTxt = a.tailWhip.active ? '甩尾中' : (a.tailWhip.cooldownLeft > 0.05 ? `${a.tailWhip.cooldownLeft.toFixed(1)}s` : '就緒');
+              skillEl.textContent = `E架盾:${eTxt} · Q甩尾:${qTxt}`;
+              skillEl.style.color = '#9ed9ff';
+            } else if (rKey === 'ghidorah') {
+              const eTxt = a.evade.active ? (a.isInvulnerable() ? '無敵閃避!' : '硬直破綻') : (a.evade.cooldownLeft > 0.05 ? `${a.evade.cooldownLeft.toFixed(1)}s` : '就緒');
+              const qTxt = a.gravWave.active ? '引力場!' : (a.gravWave.cooldownLeft > 0.05 ? `${a.gravWave.cooldownLeft.toFixed(1)}s` : '就緒');
+              skillEl.textContent = `E側閃:${eTxt} · Q引力:${qTxt}`;
+              skillEl.style.color = '#ffe484';
+            } else {
+              const eTxt = a.silkArmor.buffTimer > 0.05 ? `護甲${a.silkArmor.buffTimer.toFixed(1)}s` : (a.silkArmor.cooldownLeft > 0.05 ? `${a.silkArmor.cooldownLeft.toFixed(1)}s` : '就緒');
+              const qTxt = a.webShot.cooldownLeft > 0.05 ? `${a.webShot.cooldownLeft.toFixed(1)}s` : '就緒';
+              skillEl.textContent = `E白絲甲:${eTxt} · Q蛛網:${qTxt}`;
+              skillEl.style.color = '#cdeeff';
+            }
 
-          const kgWade = (!kg.anim.flight.airborne && kg.anim.waterDepth > 0.15) ? ` 🌊涉水-${Math.round(Math.min(1, kg.anim.waterDepth / 1.70) * 52)}%` : '';
-          const kgForm = (kg.anim.flight.airborne
-            ? (kg.anim.wingsSpread ? '🦅 展翅滑翔 (+50%速·免水阻)' : '🐾 四足彈躍')
-            : (kg.anim.wingsSpread ? '🦅 展翅空戰' : '🐾 趴地獵殺 (+30%速)')) + kgWade;
-          kgStateTag.textContent = kg.anim.freeze.active
-            ? `❄️ 液態氮冰封 (${kg.anim.freeze.timer.toFixed(1)}s)`
-            : kg.anim.down.active
-              ? (kg.anim.down.fatal ? '戰敗倒地' : '擊倒趴下')
-              : kg.anim.evade.active
-                ? (kg.anim.isInvulnerable() ? '⚡ 高速側閃 (無敵幀!)' : '⚠️ 側閃破綻 (+15%易傷)')
-                : kg.anim.gravWave.active
-                  ? '🌀 藍色引力波場域!'
-                  : kg.anim.bite.active ? '三頭蛇撲撕咬' : kg.anim.beam.state !== 'idle' ? '引力射線' : kgForm;
-          kgStateTag.style.color = kg.anim.freeze.active ? '#8be8ff' : (kg.anim.wingsSpread ? '#ffe484' : '#7ef0b5');
+            // Priority Status Tag (Cocoon -> Web Slow -> Freeze -> Gravity Lift -> Down -> Skills -> Default)
+            if (ft.cocoon && ft.cocoon.active) {
+              stateEl.textContent = `🕸️ 白絲受困掙扎 (${ft.cocoon.timer.toFixed(1)}s)`;
+              stateEl.style.color = '#ffffff';
+            } else if (a.freeze && a.freeze.active) {
+              stateEl.textContent = `❄️ 液態氮冰封 (${a.freeze.timer.toFixed(1)}s)`;
+              stateEl.style.color = '#8be8ff';
+            } else if (a.gravLift && a.gravLift.active) {
+              stateEl.textContent = '🌀 引力浮空掙扎!';
+              stateEl.style.color = '#7ae2ff';
+            } else if (a.down && a.down.active) {
+              stateEl.textContent = a.down.fatal ? '戰敗倒地' : '擊倒趴下';
+              stateEl.style.color = '#ff8a6b';
+            } else if (ft.webSlow && ft.webSlow.timer > 0) {
+              stateEl.textContent = `🕸️ 蛛網緩速 -50% (${ft.webSlow.timer.toFixed(1)}s)`;
+              stateEl.style.color = '#e6f2ff';
+            } else if (rKey === 'godzilla') {
+              const wade = a.waterDepth > 0.15 ? ` 🌊涉水-${Math.round(Math.min(1, a.waterDepth / 1.75) * 32)}%` : '';
+              stateEl.textContent = a.guard.active ? '🛡️ 雙手護胸衝鋒 (-70%傷)' : a.tailWhip.active ? '🌪️ 重型迴旋甩尾' : (a.hasSuperArmor && a.hasSuperArmor()) ? '🛡️ 霸體啃咬' : a.jump.airborne ? '躍起' : a.breath.state !== 'idle' ? '原子吐息' : ((a.overheatMode ? '🔥 過載灼傷' : '🛡️ 普通防禦') + wade);
+              stateEl.style.color = a.overheatMode ? '#ff8b52' : '#9ed9ff';
+            } else if (rKey === 'ghidorah') {
+              const wade = (!a.flight.airborne && a.waterDepth > 0.15) ? ` 🌊涉水-${Math.round(Math.min(1, a.waterDepth / 1.70) * 52)}%` : '';
+              stateEl.textContent = a.evade.active ? (a.isInvulnerable() ? '⚡ 高速側閃' : '⚠️ 側閃破綻') : a.gravWave.active ? '🌀 藍色引力場!' : a.bite.active ? '三頭蛇撲' : a.beam.state !== 'idle' ? '引力射線' : ((a.flight.airborne ? (a.wingsSpread ? '🦅 展翅滑翔' : '🐾 四足彈躍') : (a.wingsSpread ? '🦅 展翅空戰' : '🐾 趴地獵殺')) + wade);
+              stateEl.style.color = a.wingsSpread ? '#ffe484' : '#7ef0b5';
+            } else {
+              const armTxt = a.silkArmor.buffTimer > 0 ? `🛡️ 白絲護甲 +30%防 (${a.silkArmor.buffTimer.toFixed(1)}s)` : '🐛 蠕動待命（搞笑低戰力）';
+              stateEl.textContent = a.ram.active ? '💨 猛力衝撞!' : a.silk.state !== 'idle' ? '🕸️ 快速吐絲 (+20%受困)' : a.webShot.active ? '🕸️ 蜘蛛網彈 (-50%速)' : a.jump.state === 'coil' ? '🌀 壓縮蓄彈!' : a.jump.airborne ? '🚀 前上方彈跳!' : armTxt;
+              stateEl.style.color = a.silkArmor.buffTimer > 0 ? '#ffffff' : '#bfe8ff';
+            }
+          };
 
-          cardGz.classList.toggle('active-role', isGz);
-          cardKg.classList.toggle('active-role', !isGz);
+          formatFighterHUD(role, true);
+          formatFighterHUD(oppRole, false);
+          cardGz.classList.add('active-role');
+          cardKg.classList.remove('active-role');
 
           // Battle Mode Cinema Intro Animation ("1949 銀座" fade in/out -> "FIGHT!" 1.0s impact!)
           const bi = st.battleIntro;
@@ -1163,10 +1267,10 @@
           mouseLeadRing.style.transform = `translate(${st.aim.leadOffsetPx[0].toFixed(1)}px, ${st.aim.leadOffsetPx[1].toFixed(1)}px)`;
           hitMarkerX.style.opacity = st.aim.hitMarker.toFixed(2);
           if (st.aim.breathMode === 'firing') {
-            aimModeBadge.textContent = isGz ? '原子吐息・低速轉向' : '引力射線・低速轉向';
-            aimModeBadge.style.color = '#ffd966';
+            aimModeBadge.textContent = isMl ? '白絲噴射中' : (isGz ? '原子吐息・低速轉向' : '引力射線・低速轉向');
+            aimModeBadge.style.color = isMl ? '#ffffff' : '#ffd966';
           } else if (st.aim.breathMode === 'charging') {
-            aimModeBadge.textContent = '蓄能中・轉向減速';
+            aimModeBadge.textContent = isMl ? '吐絲蓄力' : '蓄能中・轉向減速';
             aimModeBadge.style.color = '#9be6ff';
           } else if (st.aim.lockedOnEnemy) {
             aimModeBadge.textContent = '鎖定目標';
@@ -1178,7 +1282,9 @@
 
           if (st.winner) {
             winBanner.style.display = 'block';
-            winTitle.textContent = st.winner === 'godzilla' ? '哥吉拉 稱霸銀座' : '王者基多拉 君臨東京灣';
+            winTitle.textContent = st.winner === 'godzilla'
+              ? '哥吉拉 稱霸銀座'
+              : (st.winner === 'ghidorah' ? '王者基多拉 君臨東京灣' : '摩斯拉幼蟲 奇蹟逆襲稱霸銀座！');
           } else {
             winBanner.style.display = 'none';
           }
@@ -1187,16 +1293,16 @@
           const showTouch = shouldShowTouchHUD(st);
           touchControls.classList.toggle('visible', showTouch);
           if (showTouch) {
-            syncTouchIcons(st.playerRole);
+            syncTouchIcons(role);
             tbtnLock.classList.toggle('lock-active', !!st.softLockOn);
-            const myAnim = isGz ? gz.anim : kg.anim;
-            const eCd = isGz ? (myAnim.guard ? myAnim.guard.cooldownLeft : 0) : (myAnim.evade ? myAnim.evade.cooldownLeft : 0);
-            const qCd = isGz ? (myAnim.tailWhip ? myAnim.tailWhip.cooldownLeft : 0) : (myAnim.gravWave ? myAnim.gravWave.cooldownLeft : 0);
-            const bCd = isGz ? (myAnim.breath ? myAnim.breath.cooldownLeft : 0) : (myAnim.beam ? myAnim.beam.cooldownLeft : 0);
+            const myAnim = st.fighters[role].anim;
+            const eCd = isMl ? (myAnim.silkArmor ? myAnim.silkArmor.cooldownLeft : 0) : (isGz ? (myAnim.guard ? myAnim.guard.cooldownLeft : 0) : (myAnim.evade ? myAnim.evade.cooldownLeft : 0));
+            const qCd = isMl ? (myAnim.webShot ? myAnim.webShot.cooldownLeft : 0) : (isGz ? (myAnim.tailWhip ? myAnim.tailWhip.cooldownLeft : 0) : (myAnim.gravWave ? myAnim.gravWave.cooldownLeft : 0));
+            const bCd = isMl ? (myAnim.silk ? myAnim.silk.cooldownLeft : 0) : (isGz ? (myAnim.breath ? myAnim.breath.cooldownLeft : 0) : (myAnim.beam ? myAnim.beam.cooldownLeft : 0));
             setCooldownVisual(tbtnSkillE, eCd);
             setCooldownVisual(tbtnSkillQ, qCd);
             setCooldownVisual(tbtnBreath, bCd);
-            tbtnForm.classList.toggle('active-form', isGz ? !!myAnim.overheatMode : !!myAnim.wingsSpread);
+            if (!isMl) tbtnForm.classList.toggle('active-form', isGz ? !!myAnim.overheatMode : !!myAnim.wingsSpread);
           }
         }
       });
@@ -1244,6 +1350,13 @@
       syncScreens(arena.state.gameMode);
       syncPauseOverlay(arena.state.paused, arena.state);
 
+      const syncPickOppBtns = () => {
+        if (btnPickOppAuto) btnPickOppAuto.classList.toggle('active', pendingOpp === 'auto');
+        if (btnPickOppGz) btnPickOppGz.classList.toggle('active', pendingOpp === 'godzilla');
+        if (btnPickOppKg) btnPickOppKg.classList.toggle('active', pendingOpp === 'ghidorah');
+        if (btnPickOppMl) btnPickOppMl.classList.toggle('active', pendingOpp === 'mothra');
+      };
+
       const openCharPicker = (mode) => {
         pendingMode = mode;
         if (mode === 'training') {
@@ -1253,6 +1366,8 @@
         } else {
           pickHeading.textContent = '對戰模式 — 選擇出擊怪獸';
         }
+        if (pickOppRow) pickOppRow.classList.toggle('hidden-el', mode === 'showcase');
+        syncPickOppBtns();
         menuMain.classList.add('hidden-el');
         menuCharPick.classList.remove('hidden-el');
       };
@@ -1260,7 +1375,8 @@
       const startSelected = (role) => {
         arena.audio.unlock();
         if (arena.state.isTouchDevice) tryLockMobileLandscape();
-        arena.enterMode(pendingMode, role);
+        const oppArg = (pendingOpp !== 'auto' && pendingOpp !== role) ? pendingOpp : undefined;
+        arena.enterMode(pendingMode, role, oppArg);
         syncScreens(arena.state.gameMode);
       };
 
@@ -1269,6 +1385,12 @@
       document.getElementById('btnMenuShowcase').onclick = () => openCharPicker('showcase');
       document.getElementById('btnPickGz').onclick = () => startSelected('godzilla');
       document.getElementById('btnPickKg').onclick = () => startSelected('ghidorah');
+      const btnPickMl = document.getElementById('btnPickMl');
+      if (btnPickMl) btnPickMl.onclick = () => startSelected('mothra');
+      if (btnPickOppAuto) btnPickOppAuto.onclick = () => { pendingOpp = 'auto'; syncPickOppBtns(); };
+      if (btnPickOppGz) btnPickOppGz.onclick = () => { pendingOpp = 'godzilla'; syncPickOppBtns(); };
+      if (btnPickOppKg) btnPickOppKg.onclick = () => { pendingOpp = 'ghidorah'; syncPickOppBtns(); };
+      if (btnPickOppMl) btnPickOppMl.onclick = () => { pendingOpp = 'mothra'; syncPickOppBtns(); };
       document.getElementById('btnPickBack').onclick = () => {
         menuCharPick.classList.add('hidden-el');
         menuMain.classList.remove('hidden-el');
@@ -1290,6 +1412,10 @@
       document.getElementById('btnPauseResume').onclick = () => { arena.setPaused(false); canvas.focus(); };
       btnPauseGz.onclick = () => { arena.setPlayerRole('godzilla'); arena.setPaused(false); canvas.focus(); };
       btnPauseKg.onclick = () => { arena.setPlayerRole('ghidorah'); arena.setPaused(false); canvas.focus(); };
+      if (btnPauseMl) btnPauseMl.onclick = () => { arena.setPlayerRole('mothra'); arena.setPaused(false); canvas.focus(); };
+      if (btnOppGz) btnOppGz.onclick = () => { arena.setOpponentRole('godzilla'); arena.setPaused(false); canvas.focus(); };
+      if (btnOppKg) btnOppKg.onclick = () => { arena.setOpponentRole('ghidorah'); arena.setPaused(false); canvas.focus(); };
+      if (btnOppMl) btnOppMl.onclick = () => { arena.setOpponentRole('mothra'); arena.setPaused(false); canvas.focus(); };
       btnPauseTrainAI.onclick = () => {
         arena.setAIEnabled(!arena.state.aiEnabled);
         syncPauseOverlay(arena.state.paused, arena.state);
@@ -1488,6 +1614,7 @@
       // Showcase Mode Studio Controls (PC only; hidden on mobile & hidden in Training Mode)
       btnShowGz.onclick = () => { arena.setPlayerRole('godzilla'); canvas.focus(); };
       btnShowKg.onclick = () => { arena.setPlayerRole('ghidorah'); canvas.focus(); };
+      if (btnShowMl) btnShowMl.onclick = () => { arena.setPlayerRole('mothra'); canvas.focus(); };
       btnShowEnv.onclick = () => { arena.toggleShowcaseEnv(); canvas.focus(); };
       btnCamHero.onclick = () => { arena.setShowcasePreset('hero'); canvas.focus(); };
       btnCamHead.onclick = () => { arena.setShowcasePreset('head'); canvas.focus(); };
@@ -1512,7 +1639,10 @@
       const mShowRoar = document.getElementById('mShowRoar');
       const mShowWalk = document.getElementById('mShowWalk');
       const mShowRot = document.getElementById('mShowRot');
-      if (mShowRole) bindTouchTap(mShowRole, () => arena.setPlayerRole(arena.state.playerRole === 'godzilla' ? 'ghidorah' : 'godzilla'));
+      if (mShowRole) bindTouchTap(mShowRole, () => {
+        const cur = arena.state.playerRole;
+        arena.setPlayerRole(cur === 'godzilla' ? 'ghidorah' : (cur === 'ghidorah' ? 'mothra' : 'godzilla'));
+      });
       if (mShowEnv) bindTouchTap(mShowEnv, () => arena.toggleShowcaseEnv());
       if (mShowRoar) bindTouchTap(mShowRoar, () => arena.triggerPlayerRoar());
       if (mShowWalk) bindTouchTap(mShowWalk, () => arena.toggleShowcaseWalk());

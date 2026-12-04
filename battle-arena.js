@@ -388,6 +388,10 @@
       }
     }
     playRoar(role) {
+      if (role === 'mothra') {
+        this.playMothraRoar();
+        return;
+      }
       const isKg = (role === 'ghidorah');
       const key = isKg ? 'kg_roar' : 'gz_roar';
       // Synced to skyward roar animation duration (GZ 2.45s / KG 2.65s); KG keeps +10% volume boost!
@@ -396,6 +400,106 @@
         maxDur: isKg ? 2.75 : 2.60,
         fadeOut: 0.28
       });
+    }
+    playMothraRoar() {
+      if (!this.ensure()) return;
+      const ctx = this.ctx, now = ctx.currentTime;
+      const freqs = [1180, 1780];
+      for (let i = 0; i < freqs.length; i++) {
+        const osc = ctx.createOscillator(), lfo = ctx.createOscillator(), lfoG = ctx.createGain(), g = ctx.createGain();
+        osc.type = i === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freqs[i] * 0.86, now);
+        osc.frequency.exponentialRampToValueAtTime(freqs[i] * 1.16, now + 0.28);
+        osc.frequency.exponentialRampToValueAtTime(freqs[i] * 0.92, now + 1.15);
+        osc.frequency.exponentialRampToValueAtTime(freqs[i] * 0.64, now + 1.75);
+        lfo.frequency.setValueAtTime(16.0, now);
+        lfoG.gain.setValueAtTime(freqs[i] * 0.065, now);
+        lfo.connect(lfoG); lfoG.connect(osc.frequency);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(i === 0 ? 0.26 : 0.14, now + 0.08);
+        g.gain.setValueAtTime(i === 0 ? 0.22 : 0.12, now + 1.10);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 1.78);
+        osc.connect(g); g.connect(this.sfxOut || ctx.destination);
+        osc.start(now); lfo.start(now);
+        osc.stop(now + 1.82); lfo.stop(now + 1.82);
+      }
+    }
+    playSilkSpray() {
+      if (!this.ensure()) return;
+      const ctx = this.ctx, now = ctx.currentTime;
+      if (!this._silkNoiseBuf) {
+        const bLen = Math.floor(ctx.sampleRate * 0.40);
+        const buf = ctx.createBuffer(1, bLen, ctx.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < bLen; i++) ch[i] = (Math.random() * 2 - 1) * Math.sin((i / bLen) * Math.PI);
+        this._silkNoiseBuf = buf;
+      }
+      const dur = 0.36;
+      const ns = ctx.createBufferSource(); ns.buffer = this._silkNoiseBuf;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.setValueAtTime(2.8, now);
+      bp.frequency.setValueAtTime(2600, now);
+      bp.frequency.exponentialRampToValueAtTime(1250, now + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.28, now + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      ns.connect(bp); bp.connect(g); g.connect(this.sfxOut || ctx.destination);
+      ns.start(now);
+    }
+    playWebShot() {
+      if (!this.ensure()) return;
+      const ctx = this.ctx, now = ctx.currentTime;
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(1480, now + 0.12);
+      osc.frequency.exponentialRampToValueAtTime(280, now + 0.34);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.28, now + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+      osc.connect(g); g.connect(this.sfxOut || ctx.destination);
+      osc.start(now); osc.stop(now + 0.38);
+      this.playSilkSpray();
+    }
+    playCocoonWrap() {
+      if (!this.ensure()) return;
+      const ctx = this.ctx, now = ctx.currentTime;
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(85, now + 0.42);
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(920, now);
+      g.gain.setValueAtTime(0.26, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+      osc.connect(lp); lp.connect(g); g.connect(this.sfxOut || ctx.destination);
+      osc.start(now); osc.stop(now + 0.48);
+      this.playSilkSpray();
+    }
+    playMothraJump() {
+      if (!this.ensure()) return;
+      const ctx = this.ctx, now = ctx.currentTime;
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(145, now);
+      osc.frequency.exponentialRampToValueAtTime(480, now + 0.22);
+      osc.frequency.exponentialRampToValueAtTime(210, now + 0.36);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.32, now + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+      osc.connect(g); g.connect(this.sfxOut || ctx.destination);
+      osc.start(now); osc.stop(now + 0.40);
+    }
+    playMothraRam() {
+      if (!this.ensure()) return;
+      const ctx = this.ctx, now = ctx.currentTime;
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.exponentialRampToValueAtTime(72, now + 0.26);
+      g.gain.setValueAtTime(0.34, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.connect(g); g.connect(this.sfxOut || ctx.destination);
+      osc.start(now); osc.stop(now + 0.30);
     }
     unlock() {
       this.unlocked = true;
@@ -1377,6 +1481,225 @@
     outColor = vec4(pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
   }`;
 
+  // 3b. Mothra Larva 16-Bone Skinned Shader (Chestnut Chitin + Smooth Craters + Silk Armor Sheen + Shadow Pass)
+  const ML_VS = `#version 300 es
+  precision highp float;
+  precision highp int;
+  layout(location = 0) in vec3 aPosition;
+  layout(location = 1) in vec3 aNormal;
+  layout(location = 2) in vec3 aMatData;
+  layout(location = 3) in vec4 aJoints;
+  layout(location = 4) in vec4 aWeights;
+  uniform mat4 uViewProj;
+  uniform mat4 uBones[16];
+  uniform int uShadowPass;
+  uniform float uShadowY;
+  uniform vec3 uSunDir;
+  out vec3 vWorldPos;
+  out vec3 vWorldNormal;
+  out vec3 vRestPos;
+  out vec3 vMatData;
+  out mat3 vSkinRot;
+  void main() {
+    int j0 = int(aJoints.x + 0.5), j1 = int(aJoints.y + 0.5);
+    mat4 sm = uBones[j0] * aWeights.x + uBones[j1] * aWeights.y;
+    vec4 wp = sm * vec4(aPosition, 1.0);
+    if (uShadowPass == 1) {
+      float t = max(0.0, wp.y - uShadowY) / max(0.28, uSunDir.y);
+      vec3 sp = wp.xyz - uSunDir * t;
+      sp.y = uShadowY;
+      gl_Position = uViewProj * vec4(sp, 1.0);
+      vWorldPos = sp; vWorldNormal = vec3(0.0, 1.0, 0.0); vRestPos = aPosition; vMatData = aMatData; vSkinRot = mat3(1.0);
+      return;
+    }
+    vSkinRot = mat3(sm);
+    vWorldPos = wp.xyz;
+    vWorldNormal = normalize(vSkinRot * aNormal);
+    vRestPos = aPosition;
+    vMatData = aMatData;
+    gl_Position = uViewProj * wp;
+  }`;
+
+  const ML_FS = `#version 300 es
+  precision highp float;
+  precision highp int;
+  in vec3 vWorldPos;
+  in vec3 vWorldNormal;
+  in vec3 vRestPos;
+  in vec3 vMatData;
+  in mat3 vSkinRot;
+  uniform int uShadowPass;
+  uniform vec3 uCamPos;
+  uniform vec3 uSunDir;
+  uniform float uTime;
+  uniform float uSilkPower;
+  uniform float uSilkArmorGlow;
+  uniform float uHitFlash;
+  uniform float uFreezeLevel;
+  uniform int uStudioMode;
+  out vec4 outColor;
+
+  float hash31(vec3 p) {
+    p = fract(p * 0.3183099 + 0.1); p *= 17.0;
+    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+  }
+  float noise3(vec3 p) {
+    vec3 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float n000 = hash31(i + vec3(0,0,0)), n100 = hash31(i + vec3(1,0,0));
+    float n010 = hash31(i + vec3(0,1,0)), n110 = hash31(i + vec3(1,1,0));
+    float n001 = hash31(i + vec3(0,0,1)), n101 = hash31(i + vec3(1,0,1));
+    float n011 = hash31(i + vec3(0,1,1)), n111 = hash31(i + vec3(1,1,1));
+    return mix(mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
+               mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y), f.z);
+  }
+  float fbm3(vec3 p) {
+    float v = 0.0, a = 0.5;
+    for (int i = 0; i < 2; i++) {
+      v += a * noise3(p);
+      p = p * 2.13 + vec3(1.7, 3.1, 2.3);
+      a *= 0.5;
+    }
+    return v;
+  }
+  float dotSpot(vec2 p, vec2 c, float r) {
+    return 1.0 - smoothstep(r * 0.55, r, length(p - c));
+  }
+
+  void main() {
+    if (uShadowPass == 1) {
+      outColor = vec4(0.03, 0.03, 0.04, uStudioMode == 1 ? 0.34 : 0.50);
+      return;
+    }
+    float matId = vMatData.x, p1 = vMatData.y, ao = vMatData.z;
+    vec3 geomN = normalize(gl_FrontFacing ? vWorldNormal : -vWorldNormal);
+    vec3 N = geomN;
+  #ifdef MOBILE_GPU
+    // Zero-hash mobile fast path (saves 16+ 3D hash lookups per pixel on phone GPUs!)
+    float grain = 0.5 + 0.5 * sin(vRestPos.x * 22.0 + vRestPos.z * 19.0) * cos(vRestPos.y * 27.0);
+    float microStriation = sin(vRestPos.y * 54.0 + grain * 3.2) * 0.5 + 0.5;
+  #else
+    float grain = fbm3(vRestPos * 19.0);
+    float microStriation = sin(vRestPos.y * 56.0 + grain * 4.2) * 0.5 + 0.5;
+  #endif
+  #ifndef MOBILE_GPU
+    if (matId < 1.5 || matId > 3.5) {
+      float eps = 0.015;
+      float gx = noise3((vRestPos + vec3(eps,0,0)) * 28.0) - noise3((vRestPos - vec3(eps,0,0)) * 28.0);
+      float gy = noise3((vRestPos + vec3(0,eps,0)) * 28.0) - noise3((vRestPos - vec3(0,eps,0)) * 28.0);
+      float gz = noise3((vRestPos + vec3(0,0,eps)) * 28.0) - noise3((vRestPos - vec3(0,0,eps)) * 28.0);
+      vec3 gWorld = vSkinRot * vec3(gx, gy, gz);
+      gWorld -= geomN * dot(gWorld, geomN);
+      N = normalize(geomN + gWorld * (matId < 0.5 ? 0.13 : 0.08));
+    } else if (matId > 1.5 && matId < 2.5) {
+      float isMandible = step(0.0, vRestPos.z);
+      float ribCoord = mix(vRestPos.z * 78.0 + vRestPos.y * 42.0, vRestPos.y * 165.0, isMandible);
+      vec3 gWorld = vSkinRot * vec3(0.0, cos(ribCoord) * 0.25, 0.0);
+      gWorld -= geomN * dot(gWorld, geomN);
+      N = normalize(geomN + gWorld);
+    }
+  #endif
+
+    vec3 albedo = vec3(0.18, 0.085, 0.050);
+    float specPower = 18.0;
+    float specScale = 0.16;
+    vec3 emissive = vec3(0.0);
+
+    if (matId < 0.5) {
+      vec3 lightBrown  = vec3(0.245, 0.118, 0.068);
+      vec3 midBrown    = vec3(0.128, 0.056, 0.032);
+      vec3 creaseDark  = vec3(0.011, 0.005, 0.003);
+      vec3 socketUmber = vec3(0.026, 0.011, 0.007);
+      float skinVar = mix(0.86, 1.12, grain * 0.65 + microStriation * 0.35);
+      vec3 baseCol = mix(midBrown, lightBrown, smoothstep(0.10, 0.88, clamp(vRestPos.y / 0.92, 0.0, 1.0) * 0.72 + grain * 0.28)) * skinVar;
+      float creaseMix = smoothstep(0.12, 0.78, ao);
+      albedo = mix(creaseDark, baseCol, creaseMix);
+      if (vRestPos.z > 1.50) {
+        float ax = abs(vRestPos.x);
+        float dC = length(vec2(vRestPos.x / 0.145, (vRestPos.z - 1.84) / 0.120));
+        float dS = length(vec2((ax - 0.235) / 0.092, (vRestPos.z - 1.90) / 0.086));
+        float craterMask = max(1.0 - smoothstep(0.45, 1.04, dC), 1.0 - smoothstep(0.45, 1.04, dS)) * smoothstep(0.42, 0.62, vRestPos.y);
+        float eU = (vRestPos.z - 1.94) * 0.86 + (vRestPos.y - 0.365) * 0.50;
+        float eV = -(vRestPos.z - 1.94) * 0.50 + (vRestPos.y - 0.365) * 0.86;
+        float eyeDist = length(vec2(eU / 0.155, eV / 0.125));
+        float eyeMask = (1.0 - smoothstep(0.42, 1.04, eyeDist)) * smoothstep(0.12, 0.22, ax) * smoothstep(0.10, 0.20, vRestPos.y);
+        float smoothSocket = clamp(max(max(craterMask, eyeMask), p1 * 0.65), 0.0, 1.0);
+        albedo = mix(albedo, socketUmber * (0.85 + 0.25 * grain), smoothSocket * 0.90);
+        if (vRestPos.y > 0.50 && vRestPos.z > 1.54 && vRestPos.z < 1.98) {
+          vec2 fp = vec2(ax, vRestPos.z);
+          float fr = 0.0;
+          fr = max(fr, dotSpot(fp, vec2(0.16, 1.66), 0.024));
+          fr = max(fr, dotSpot(fp, vec2(0.24, 1.71), 0.020));
+          fr = max(fr, dotSpot(fp, vec2(0.08, 1.62), 0.017));
+          fr = max(fr, dotSpot(fp, vec2(0.29, 1.77), 0.018));
+          fr = max(fr, dotSpot(fp, vec2(0.19, 1.75), 0.015));
+          fr = max(fr, dotSpot(fp, vec2(0.05, 1.70), 0.013));
+          fr = max(fr, dotSpot(fp, vec2(0.32, 1.68), 0.015));
+          albedo = mix(albedo, vec3(0.022, 0.010, 0.006), fr * 0.82 * (1.0 - craterMask));
+        }
+      }
+      specPower = 16.0;
+      specScale = mix(0.04, 0.16, creaseMix);
+    } else if (matId < 2.5) {
+      float isMandible = step(0.0, vRestPos.z);
+      float ribCoord = mix(vRestPos.z * 78.0 + vRestPos.y * 42.0, vRestPos.y * 165.0, isMandible);
+      float ribShade = 0.5 + 0.5 * sin(ribCoord);
+      float centerSeam = isMandible * exp(-pow(vRestPos.x / 0.013, 2.0));
+      albedo = mix(vec3(0.005, 0.005, 0.006), vec3(0.024, 0.022, 0.022), ribShade * 0.72) * (1.0 - 0.65 * centerSeam) * ao;
+      specPower = 96.0;
+      specScale = 0.85;
+    } else if (matId < 3.5) {
+      vec3 V = normalize(uCamPos - vWorldPos);
+      float ndv = abs(dot(N, V));
+      albedo = mix(vec3(0.012, 0.030, 0.050), mix(vec3(0.08, 0.48, 0.78), vec3(0.55, 0.94, 1.00), smoothstep(0.38, 0.88, ndv)), smoothstep(0.18, 0.42, ndv));
+      emissive = vec3(0.24, 0.72, 0.98) * (0.85 + 0.65 * uSilkPower) * smoothstep(0.26, 0.88, ndv);
+      specPower = 180.0;
+      specScale = 1.60;
+    } else {
+      albedo = mix(vec3(0.085, 0.038, 0.022), vec3(0.215, 0.102, 0.058), smoothstep(0.18, 0.90, grain * 0.45 + ao * 0.55)) * mix(0.95, 1.06, p1);
+      specPower = 20.0;
+      specScale = 0.16;
+    }
+
+    // E Skill: 10-Second Shimmering White Silk Armor Strands (+30% DEF visual coating!)
+    if (uSilkArmorGlow > 0.02 && matId < 2.5) {
+      float band1 = pow(0.5 + 0.5 * sin(vRestPos.z * 26.0 + vRestPos.y * 18.0 + sin(vRestPos.x * 12.0)), 6.0);
+      float band2 = pow(0.5 + 0.5 * sin(vRestPos.z * 22.0 - vRestPos.y * 20.0 + 1.8), 6.0);
+      float silkWeb = clamp(max(band1, band2) * 1.15, 0.0, 1.0) * uSilkArmorGlow;
+      albedo = mix(albedo, vec3(0.76, 0.80, 0.86), silkWeb * 0.78);
+      emissive += vec3(0.16, 0.20, 0.24) * (silkWeb * 0.65 + uSilkArmorGlow * 0.12);
+      specScale = max(specScale, 0.45 * uSilkArmorGlow);
+    }
+
+    vec3 V = normalize(uCamPos - vWorldPos);
+    vec3 L = normalize(uSunDir);
+    vec3 H = normalize(L + V);
+    float diff = max(dot(N, L), 0.0);
+    float wrapDiff = clamp((dot(N, L) + 0.28) / 1.28, 0.0, 1.0);
+    float spec = pow(max(dot(N, H), 0.0), specPower) * specScale;
+    float hemi = 0.5 + 0.5 * N.y;
+    vec3 amb = (uStudioMode == 1
+      ? mix(vec3(0.14, 0.12, 0.11), vec3(0.38, 0.39, 0.41), hemi)
+      : mix(vec3(0.12, 0.11, 0.11), vec3(0.30, 0.32, 0.35), hemi)) * (0.38 + 0.62 * ao);
+    float fres = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+    vec3 col = albedo * (amb + vec3(1.10, 1.03, 0.96) * (diff * 0.82 + wrapDiff * 0.22))
+             + vec3(1.0, 0.97, 0.94) * spec * (0.35 + 0.65 * ao)
+             + vec3(0.32, 0.30, 0.28) * fres * 0.18 * ao + emissive;
+
+    if (uFreezeLevel > 0.01) {
+      vec3 iceCol = mix(vec3(0.42, 0.78, 0.98), vec3(0.84, 0.96, 1.0), fres);
+      col = mix(col, iceCol, uFreezeLevel * 0.65) + vec3(0.14, 0.35, 0.52) * fres * uFreezeLevel;
+    }
+    col = mix(col, vec3(1.35, 1.28, 1.22), clamp(uHitFlash * 0.42, 0.0, 0.55));
+    if (uStudioMode == 0) {
+      float dCam = length(uCamPos - vWorldPos);
+      float fog = clamp(1.0 - exp(-dCam * 0.0085), 0.0, 0.55);
+      col = mix(col, vec3(0.34, 0.36, 0.38), fog);
+    }
+    col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+    outColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+  }`;
+
   // 4. 1949 War-Torn Ginza High-Detail Procedural Architecture & Seawall Shader
   const ENV_VS = `#version 300 es
   precision highp float;
@@ -1929,6 +2252,19 @@
       float amp = isAura ? 1.48 : 0.86;
       pos.x += jagX * env * amp;
       pos.y += jagY * env * amp;
+    } else if (mode > 13.5 && mode < 15.5) {
+      // Gentle organic ribbon ripple along Mothra's braided silk stream
+      float z = aUVMode.y;
+      float env = sin(clamp(z, 0.0, 1.0) * 3.14159);
+      pos.x += sin(z * 16.0 - uTime * 28.0 + uSeed) * 0.055 * env;
+      pos.y += cos(z * 14.0 - uTime * 24.0 + uSeed * 1.4) * 0.045 * env;
+    } else if (mode > 16.5) {
+      // Organic struggling tension bulges on the 3D woven silk cocoon shell!
+      float h = aUVMode.y;
+      float ang = aUVMode.x * 6.28318;
+      float throb = sin(uTime * 22.0 + h * 9.0 + ang * 2.0) * 0.045 + cos(uTime * 15.0 - ang * 3.0) * 0.032;
+      float env = sin(clamp(h, 0.0, 1.0) * 3.14159);
+      pos.xz *= (1.0 + throb * env);
     }
     vUVMode = aUVMode;
     vLocalPos = aPosition;
@@ -2014,7 +2350,7 @@
       float flk = 0.90 + 0.20 * sin(v * 52.0 - uTime * 78.0);
       float fe = smoothstep(0.0, 0.03, v) * smoothstep(1.0, 0.90, v);
       outColor = vec4(vec3(0.76, 0.96, 1.0) * flk * uPower * 2.1 * fe, fe);
-    } else {
+    } else if (mode < 13.5) {
       // 13: Electric-Blue Gravity Lightning Crackling Helical Aura!
       float b1 = pow(0.5 + 0.5 * sin(u * 12.566 + v * 38.0 - uTime * 64.0), 2.8);
       float b2 = pow(0.5 + 0.5 * cos(u * 18.85 - v * 30.0 - uTime * 52.0), 3.6);
@@ -2022,6 +2358,75 @@
       float a = (0.32 + 0.68 * max(b1, b2)) * fe * uPower;
       vec3 col = mix(vec3(0.06, 0.48, 1.0), vec3(0.45, 0.92, 1.0), b1) * 1.75;
       outColor = vec4(col * a, a);
+    } else if (mode < 14.5) {
+      // 14: Mothra Larva Braided Pearly-White Multi-Strand Silk Jet & Anchor Tethers
+      float twist1 = pow(0.5 + 0.5 * sin(u * 18.85 + v * 26.0 - uTime * 42.0 + uSeed), 2.2);
+      float twist2 = pow(0.5 + 0.5 * sin(u * 25.13 - v * 22.0 - uTime * 36.0 + uSeed * 1.7), 3.0);
+      float strands = 0.42 + 0.58 * max(twist1, twist2);
+      float fe = smoothstep(0.0, 0.04, v) * smoothstep(1.0, 0.90, v);
+      vec3 col = mix(vec3(0.82, 0.87, 0.94), vec3(1.0, 0.99, 0.97), max(twist1, twist2));
+      float a = clamp(strands * uPower * fe, 0.0, 0.96);
+      outColor = vec4(col, a);
+    } else if (mode < 15.5) {
+      // 15: Mothra Larva Delicate Gossamer Silk Outer Filaments
+      float fil = pow(0.5 + 0.5 * sin(u * 31.41 + v * 18.0 - uTime * 38.0 + uSeed), 4.0);
+      float fe = smoothstep(0.0, 0.07, v) * smoothstep(1.0, 0.82, v);
+      float a = (0.14 + 0.58 * fil) * uPower * fe * 0.52;
+      outColor = vec4(vec3(0.90, 0.94, 0.99), a);
+    } else if (mode < 16.5) {
+      // 16: Refined Organic 12-Spoke Catenary-Scalloped Spiderweb (Q Slow Skill — delicate silky threads & dew knots!)
+      vec2 p = vec2(u, v) * 2.0 - 1.0;
+      float r = length(p);
+      if (r > 1.0) discard;
+      float ang = atan(p.y, p.x) + uTime * 2.4 + uSeed;
+      float sector = ang * 6.0;
+      float spokeRaw = abs(sin(sector));
+      float spokeWidth = mix(0.055, 0.022, r);
+      float spokes = smoothstep(spokeWidth, spokeWidth * 0.25, spokeRaw) * smoothstep(1.0, 0.78, r);
+      float catSag = 0.058 * pow(abs(sin(sector)), 1.55) * smoothstep(0.10, 0.45, r);
+      float rWarped = r + catSag;
+      float spiralFreq = 5.4;
+      float ringDist = abs(fract(rWarped * spiralFreq) - 0.5) * 2.0;
+      float rings = smoothstep(0.16, 0.03, ringDist) * smoothstep(0.10, 0.18, r) * smoothstep(0.94, 0.76, rWarped);
+      float knots = spokes * rings * 1.4;
+      float outerWisp = smoothstep(0.98, 0.72, r) * smoothstep(0.55, 0.85, r) * pow(0.5 + 0.5 * sin(ang * 12.0 + r * 14.0), 4.0) * 0.35;
+      float hub = smoothstep(0.14, 0.02, r) * 0.55;
+      float web = clamp(max(max(spokes * 0.92, rings * 0.88), max(hub, outerWisp)) + knots * 0.35, 0.0, 1.0);
+      float a = clamp(web * uPower, 0.0, 0.96);
+      if (a < 0.03) discard;
+      float sheen = 0.78 + 0.22 * sin(p.x * 9.0 + p.y * 7.0 - uTime * 3.0);
+      vec3 col = mix(vec3(0.76, 0.83, 0.92), vec3(1.0, 0.995, 0.98), clamp(web * sheen + knots * 0.45, 0.0, 1.0));
+      outColor = vec4(col, a);
+    } else {
+      // 17: High-Detail Tight-Hugging Multi-Layer Woven 3D Silk Cocoon (MOBILE_GPU streamlined path!)
+      vec3 fn = normalize(cross(dFdx(vLocalPos), dFdy(vLocalPos)));
+      float ang = u * 6.283185;
+      float w1 = pow(0.5 + 0.5 * sin(ang * 2.0 + v * 36.0 + sin(v * 8.0 + uSeed) * 1.1), 5.2);
+      float w2 = pow(0.5 + 0.5 * sin(ang * 3.0 - v * 32.0 + 1.4 + cos(ang * 2.0) * 0.9), 4.8);
+    #ifdef MOBILE_GPU
+      float weave = clamp(w1 * 0.92 + w2 * 0.92, 0.0, 1.0);
+      float microStrands = 0.5;
+    #else
+      float w3 = pow(0.5 + 0.5 * sin(ang * 5.0 + v * 18.0 + uSeed * 2.1), 5.6);
+      float w4 = pow(0.5 + 0.5 * sin(ang * 1.0 - v * 52.0 + sin(ang * 3.0) * 0.8), 4.4);
+      float microStrands = pow(0.5 + 0.5 * sin(ang * 16.0 + v * 96.0 + sin(v * 20.0) * 2.0), 3.0);
+      float weave = clamp(w1 * 0.85 + w2 * 0.85 + w3 * 0.65 + w4 * 0.58 + microStrands * 0.16, 0.0, 1.0);
+    #endif
+      float topBotFade = smoothstep(0.0, 0.12, v) * smoothstep(1.0, 0.84, v);
+      float rimWave = smoothstep(0.02, 0.14, v + 0.05 * sin(ang * 5.0 + uSeed)) * smoothstep(0.98, 0.80, v + 0.06 * cos(ang * 4.0 - uSeed));
+      float baseVeil = 0.05 * topBotFade * smoothstep(0.05, 0.35, weave);
+      float strandMask = smoothstep(0.22, 0.56, weave) * rimWave;
+      float alpha = clamp((baseVeil + strandMask * 0.92) * uPower, 0.0, 0.96);
+      if (alpha < 0.05) discard;
+      vec3 sunD = normalize(vec3(-0.45, 0.75, 0.48));
+      float diff = clamp(dot(fn, sunD) * 0.5 + 0.5, 0.0, 1.0);
+      float ridgeSpec = pow(clamp(weave, 0.0, 1.0), 2.2) * (0.70 + 0.30 * microStrands);
+      vec3 shadowSilk = vec3(0.56, 0.62, 0.70);
+      vec3 litSilk    = vec3(0.96, 0.97, 0.99);
+      vec3 pearlHigh  = vec3(1.00, 0.995, 0.98);
+      vec3 col = mix(shadowSilk, litSilk, diff * 0.68 + ridgeSpec * 0.32);
+      col = mix(col, pearlHigh, pow(ridgeSpec, 1.8) * 0.58);
+      outColor = vec4(col, alpha);
     }
   }`;
 
@@ -2385,6 +2790,7 @@
     opts = opts || {};
     const GzEngine = opts.GodzillaEngine || window.GodzillaEngine;
     const KgEngine = opts.GhidorahEngine || window.GhidorahEngine;
+    const MlEngine = opts.MothraLarvaModel || window.MothraLarvaModel;
     const EnvEngine = opts.Ginza1949Env || window.Ginza1949Env;
 
     const isTouchDevice = (typeof window !== 'undefined') && (
@@ -2410,9 +2816,10 @@
     const progSky = createProg(gl, SKY_VS, mobFS(SKY_FS));
     const progGz = createProg(gl, GZ_VS, mobFS(GZ_FS));
     const progKg = createProg(gl, KG_VS, mobFS(KG_FS));
+    const progMl = MlEngine ? createProg(gl, ML_VS, mobFS(ML_FS)) : null;
     const progEnv = createProg(gl, ENV_VS, ENV_FS);
     const progWater = createProg(gl, WATER_VS, mobFS(WATER_FS));
-    const progVfx = createProg(gl, VFX_VS, VFX_FS);
+    const progVfx = createProg(gl, VFX_VS, mobFS(VFX_FS));
     const progInstPart = createProg(gl, INST_PART_VS, INST_PART_FS);
     const progInstRock = createProg(gl, INST_ROCK_VS, INST_ROCK_FS);
     const progStudioFloor = createProg(gl, STUDIO_FLOOR_VS, STUDIO_FLOOR_FS);
@@ -2428,6 +2835,7 @@
     const uEnv = cacheUniforms(progEnv, ['uViewProj', 'uCamPos', 'uSunDir', 'uTime', 'uGzBeamPwr', 'uGzMuzzle', 'uGzHit', 'uKgBeamPwr', 'uKgHit0', 'uKgHit1', 'uKgHit2']);
     const uGz  = cacheUniforms(progGz,  ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uCamPos', 'uSunDir', 'uTime', 'uDorsalProgress', 'uDorsalIntensity', 'uMouthGlow', 'uBeamPower', 'uChestEmber', 'uHitFlash', 'uFreezeLevel', 'uGuardGlow', 'uStudioMode', 'uMuzzlePos', 'uChestPos']);
     const uKg  = cacheUniforms(progKg,  ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uCamPos', 'uSunDir', 'uTime', 'uNeckProgress', 'uNeckIntensity', 'uMouthGlow', 'uBeamPower', 'uResidualSpark', 'uHitFlash', 'uFreezeLevel', 'uEvadeGlow', 'uBlueGravGlow', 'uStudioMode', 'uMuzzle0', 'uMuzzle1', 'uMuzzle2']);
+    const uMl  = progMl ? cacheUniforms(progMl, ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uCamPos', 'uSunDir', 'uTime', 'uSilkPower', 'uSilkArmorGlow', 'uHitFlash', 'uFreezeLevel', 'uStudioMode']) : null;
     const uWat = cacheUniforms(progWater, ['uViewProj', 'uCamPos', 'uSunDir', 'uTime', 'uGzPos', 'uGzVel', 'uKgPos', 'uKgVel', 'uRipples[0]', 'uGzBeamPwr', 'uGzHit', 'uKgBeamPwr', 'uKgHit0']);
     const uVfx = cacheUniforms(progVfx, ['uViewProj', 'uModel', 'uTime', 'uSeed', 'uPower', 'uTint']);
     const uIP  = cacheUniforms(progInstPart, ['uViewProj', 'uCamRight', 'uCamUp', 'uTime']);
@@ -2457,6 +2865,10 @@
     const kgData = KgEngine.buildGhidorahGeometry();
     const kgAnim = new KgEngine.GhidorahAnimator(kgData.skeleton);
 
+    const mlData = MlEngine ? MlEngine.buildMothraLarvaGeometry({ lowPoly: isTouchDevice }) : null;
+    const mlAnim = mlData ? new MlEngine.MothraLarvaAnimator(mlData.skeleton) : null;
+    if (mlAnim) mlAnim.worldScale = 1.25;
+
     const uploadSkinnedMesh = (mesh) => {
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
@@ -2485,6 +2897,7 @@
 
     const gzGL = uploadSkinnedMesh(gzData.mesh);
     const kgGL = uploadSkinnedMesh(kgData.mesh);
+    const mlGL = mlData ? uploadSkinnedMesh(mlData.mesh) : null;
 
     // Build 1949 Bombed-Out Ginza & Tokyo Bay Environment
     const env = EnvEngine.buildGinza1949Environment();
@@ -2588,6 +3001,43 @@
     const kgBlueBoltAura = buildBeamCyl(0.165, 0.30, 12, 26, 13.0);
     const kgBlueArcCore = buildBeamCyl(0.032, 0.032, 8, 14, 12.0);
     const kgBlueArcAura = buildBeamCyl(0.085, 0.085, 8, 14, 13.0);
+    const silkCoreCyl = buildBeamCyl(0.045, 0.125, 10, 16, 14.0);
+    const silkAuraCyl = buildBeamCyl(0.095, 0.245, 10, 16, 15.0);
+    const silkTetherCore = buildBeamCyl(0.022, 0.036, 6, 8, 14.0);
+    const silkTetherAura = buildBeamCyl(0.046, 0.072, 6, 8, 15.0);
+
+    // Smooth Curved Organic 3D Woven Silk Cocoon Shell VAO (24x18 mesh, mode 17 -> 1 draw call!)
+    const vaoCocoon = (() => {
+      const p = [], uvm = [], idx = [];
+      const radS = 24, hS = 18;
+      for (let i = 0; i <= hS; i++) {
+        const v = i / hS;
+        const bulge = 0.58 + 0.46 * Math.sin(v * Math.PI) + 0.06 * Math.sin(v * Math.PI * 3.0);
+        for (let j = 0; j <= radS; j++) {
+          const u = j / radS, th = u * Math.PI * 2;
+          const organic = 1.0 + 0.045 * Math.sin(th * 3.0 + v * 5.0) + 0.03 * Math.cos(th * 5.0 - v * 4.0);
+          const rr = bulge * organic;
+          p.push(Math.cos(th) * rr, v, Math.sin(th) * rr);
+          uvm.push(u, v, 17.0);
+        }
+      }
+      const row = radS + 1;
+      for (let i = 0; i < hS; i++) {
+        for (let j = 0; j < radS; j++) {
+          const a = i * row + j, b = a + 1, c = a + row + 1, d = a + row;
+          idx.push(a, b, c, a, c, d);
+        }
+      }
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      const bp = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bp); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(p), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      const bu = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bu); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(uvm), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+      const bi = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bi); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      return { vao, count: idx.length };
+    })();
 
     const buildQuadVao = (modeVal) => {
       const vao = gl.createVertexArray();
@@ -2607,6 +3057,7 @@
     const vaoRing = buildQuadVao(3.0);
     const vaoSpark = buildQuadVao(4.0);
     const vaoScorch = buildQuadVao(6.0);
+    const vaoWeb = buildQuadVao(16.0);
 
     // Build Hardware-Instanced Particle VAO (renders up to 1,280 particles in 2 draw calls!)
     const MAX_INST_PARTS = 1280;
@@ -2680,7 +3131,8 @@
       showCrosshair: false, // Hidden by default for clean G -1.0 cinema look; optional toggle in ESC menu!
       softLockOn: isTouchDevice, // Default ON on mobile/touch: soft-tracks foe for melee, yields to manual aim during Breath/Beam!
       isTouchDevice,
-      playerRole: opts.initialRole || 'godzilla', // 'godzilla' | 'ghidorah'
+      playerRole: opts.initialRole || 'godzilla', // 'godzilla' | 'ghidorah' | 'mothra'
+      opponentRole: opts.initialRole === 'ghidorah' ? 'godzilla' : (opts.initialRole === 'mothra' ? 'godzilla' : 'ghidorah'),
       aiEnabled: opts.aiEnabled !== undefined ? opts.aiEnabled : true,
       cameraMode: opts.cameraMode || 'follow', // 'follow' | 'free' | 'cinematic'
       winner: null,
@@ -2701,6 +3153,9 @@
           stagger: 0,
           hitFlash: 0,
           timeSinceHit: 99,
+          silkTrapMeter: 0,
+          cocoon: { active: false, timer: 0, duration: 0 },
+          webSlow: { timer: 0, duration: 5.0 },
           anim: gzAnim
         },
         ghidorah: {
@@ -2710,7 +3165,22 @@
           stagger: 0,
           hitFlash: 0,
           timeSinceHit: 99,
+          silkTrapMeter: 0,
+          cocoon: { active: false, timer: 0, duration: 0 },
+          webSlow: { timer: 0, duration: 5.0 },
           anim: kgAnim
+        },
+        mothra: {
+          name: '摩斯拉幼蟲',
+          hp: 550,
+          maxHp: 550,
+          stagger: 0,
+          hitFlash: 0,
+          timeSinceHit: 99,
+          silkTrapMeter: 0,
+          cocoon: { active: false, timer: 0, duration: 0 },
+          webSlow: { timer: 0, duration: 5.0 },
+          anim: mlAnim
         }
       },
       ai: {
@@ -2737,6 +3207,80 @@
     const pendingChainTraps = [];
     const scorchMarks = [];
     const steamZones = [];
+    const activeWebs = [];
+    const ALL_ROLES = ['godzilla', 'ghidorah', 'mothra'];
+    const isValidRole = (r) => r === 'godzilla' || r === 'ghidorah' || (r === 'mothra' && !!mlAnim);
+    const defaultOpponentFor = (r) => (r === 'godzilla' ? 'ghidorah' : 'godzilla');
+    const getActiveRoles = () => (state.gameMode === 'showcase' ? [state.playerRole] : [state.playerRole, state.opponentRole]);
+    const isRoleActive = (r) => r === state.playerRole || (state.gameMode !== 'showcase' && r === state.opponentRole);
+    const getFoeKey = (r) => (r === state.playerRole ? state.opponentRole : state.playerRole);
+    const getTargetCenter = (roleKey) => {
+      const a = state.fighters[roleKey].anim;
+      const h = roleKey === 'mothra' ? 0.65 : (roleKey === 'ghidorah' ? 1.90 : 1.85);
+      return [a.pos[0], a.pos[1] + h, a.pos[2]];
+    };
+    const getTargetRadius = (roleKey) => (roleKey === 'mothra' ? 1.55 : (roleKey === 'ghidorah' ? 1.90 : 1.85));
+
+    const cancelActiveAttacks = (roleKey) => {
+      const a = state.fighters[roleKey].anim;
+      if (!a) return;
+      if (roleKey === 'godzilla') {
+        a.breath.state = 'idle'; a.breath.beamPower = 0;
+        a.bite.active = false; a.guard.active = false; a.tailWhip.active = false;
+      } else if (roleKey === 'ghidorah') {
+        a.beam.state = 'idle'; a.beam.beamPower = 0;
+        a.bite.active = false; a.evade.active = false; a.gravWave.active = false;
+      } else if (roleKey === 'mothra') {
+        a.silk.state = 'idle'; a.silk.beamPower = 0;
+        a.ram.active = false; a.webShot.active = false; a.silkArmor.active = false;
+      }
+    };
+
+    const triggerCocoon = (targetKey, durSec) => {
+      const f = state.fighters[targetKey];
+      if (!f || !f.anim || (f.anim.down && f.anim.down.active && f.anim.down.fatal)) return;
+      cancelActiveAttacks(targetKey);
+      f.cocoon.active = true;
+      f.cocoon.duration = durSec;
+      f.cocoon.timer = durSec;
+      f.silkTrapMeter = 0;
+      audio.playCocoonWrap();
+      const ctr = getTargetCenter(targetKey);
+      spawnShockRing(ctr, [0.95, 0.97, 1.0], 3.2, 0.36);
+      spawnPuff(ctr, 18, {
+        speed: 3.4, upSpeed: 2.2, spread: 1.2, gravity: 1.2,
+        size0: 0.45, size1: 1.65, color: [0.94, 0.96, 1.0, 0.72], life: 0.95
+      });
+    };
+
+    const applySilkHit = (targetKey, hitPos, dir) => {
+      const f = state.fighters[targetKey];
+      if (!f || !f.anim) return;
+      // Low damage (20), accumulates +20% 受困值 per hit, and rolls random trigger check against total 受困值!
+      applyDamage(targetKey, 20, 8, hitPos, dir, [0.92, 0.95, 1.0]);
+      if (f.cocoon.active || (f.anim.down && f.anim.down.active && f.anim.down.fatal)) return;
+      f.silkTrapMeter = Math.min(100, (f.silkTrapMeter || 0) + 20);
+      if (Math.random() * 100 < f.silkTrapMeter) {
+        // Trigger cocoon wrap for 3.0..5.0 seconds!
+        triggerCocoon(targetKey, 3.0 + Math.random() * 2.0);
+      }
+    };
+
+    const applyWebSlow = (targetKey, hitPos, dir) => {
+      const f = state.fighters[targetKey];
+      if (!f || !f.anim) return;
+      // Q Skill: Low damage (15) + 50% Movement Slow for 5.0 seconds!
+      applyDamage(targetKey, 15, 10, hitPos, dir, [0.94, 0.97, 1.0]);
+      f.webSlow.duration = 5.0;
+      f.webSlow.timer = 5.0;
+      audio.playCocoonWrap();
+      const ctr = hitPos || getTargetCenter(targetKey);
+      spawnShockRing(ctr, [0.96, 0.98, 1.0], 3.4, 0.38);
+      spawnPuff(ctr, 14, {
+        speed: 3.8, upSpeed: 1.8, spread: 1.1, gravity: 2.4,
+        size0: 0.38, size1: 1.45, color: [0.92, 0.96, 1.0, 0.65], life: 0.85
+      });
+    };
     const MAX_ACTIVE_PARTICLES = isTouchDevice ? 460 : 1220;
     const MAX_ACTIVE_DEBRIS    = isTouchDevice ? 96 : 250;
 
@@ -3270,6 +3814,13 @@
         side:    { yaw: 1.44, pitch: 0.11, dist: 8.6,  off: [0.0, 1.95, -0.15] },
         special: { yaw: 0.02, pitch: 0.22, dist: 12.2, off: [0.0, 2.65, 0.0] },
         tail:    { yaw: 2.52, pitch: 0.16, dist: 8.8,  off: [0.0, 1.65, -1.20] }
+      },
+      mothra: {
+        hero:    { yaw: 0.62, pitch: 0.44, dist: 5.8,  off: [0.0, 0.50, 0.45] },
+        head:    { yaw: 0.46, pitch: 0.28, dist: 2.55, off: [0.0, 0.56, 2.25] },
+        side:    { yaw: 1.57, pitch: 0.07, dist: 7.4,  off: [0.0, 0.55, 0.0] },
+        special: { yaw: 0.28, pitch: 0.56, dist: 3.10, off: [0.0, 0.62, 2.05] },
+        tail:    { yaw: 2.35, pitch: 0.22, dist: 3.30, off: [0.0, 0.38, -2.15] }
       }
     };
 
@@ -3277,7 +3828,7 @@
     let showcasePanOffset = [0, 0, 0];
 
     function setShowcasePreset(presetName, instant) {
-      const roleKey = state.playerRole === 'ghidorah' ? 'ghidorah' : 'godzilla';
+      const roleKey = SHOWCASE_PRESETS[state.playerRole] ? state.playerRole : 'godzilla';
       const dict = SHOWCASE_PRESETS[roleKey];
       const key = dict[presetName] ? presetName : 'hero';
       const p = dict[key];
@@ -3295,42 +3846,53 @@
       }
     }
 
+    function resetFighterCommon(roleKey) {
+      const f = state.fighters[roleKey];
+      if (!f || !f.anim) return;
+      f.hp = f.maxHp; f.stagger = 0; f.hitFlash = 0; f.timeSinceHit = 99;
+      f.silkTrapMeter = 0;
+      f.cocoon.active = false; f.cocoon.timer = 0; f.cocoon.duration = 0;
+      f.webSlow.timer = 0;
+      f.anim.revive();
+      f.anim.groundY = 0;
+      f.anim.waterDepth = 0;
+    }
+
     function resetShowcasePose(newRole) {
-      if (newRole) state.playerRole = newRole;
+      if (newRole && isValidRole(newRole)) state.playerRole = newRole;
+      if (state.opponentRole === state.playerRole) state.opponentRole = defaultOpponentFor(state.playerRole);
       state.winner = null;
       state.shake = 0;
       particles.length = 0;
       debrisShards.length = 0;
+      activeWebs.length = 0;
       state.showcase.demoWalk = false;
 
-      const gz = state.fighters.godzilla;
-      gz.hp = gz.maxHp; gz.stagger = 0; gz.hitFlash = 0; gz.timeSinceHit = 99;
-      gz.anim.revive();
-      gz.anim.overheatMode = false;
-      gz.anim.breath.previewEmberLock = false;
-      gz.anim.pos = [SHOWCASE_ORIGIN[0], 0, SHOWCASE_ORIGIN[2]];
-      gz.anim.yaw = gz.anim.targetYaw = 0.0;
-      gz.anim.groundY = 0;
-      gz.anim.waterDepth = 0;
-
-      const kg = state.fighters.ghidorah;
-      kg.hp = kg.maxHp; kg.stagger = 0; kg.hitFlash = 0; kg.timeSinceHit = 99;
-      kg.anim.revive();
-      kg.anim.pos = [SHOWCASE_ORIGIN[0], 0, SHOWCASE_ORIGIN[2]];
-      kg.anim.yaw = kg.anim.targetYaw = 0.0;
-      kg.anim.groundY = 0;
-      kg.anim.waterDepth = 0;
-      kg.anim.wingsSpread = true;
-      kg.anim.wingSpreadBlend = 1.0;
-      kg.anim.flight.energy = kg.anim.flight.maxEnergy;
+      for (const k of ALL_ROLES) {
+        if (!state.fighters[k] || !state.fighters[k].anim) continue;
+        resetFighterCommon(k);
+        const a = state.fighters[k].anim;
+        a.pos = [SHOWCASE_ORIGIN[0], 0, SHOWCASE_ORIGIN[2]];
+        a.yaw = a.targetYaw = 0.0;
+      }
+      gzAnim.overheatMode = false;
+      gzAnim.breath.previewEmberLock = false;
+      kgAnim.wingsSpread = true;
+      kgAnim.wingSpreadBlend = 1.0;
+      kgAnim.flight.energy = kgAnim.flight.maxEnergy;
 
       resetBuildings();
       state.cameraMode = 'free';
       setShowcasePreset('hero', true);
     }
 
-    function resetMatch(newRole) {
-      if (newRole) state.playerRole = newRole;
+    function resetMatch(newRole, newOpponent) {
+      if (newRole && isValidRole(newRole)) state.playerRole = newRole;
+      if (newOpponent && isValidRole(newOpponent) && newOpponent !== state.playerRole) {
+        state.opponentRole = newOpponent;
+      } else if (state.opponentRole === state.playerRole || !isValidRole(state.opponentRole)) {
+        state.opponentRole = defaultOpponentFor(state.playerRole);
+      }
       if (state.gameMode === 'showcase') {
         resetShowcasePose(state.playerRole);
         return;
@@ -3339,24 +3901,24 @@
       state.shake = 0;
       particles.length = 0;
       debrisShards.length = 0;
+      activeWebs.length = 0;
 
-      // Spawn Godzilla on Ginza Boulevard facing Tokyo Bay / Ghidorah, and Ghidorah near Seawall / Wako intersection!
-      const gz = state.fighters.godzilla;
-      gz.hp = gz.maxHp; gz.stagger = 0; gz.hitFlash = 0; gz.timeSinceHit = 99;
-      gz.anim.revive();
-      gz.anim.pos = [-3.2, 0, -2.5];
-      gz.anim.yaw = gz.anim.targetYaw = 0.52;
+      for (const k of ALL_ROLES) {
+        if (state.fighters[k] && state.fighters[k].anim) resetFighterCommon(k);
+      }
 
-      const kg = state.fighters.ghidorah;
-      kg.hp = kg.maxHp; kg.stagger = 0; kg.hitFlash = 0; kg.timeSinceHit = 99;
-      kg.anim.revive();
-      kg.anim.pos = [3.6, 0, 8.2];
-      kg.anim.yaw = kg.anim.targetYaw = -2.62;
-      kg.anim.wingsSpread = (state.playerRole === 'ghidorah');
+      // Spawn Player on Ginza Boulevard facing Tokyo Bay / Opponent near Seawall intersection!
+      const pAnim = state.fighters[state.playerRole].anim;
+      const oAnim = state.fighters[state.opponentRole].anim;
+      pAnim.pos = [-3.2, 0, -2.5];
+      pAnim.yaw = pAnim.targetYaw = 0.52;
+      oAnim.pos = [3.6, 0, 8.2];
+      oAnim.yaw = oAnim.targetYaw = -2.62;
+      kgAnim.wingsSpread = (state.playerRole === 'ghidorah');
 
       resetBuildings();
       snapFollowCamera();
-      // Battle Mode Cinema Intro Sequence: "1949 銀座" (BOTH Kaiju Skyward Roar!) -> "FIGHT!" (1.0s) -> Combat Unlock!
+      // Battle Mode Cinema Intro Sequence: "1949 銀座" (BOTH Active Kaiju Skyward Roar!) -> "FIGHT!" (1.0s) -> Combat Unlock!
       if (state.gameMode === 'battle') {
         state.battleIntro = { active: true, phase: 'title', timer: 0, titleDur: 2.45, fightDur: 1.0, titleRoarPlayed: false, kgRoarPlayed: false, fightSfxPlayed: false };
       } else {
@@ -3381,18 +3943,22 @@
       if (state.playerRole === 'godzilla') {
         const s = gzAnim.breath.state;
         return s === 'firing' ? 'firing' : s === 'charging' ? 'charging' : 'normal';
-      } else {
+      } else if (state.playerRole === 'ghidorah') {
         const s = kgAnim.beam.state;
         return s === 'firing' ? 'firing' : s === 'charging' ? 'charging' : 'normal';
+      } else if (mlAnim) {
+        const s = mlAnim.silk.state;
+        return s === 'firing' ? 'firing' : s === 'charging' ? 'charging' : 'normal';
       }
+      return 'normal';
     }
 
     function snapFollowCamera() {
-      const pAnim = state.playerRole === 'godzilla' ? gzAnim : kgAnim;
+      const pAnim = state.fighters[state.playerRole].anim;
       cam.yaw = cam.wantYaw = pAnim.yaw + Math.PI;
-      cam.pitch = cam.wantPitch = 0.20;
-      cam.dist = state.playerRole === 'ghidorah' ? 11.8 : 10.2;
-      cam.target = [pAnim.pos[0], pAnim.pos[1] + 2.2, pAnim.pos[2]];
+      cam.pitch = cam.wantPitch = state.playerRole === 'mothra' ? 0.24 : 0.20;
+      cam.dist = state.playerRole === 'ghidorah' ? 11.8 : (state.playerRole === 'mothra' ? 9.2 : 10.2);
+      cam.target = [pAnim.pos[0], pAnim.pos[1] + (state.playerRole === 'mothra' ? 1.35 : 2.2), pAnim.pos[2]];
     }
 
     const keys = {};
@@ -3532,18 +4098,20 @@
       } else if (e.code === 'KeyF') {
         if (state.playerRole === 'ghidorah') {
           kgAnim.toggleWingsSpread();
-        } else {
+        } else if (state.playerRole === 'godzilla') {
           gzAnim.toggleEmberPreview();
         }
+        // Mothra Larva has NO form transformation!
       } else if (e.code === 'Tab' && (state.gameMode === 'training' || state.gameMode === 'showcase')) {
         e.preventDefault();
-        setPlayerRole(state.playerRole === 'godzilla' ? 'ghidorah' : 'godzilla');
+        const nextR = state.playerRole === 'godzilla' ? 'ghidorah' : (state.playerRole === 'ghidorah' && mlAnim ? 'mothra' : 'godzilla');
+        setPlayerRole(nextR);
       } else if (e.code === 'KeyV') {
         triggerPlayerRoar();
       } else if (e.code === 'KeyX' && (state.gameMode === 'training' || state.gameMode === 'showcase')) {
         const targetFighter = (state.gameMode === 'showcase' || e.shiftKey)
           ? state.fighters[state.playerRole]
-          : state.fighters[state.playerRole === 'godzilla' ? 'ghidorah' : 'godzilla'];
+          : state.fighters[state.opponentRole];
         targetFighter.anim.triggerKnockdown(false);
         audio.playCrashCollapse();
       } else if (state.gameMode === 'showcase' && e.code === 'Digit1') {
@@ -3597,6 +4165,7 @@
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('mouseleave', () => { hoverTrack.hasPrev = false; });
 
+    let rmbHeld = false;
     canvas.addEventListener('mousedown', (e) => {
       if (state.gameMode === 'title' || state.paused) return;
       canvas.focus();
@@ -3623,12 +4192,14 @@
         triggerPlayerBite();
       } else if (e.button === 2) {
         e.preventDefault();
+        rmbHeld = true;
         triggerPlayerBreath();
       }
     });
 
-    window.addEventListener('mouseup', () => {
+    window.addEventListener('mouseup', (e) => {
       showcaseDrag.active = false;
+      if (e.button === 2) rmbHeld = false;
     });
 
     window.addEventListener('mousemove', (e) => {
@@ -3698,24 +4269,36 @@
       kgAnim.evade.cooldownLeft = 0;
       kgAnim.gravWave.cooldownLeft = 0;
       kgAnim.flight.energy = kgAnim.flight.maxEnergy;
+      if (mlAnim) {
+        mlAnim.ram.cooldownLeft = 0;
+        mlAnim.silk.cooldownLeft = 0;
+        mlAnim.silkArmor.cooldownLeft = 0;
+        mlAnim.webShot.cooldownLeft = 0;
+        mlAnim.jump.cooldownLeft = 0;
+      }
     }
 
     // ======================== Player Actions ========================
+    function isPlayerCocooned() {
+      const f = state.fighters[state.playerRole];
+      return !!(f && f.cocoon && f.cocoon.active);
+    }
+
     function triggerPlayerRoar() {
-      if (state.winner && state.gameMode !== 'showcase') return false;
+      if ((state.winner || isPlayerCocooned()) && state.gameMode !== 'showcase') return false;
       audio.unlock();
       audio.ensure();
-      const anim = state.playerRole === 'godzilla' ? gzAnim : kgAnim;
-      if (anim.triggerRoar && anim.triggerRoar()) {
+      const anim = state.fighters[state.playerRole].anim;
+      if (anim && anim.triggerRoar && anim.triggerRoar()) {
         audio.playRoar(state.playerRole);
-        state.shake = Math.max(state.shake, 0.24);
+        state.shake = Math.max(state.shake, state.playerRole === 'mothra' ? 0.12 : 0.24);
         return true;
       }
       return false;
     }
 
     function triggerPlayerBite() {
-      if (state.winner || state.battleIntro.active) return false;
+      if (state.winner || state.battleIntro.active || isPlayerCocooned()) return false;
       audio.ensure();
       enforceShowcaseZeroCooldowns();
       if (state.playerRole === 'godzilla') {
@@ -3723,8 +4306,14 @@
           audio.playBiteSnap(true);
           return true;
         }
-      } else {
+      } else if (state.playerRole === 'ghidorah') {
         if (kgAnim.triggerSnakeBiteCombo()) {
+          return true;
+        }
+      } else if (mlAnim) {
+        if (mlAnim.triggerRam()) {
+          if (state.cameraMode === 'follow') mlAnim.yaw = cam.yaw + Math.PI;
+          audio.playMothraRam();
           return true;
         }
       }
@@ -3732,7 +4321,7 @@
     }
 
     function triggerPlayerBreath() {
-      if (state.winner || state.battleIntro.active) return false;
+      if (state.winner || state.battleIntro.active || isPlayerCocooned()) return false;
       audio.ensure();
       enforceShowcaseZeroCooldowns();
       if (state.playerRole === 'godzilla') {
@@ -3744,7 +4333,7 @@
           audio.playAtomicBreath(gzAnim.breath.chargeDuration, gzAnim.breath.fireDuration);
           return true;
         }
-      } else {
+      } else if (state.playerRole === 'ghidorah') {
         if (state.gameMode === 'showcase' && kgAnim.beam.state === 'cooling') {
           kgAnim.beam.state = 'idle';
           kgAnim.beam.timer = 0;
@@ -3753,12 +4342,23 @@
           audio.playGravityBeams(kgAnim.beam.chargeDuration, kgAnim.beam.fireDuration);
           return true;
         }
+      } else if (mlAnim) {
+        if (state.gameMode === 'showcase' && mlAnim.silk.state === 'cooling') {
+          mlAnim.silk.state = 'idle';
+          mlAnim.silk.timer = 0;
+        }
+        if (mlAnim.triggerSilk()) {
+          // Immediately align Mothra's yaw toward camera aim so silk never sprays sideways when moving with A/D!
+          if (state.cameraMode === 'follow') mlAnim.yaw = cam.yaw + Math.PI;
+          audio.playSilkSpray();
+          return true;
+        }
       }
       return false;
     }
 
     function triggerPlayerJumpOrFlap() {
-      if (state.winner || state.battleIntro.active) return false;
+      if (state.winner || state.battleIntro.active || isPlayerCocooned()) return false;
       audio.ensure();
       enforceShowcaseZeroCooldowns();
       if (state.playerRole === 'godzilla') {
@@ -3766,7 +4366,7 @@
           audio.playStomp(0.9, state.gameMode !== 'showcase' && EnvEngine.isWaterAt(gzAnim.pos[0], gzAnim.pos[2]));
           return true;
         }
-      } else {
+      } else if (state.playerRole === 'ghidorah') {
         if (state.gameMode === 'showcase' && kgAnim.flight.flapActive && kgAnim.flight.flapTimer >= 0.24) {
           kgAnim.flight.flapTimer = 0.35;
         }
@@ -3777,13 +4377,18 @@
           else audio.playStomp(0.85, state.gameMode !== 'showcase' && EnvEngine.isWaterAt(kgAnim.pos[0], kgAnim.pos[2]));
           return true;
         }
+      } else if (mlAnim) {
+        if (mlAnim.triggerJump()) {
+          audio.playMothraJump();
+          return true;
+        }
       }
       return false;
     }
 
     let evadeAltSign = 1;
     function triggerPlayerSkillE() {
-      if (state.winner || state.battleIntro.active) return false;
+      if (state.winner || state.battleIntro.active || isPlayerCocooned()) return false;
       audio.ensure();
       enforceShowcaseZeroCooldowns();
       if (state.playerRole === 'godzilla') {
@@ -3796,7 +4401,7 @@
           });
           return true;
         }
-      } else {
+      } else if (state.playerRole === 'ghidorah') {
         const dirInput = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
         const sideSign = dirInput !== 0 ? dirInput : (evadeAltSign *= -1);
         const rX = state.gameMode === 'showcase' ? Math.cos(kgAnim.yaw) : Math.cos(cam.yaw);
@@ -3808,6 +4413,17 @@
           spawnPuff([kgAnim.pos[0], (kgAnim.groundY || 0) + 0.12, kgAnim.pos[2]], 12, {
             speed: 3.8, upSpeed: 1.4, spread: 1.4, gravity: 1.4,
             size0: 0.65, size1: 2.35, color: [0.36, 0.35, 0.33, 0.44], life: 0.85
+          });
+          return true;
+        }
+      } else if (mlAnim) {
+        // Mothra E: 白絲護甲 (+30% DEF for 10s!)
+        if (mlAnim.triggerSilkArmor()) {
+          audio.playSilkSpray();
+          spawnShockRing([mlAnim.pos[0], mlAnim.pos[1] + 0.65, mlAnim.pos[2]], [0.95, 0.98, 1.0], 2.8, 0.38);
+          spawnPuff([mlAnim.pos[0], mlAnim.pos[1] + 0.70, mlAnim.pos[2]], 14, {
+            speed: 2.2, upSpeed: 1.8, spread: 1.0, gravity: 0.8,
+            size0: 0.34, size1: 1.35, color: [0.94, 0.97, 1.0, 0.68], life: 0.85
           });
           return true;
         }
@@ -3840,7 +4456,7 @@
     }
 
     function triggerPlayerSkillQ() {
-      if (state.winner || state.battleIntro.active) return false;
+      if (state.winner || state.battleIntro.active || isPlayerCocooned()) return false;
       audio.ensure();
       enforceShowcaseZeroCooldowns();
       if (state.playerRole === 'godzilla') {
@@ -3848,12 +4464,19 @@
           audio.playTailWhip();
           return true;
         }
-      } else {
+      } else if (state.playerRole === 'ghidorah') {
         if (kgAnim.triggerGravityWave()) {
           audio.playGravityField();
           if (state.gameMode === 'showcase') {
             spawnGravityFieldRocks(kgAnim.gravWave.fieldCenter, kgAnim.gravWave.fieldRadius);
           }
+          return true;
+        }
+      } else if (mlAnim) {
+        // Mothra Q: 蜘蛛網彈 (Launches spinning spiderweb -> 50% Slow for 5s!)
+        if (mlAnim.triggerWebShot()) {
+          if (state.cameraMode === 'follow') mlAnim.yaw = cam.yaw + Math.PI;
+          audio.playWebShot();
           return true;
         }
       }
@@ -3865,14 +4488,24 @@
       return state.showCrosshair;
     }
 
-    // Switching between Godzilla & King Ghidorah automatically restarts the match (or resets showcase spotlight)!
-    function setPlayerRole(role) {
-      if (role !== 'godzilla' && role !== 'ghidorah') return;
+    function setPlayerRole(role, opponentRole) {
+      if (!isValidRole(role)) return;
       if (state.gameMode === 'showcase') {
         resetShowcasePose(role);
         return;
       }
-      resetMatch(role);
+      const nextOpp = (opponentRole && isValidRole(opponentRole) && opponentRole !== role)
+        ? opponentRole
+        : (state.opponentRole !== role ? state.opponentRole : defaultOpponentFor(role));
+      resetMatch(role, nextOpp);
+    }
+
+    function setOpponentRole(oppRole) {
+      if (!isValidRole(oppRole) || oppRole === state.playerRole) return;
+      state.opponentRole = oppRole;
+      if (state.gameMode !== 'showcase') {
+        resetMatch(state.playerRole, oppRole);
+      }
     }
 
     function setAIEnabled(enabled) {
@@ -3886,7 +4519,7 @@
       optsDmg = optsDmg || {};
       const target = state.fighters[targetKey];
       const anim = target.anim;
-      const attackerKey = targetKey === 'godzilla' ? 'ghidorah' : 'godzilla';
+      const attackerKey = getFoeKey(targetKey);
 
       // 1) Ghidorah E Invulnerability Window (0.10s..0.58s): 100% immune to damage & stagger!
       if (targetKey === 'ghidorah' && typeof kgAnim.isInvulnerable === 'function' && kgAnim.isInvulnerable()) {
@@ -3922,8 +4555,10 @@
       const biteArmorMult = (superArmor && !gzGuarding) ? 0.55 : 1.0;
       // Cryo Ice-Shell Protection (0.75x damage, shatters early at 140 accumulated damage!)
       const freezeMult = (anim.freeze && anim.freeze.active) ? 0.75 : 1.0;
+      // Mothra Larva E Skill: 白絲護甲 (+30% Defense -> 0.70x damage taken for 10 seconds!)
+      const mlArmorDef = (targetKey === 'mothra' && mlAnim && mlAnim.silkArmor && mlAnim.silkArmor.buffTimer > 0) ? 0.70 : 1.0;
 
-      const finalDmg = dmg * downProt * biteArmorMult * combinedGzDef * atkMult * vulnDmgMult * freezeMult;
+      const finalDmg = dmg * downProt * biteArmorMult * combinedGzDef * mlArmorDef * atkMult * vulnDmgMult * freezeMult;
       target.hp = Math.max(0, target.hp - finalDmg);
       target.hitFlash = superArmor ? 0.38 : 1.0;
       target.timeSinceHit = 0;
@@ -3982,10 +4617,11 @@
         }
         target.hp = 0;
         if (anim.freeze && anim.freeze.active) anim.breakFreeze();
+        if (target.cocoon) { target.cocoon.active = false; target.cocoon.timer = 0; }
         anim.triggerKnockdown(true);
         audio.playCrashCollapse();
-        state.winner = targetKey === 'godzilla' ? 'ghidorah' : 'godzilla';
-        const winnerAnim = state.winner === 'godzilla' ? gzAnim : kgAnim;
+        state.winner = attackerKey;
+        const winnerAnim = state.fighters[state.winner] ? state.fighters[state.winner].anim : null;
         if (winnerAnim && winnerAnim.triggerRoar) winnerAnim.triggerRoar();
         audio.playRoar(state.winner);
         state.shake = 1.0;
@@ -4002,7 +4638,7 @@
           audio.playRoar(attackerKey);
           state.shake = 0.85;
         } else if (dmg >= 25 && !(anim.freeze && anim.freeze.active)) {
-          anim.triggerFlinch(clamp(dmg / 65, 0.4, 1.0));
+          if (typeof anim.triggerFlinch === 'function') anim.triggerFlinch(clamp(dmg / 65, 0.4, 1.0));
         }
       }
     }
@@ -4028,7 +4664,7 @@
         });
         activeCryoClouds.push({ x: tr.x, z: tr.z, radius: tr.blastRadius, timer: 2.5, freezeSec: tr.freezeSec || 2.0 });
 
-        for (const k of ['godzilla', 'ghidorah']) {
+        for (const k of getActiveRoles()) {
           const a = state.fighters[k].anim;
           const d = Math.hypot(a.pos[0] - tr.x, a.pos[2] - tr.z);
           if (d <= tr.blastRadius && a.pos[1] < 2.8) {
@@ -4087,7 +4723,7 @@
           heat: 1.45, trailSmoke: true, life: 1.95
         });
 
-        for (const k of ['godzilla', 'ghidorah']) {
+        for (const k of getActiveRoles()) {
           const a = state.fighters[k].anim;
           const dx = a.pos[0] - tr.x, dz = a.pos[2] - tr.z;
           const d = Math.hypot(dx, dz);
@@ -4097,6 +4733,8 @@
             applyDamage(k, tr.damage * falloff, tr.stagger * falloff, [a.pos[0], a.pos[1] + 1.5, a.pos[2]], kDir, [1.0, 0.55, 0.12], { isEnvTrap: true });
             if (k === 'ghidorah' && !kgAnim.isInvulnerable() && typeof kgAnim.applyLaunchImpulse === 'function') {
               kgAnim.applyLaunchImpulse(kDir[0] * (isLarge ? 4.4 : 3.0), kDir[2] * (isLarge ? 4.4 : 3.0), isLarge ? 0.9 : 0.5);
+            } else if (k === 'mothra' && typeof a.applyLaunchImpulse === 'function') {
+              a.applyLaunchImpulse(kDir[0] * (isLarge ? 5.2 : 3.6), kDir[2] * (isLarge ? 5.2 : 3.6), isLarge ? 1.0 : 0.6);
             }
           }
         }
@@ -4297,9 +4935,12 @@
     // ======================== Smart Kaiju Opponent AI ========================
     function computeAIInput(dt, aiRole) {
       if (!state.aiEnabled || state.winner) return {};
-      const me = state.fighters[aiRole].anim;
-      const foe = state.fighters[aiRole === 'godzilla' ? 'ghidorah' : 'godzilla'].anim;
-      if (me.down.active || (me.freeze && me.freeze.active) || (me.gravLift && me.gravLift.active)) return {};
+      const myF = state.fighters[aiRole];
+      if (!myF || !myF.anim) return {};
+      const me = myF.anim;
+      const foeKey = getFoeKey(aiRole);
+      const foe = state.fighters[foeKey].anim;
+      if (me.down.active || (me.freeze && me.freeze.active) || (me.gravLift && me.gravLift.active) || (myF.cocoon && myF.cocoon.active)) return {};
 
       const dx = foe.pos[0] - me.pos[0];
       const dz = foe.pos[2] - me.pos[2];
@@ -4307,46 +4948,60 @@
       const desiredYaw = Math.atan2(dx, dz);
       const yawErr = Math.atan2(Math.sin(desiredYaw - me.yaw), Math.cos(desiredYaw - me.yaw));
 
-      // Reactive Defensive AI Reflexes (E Guard & E Lateral Evade!)
+      // Reactive Defensive AI Reflexes
       if (aiRole === 'godzilla') {
         const incomingDanger = (foe.gravWave && foe.gravWave.active && foe.gravWave.phase === 'charging' && dist < 8.5)
-                            || (foe.beam.state === 'charging' && foe.beam.timer > 0.45)
-                            || (foe.bite.active && dist < 4.5);
+                            || (foe.beam && foe.beam.state === 'charging' && foe.beam.timer > 0.45)
+                            || (foe.bite && foe.bite.active && dist < 4.5)
+                            || (foe.ram && foe.ram.active && dist < 5.2);
         if (incomingDanger && me.guard.cooldownLeft <= 0 && Math.random() < dt * 3.4) {
           if (me.triggerGuard()) audio.playGuardClang(false);
         }
-      } else {
+      } else if (aiRole === 'ghidorah') {
         const incomingDanger = (foe.tailWhip && foe.tailWhip.active && dist < 6.0)
-                            || (foe.bite.active && dist < 5.0)
-                            || (foe.breath.state === 'charging' && foe.breath.timer > 0.55);
+                            || (foe.bite && foe.bite.active && dist < 5.0)
+                            || (foe.breath && foe.breath.state === 'charging' && foe.breath.timer > 0.55)
+                            || (foe.ram && foe.ram.active && dist < 5.0);
         if (incomingDanger && me.evade.cooldownLeft <= 0 && Math.random() < dt * 3.8) {
           if (me.triggerEvade(state.ai.strafeDir)) audio.playEvadeWhoosh();
+        }
+      } else if (aiRole === 'mothra') {
+        if (me.silkArmor.cooldownLeft <= 0 && (myF.hp < myF.maxHp * 0.85 || dist < 6.5) && Math.random() < dt * 1.4) {
+          if (me.triggerSilkArmor()) audio.playSilkSpray();
         }
       }
 
       state.ai.decisionTimer -= dt;
       if (state.ai.decisionTimer <= 0) {
-        state.ai.decisionTimer = 0.45 + Math.random() * 0.55;
+        state.ai.decisionTimer = 0.42 + Math.random() * 0.50;
         if (Math.random() < 0.3) state.ai.strafeDir *= -1;
 
         if (aiRole === 'godzilla') {
           const wantOverheat = (dist > 6.5 || foe.pos[1] - foe.groundY > 1.2) && state.fighters.godzilla.hp > 260;
           if (wantOverheat !== me.overheatMode && Math.random() < 0.45) me.toggleOverheatMode();
-        } else {
+        } else if (aiRole === 'ghidorah') {
           if (!me.flight.airborne && dist > 4.6 && dist < 8.5 && me.wingsSpread && Math.random() < 0.40) {
             me.wingsSpread = false;
           }
         }
 
-        if (aiRole === 'godzilla' && dist < 5.2 && Math.abs(foe.pos[1] - me.pos[1]) < 2.8 && me.tailWhip.cooldownLeft <= 0 && Math.random() < 0.42) {
-          // AI Godzilla uses Q 360° Tail Whip to knock away close/low-hovering Ghidorah!
+        if (aiRole === 'mothra') {
+          if (Math.abs(yawErr) < 0.55) {
+            if (dist >= 4.0 && dist <= 15.0 && me.webShot.cooldownLeft <= 0 && Math.random() < 0.42) {
+              if (me.triggerWebShot()) audio.playWebShot();
+            } else if (dist >= 3.2 && dist <= 14.5 && me.silk.cooldownLeft <= 0 && Math.random() < 0.62) {
+              if (me.triggerSilk()) audio.playSilkSpray();
+            } else if (dist < 5.6 && me.ram.cooldownLeft <= 0 && Math.random() < 0.55) {
+              if (me.triggerRam()) audio.playMothraRam();
+            } else if (dist > 6.5 && me.jump.cooldownLeft <= 0 && Math.random() < 0.35) {
+              if (me.triggerJump()) audio.playMothraJump();
+            }
+          }
+        } else if (aiRole === 'godzilla' && dist < 5.2 && Math.abs(foe.pos[1] - me.pos[1]) < 2.8 && me.tailWhip.cooldownLeft <= 0 && Math.random() < 0.42) {
           if (me.triggerTailWhip()) audio.playTailWhip();
         } else if (Math.abs(yawErr) < 0.48) {
           if (aiRole === 'ghidorah' && dist >= 3.5 && dist <= 16.5 && !foe.down.active && me.gravWave.cooldownLeft <= 0 && Math.random() < 0.38) {
-            // AI Ghidorah fires Q Single-Head Blue Gravity Beam!
-            if (me.triggerGravityWave()) {
-              audio.playGravityField();
-            }
+            if (me.triggerGravityWave()) audio.playGravityField();
           } else if (dist < 4.8 && Math.abs(foe.pos[1] - me.pos[1]) < 2.2) {
             if (aiRole === 'godzilla') {
               if (me.triggerBite()) audio.playBiteSnap(true);
@@ -4369,7 +5024,6 @@
         }
       }
 
-      // Keep AI Ghidorah aloft for 2-3 flaps occasionally
       if (aiRole === 'ghidorah' && me.flight.airborne && me.wingsSpread && me.flight.velY < -0.5 && me.flight.energy > 45 && Math.random() < dt * 2.2) {
         const r = me.triggerJumpOrFlap();
         if (r && r.mode === 'flap') audio.playWingFlap();
@@ -4377,9 +5031,15 @@
 
       const turn = clamp(yawErr * 2.2, -1, 1);
       let forward = 0;
-      if (dist > 4.2) forward = 0.88;
-      else if (dist < 2.9) forward = -0.45;
-      else forward = 0.25;
+      if (aiRole === 'mothra') {
+        if (dist > 7.5) forward = 0.92;
+        else if (dist < 3.6) forward = -0.55;
+        else forward = 0.35;
+      } else {
+        if (dist > 4.2) forward = 0.88;
+        else if (dist < 2.9) forward = -0.45;
+        else forward = 0.25;
+      }
 
       return { forward, turn };
     }
@@ -4388,6 +5048,7 @@
     let gzBeamHit = [0, 2, 20];
     let kgBeamHits = [[0, 2, 20], [0, 2, 20], [0, 2, 20]];
     let kgBlueGravHit = [0, 0.5, 10];
+    let mlSilkHit = [0, 0.8, 12];
     let smokeTimer = 0;
     let ashMoteTimer = 0;
     let gzPrevPos = [0, 0, 0], kgPrevPos = [0, 0, 0];
@@ -4422,7 +5083,9 @@
       if (state.gameMode === 'showcase') {
         const effDt = state.showcase.slowMo ? dt * 0.35 : dt;
         const isGz = (state.playerRole === 'godzilla');
-        const activeAnim = isGz ? gzAnim : kgAnim;
+        const isKg = (state.playerRole === 'ghidorah');
+        const isMl = (state.playerRole === 'mothra' && !!mlAnim);
+        const activeAnim = state.fighters[state.playerRole].anim;
 
         // Smooth camera preset transitions & optional 360° turntable auto-rotation
         if (showcaseCamLerp) {
@@ -4449,7 +5112,11 @@
         enforceShowcaseZeroCooldowns();
 
         // Gently return to showcase pedestal center when not lunging/gliding
-        const isMovingBurst = isGz ? (gzAnim.bite.active || gzAnim.jump.airborne) : (kgAnim.bite.active || kgAnim.flight.airborne);
+        const isMovingBurst = isGz
+          ? (gzAnim.bite.active || gzAnim.jump.airborne)
+          : isKg
+            ? (kgAnim.bite.active || kgAnim.flight.airborne)
+            : (mlAnim && (mlAnim.ram.active || mlAnim.jump.airborne || mlAnim.jump.state === 'coil'));
         if (!isMovingBurst) {
           activeAnim.pos[0] = lerp(activeAnim.pos[0], SHOWCASE_ORIGIN[0], 1 - Math.exp(-3.8 * dt));
           activeAnim.pos[2] = lerp(activeAnim.pos[2], SHOWCASE_ORIGIN[2], 1 - Math.exp(-3.8 * dt));
@@ -4464,7 +5131,7 @@
 
         // Follow vertical lift slightly during jump/flight while preserving preset/pan offset
         if (!showcaseCamLerp) {
-          const roleKey = isGz ? 'godzilla' : 'ghidorah';
+          const roleKey = SHOWCASE_PRESETS[state.playerRole] ? state.playerRole : 'godzilla';
           const basePreset = SHOWCASE_PRESETS[roleKey][state.showcase.preset] || SHOWCASE_PRESETS[roleKey].hero;
           const desiredTx = activeAnim.pos[0] + basePreset.off[0] + showcasePanOffset[0];
           const desiredTy = activeAnim.pos[1] + basePreset.off[1] + showcasePanOffset[1];
@@ -4524,7 +5191,7 @@
               size0: 0.14, size1: 0.03, color: [1.4, 0.38, 0.05, 1.0], life: 0.65
             });
           }
-        } else {
+        } else if (isKg) {
           const kgEv = kgAnim.lastCombatEvents;
           for (const st of kgEv.stomps) handleSurfaceImpact(st.pos, st.intensity * 0.65);
           for (const wg of kgEv.wingGusts) {
@@ -4571,6 +5238,35 @@
               }
             }
           }
+        } else if (isMl) {
+          const mlEv = mlAnim.lastCombatEvents;
+          for (const sl of mlEv.slams) {
+            handleSurfaceImpact(sl.pos, sl.intensity * 0.55);
+          }
+          for (const rh of mlEv.ramHits) {
+            spawnShockRing(rh.pos, [0.95, 0.90, 0.80], 2.0, 0.25);
+          }
+          for (const ws of mlEv.webShots) {
+            activeWebs.push({
+              owner: 'mothra', pos: ws.pos.slice(), dir: v3.norm([ws.dir[0], 0.04, ws.dir[2]]),
+              speed: 14.5, age: 0, life: 1.4, seed: Math.random() * 6.28
+            });
+          }
+          if (mlAnim.silk.beamPower > 0.04) {
+            mlSilkHit = v3.add(mlAnim.silk.muzzleWorldPos, v3.scale(mlAnim.silk.beamDirWorld, 11.5));
+            if (Math.random() < 0.45) {
+              spawnPuff(mlSilkHit, 1, { speed: 1.8, upSpeed: 1.0, gravity: 1.5, size0: 0.24, size1: 0.95, color: [0.94, 0.96, 1.0, 0.58], life: 0.48 });
+            }
+          }
+        }
+        // Advance demo Spiderweb projectiles in Showcase Mode
+        for (let w = activeWebs.length - 1; w >= 0; w--) {
+          const wb = activeWebs[w];
+          wb.age += effDt;
+          wb.pos[0] += wb.dir[0] * wb.speed * effDt;
+          wb.pos[1] += wb.dir[1] * wb.speed * effDt;
+          wb.pos[2] += wb.dir[2] * wb.speed * effDt;
+          if (wb.age >= wb.life) activeWebs.splice(w, 1);
         }
         // Update levitating rocks in Showcase Mode too!
         for (let r = levitatingRocks.length - 1; r >= 0; r--) {
@@ -4617,8 +5313,8 @@
         // Soft Lock-On: gently keeps enemy kaiju in frame for movement & melee,
         // but pauses during Atomic Breath / Gravity Beams so player manually adjusts aim!
         if (state.softLockOn && !state.winner && bMode === 'normal' && manualLookTimer <= 0) {
-          const meAnim = state.playerRole === 'godzilla' ? gzAnim : kgAnim;
-          const foeAnim = state.playerRole === 'godzilla' ? kgAnim : gzAnim;
+          const meAnim = state.fighters[state.playerRole].anim;
+          const foeAnim = state.fighters[state.opponentRole].anim;
           const dxF = foeAnim.pos[0] - meAnim.pos[0];
           const dzF = foeAnim.pos[2] - meAnim.pos[2];
           const hDist = Math.hypot(dxF, dzF);
@@ -4664,7 +5360,7 @@
       const wmLen = Math.hypot(wmx, wmz);
       if (wmLen > 1.0) { wmx /= wmLen; wmz /= wmLen; }
 
-      const playerAnimRef = state.playerRole === 'godzilla' ? gzAnim : kgAnim;
+      const playerAnimRef = state.fighters[state.playerRole].anim;
       let playerAimYaw = cam.yaw + Math.PI;
       if (state.cameraMode === 'follow' && state.aim.worldPt) {
         const ax = state.aim.worldPt[0] - playerAnimRef.pos[0];
@@ -4677,7 +5373,7 @@
         }
       }
       const playerAimPitch = clamp(cam.pitch - 0.16, -0.40, 0.42);
-      // Battle Mode Intro Countdown ("1949 銀座" + BOTH Kaiju Skyward Roars! -> "FIGHT!" 1.0s -> Combat Unlock!)
+      // Battle Mode Intro Countdown ("1949 銀座" + BOTH Active Kaiju Skyward Roars! -> "FIGHT!" 1.0s -> Combat Unlock!)
       if (state.battleIntro.active) {
         state.battleIntro.timer += dt;
         const bt = state.battleIntro.timer;
@@ -4685,15 +5381,17 @@
           state.battleIntro.phase = 'title';
           if (!state.battleIntro.titleRoarPlayed) {
             state.battleIntro.titleRoarPlayed = true;
-            if (gzAnim.triggerRoar) gzAnim.triggerRoar();
-            if (kgAnim.triggerRoar) kgAnim.triggerRoar();
-            audio.playRoar('godzilla');
-            state.shake = Math.max(state.shake, 0.34);
+            const pA = state.fighters[state.playerRole].anim;
+            const oA = state.fighters[state.opponentRole].anim;
+            if (pA && pA.triggerRoar) pA.triggerRoar();
+            if (oA && oA.triggerRoar) oA.triggerRoar();
+            audio.playRoar(state.playerRole);
+            state.shake = Math.max(state.shake, 0.32);
           }
-          if (!state.battleIntro.kgRoarPlayed && bt >= 0.24) {
+          if (!state.battleIntro.kgRoarPlayed && bt >= 0.26) {
             state.battleIntro.kgRoarPlayed = true;
-            audio.playRoar('ghidorah');
-            state.shake = Math.max(state.shake, 0.30);
+            audio.playRoar(state.opponentRole);
+            state.shake = Math.max(state.shake, 0.28);
           }
         } else if (bt < state.battleIntro.titleDur + state.battleIntro.fightDur) {
           state.battleIntro.phase = 'fight';
@@ -4718,24 +5416,68 @@
         aimPitch: state.cameraMode === 'follow' ? playerAimPitch : 0
       };
 
-      const gzInput = introLocked ? {} : (state.playerRole === 'godzilla' ? Object.assign({}, pInput) : computeAIInput(dt, 'godzilla'));
-      const kgInput = introLocked ? {} : (state.playerRole === 'ghidorah' ? Object.assign({}, pInput) : computeAIInput(dt, 'ghidorah'));
+      const activeRoles = getActiveRoles();
+      const gzActive = isRoleActive('godzilla');
+      const kgActive = isRoleActive('ghidorah');
+      const mlActive = isRoleActive('mothra') && !!mlAnim;
 
-      // Supply exact Sloped Seabed Height & Progressive Tokyo Bay Water Depth!
-      gzInput.groundY = EnvEngine.getGroundHeight ? EnvEngine.getGroundHeight(gzAnim.pos[0], gzAnim.pos[2]) : 0.0;
-      gzInput.waterDepth = EnvEngine.getWaterDepth ? EnvEngine.getWaterDepth(gzAnim.pos[0], gzAnim.pos[2]) : 0.0;
-      kgInput.groundY = EnvEngine.getGroundHeight ? EnvEngine.getGroundHeight(kgAnim.pos[0], kgAnim.pos[2]) : 0.0;
-      kgInput.waterDepth = EnvEngine.getWaterDepth ? EnvEngine.getWaterDepth(kgAnim.pos[0], kgAnim.pos[2]) : 0.0;
+      // Advance Cocoon Trap (3-5s immobilized + struggling!) & Spiderweb Slow (50% slow for 5s!) for active fighters
+      for (const rk of activeRoles) {
+        const ft = state.fighters[rk];
+        if (!ft || !ft.anim) continue;
+        if (ft.cocoon.active) {
+          ft.cocoon.timer -= dt;
+          // Continuous struggling/thrashing wiggle while wrapped in white silk!
+          ft.anim.yaw += Math.sin(simTime * 26.0 + (rk === 'ghidorah' ? 1.5 : 0)) * 0.022;
+          if (Math.random() < dt * 9.0) {
+            spawnPuff(getTargetCenter(rk), 1, {
+              speed: 1.4, upSpeed: 0.9, spread: 1.0, gravity: 0.8,
+              size0: 0.28, size1: 1.05, color: [0.94, 0.96, 1.0, 0.52], life: 0.65
+            });
+          }
+          if (ft.cocoon.timer <= 0) {
+            ft.cocoon.active = false;
+            ft.cocoon.timer = 0;
+            spawnShockRing(getTargetCenter(rk), [0.96, 0.98, 1.0], 3.0, 0.30);
+          }
+        }
+        if (ft.webSlow.timer > 0) {
+          ft.webSlow.timer = Math.max(0, ft.webSlow.timer - dt);
+        }
+      }
+
+      const buildFighterInput = (rk) => {
+        const ft = state.fighters[rk];
+        const raw = introLocked ? {} : (state.playerRole === rk ? Object.assign({}, pInput) : computeAIInput(dt, rk));
+        if (ft.cocoon && ft.cocoon.active) {
+          raw.worldMoveX = 0; raw.worldMoveZ = 0; raw.forward = 0; raw.turn = 0;
+          raw.cocooned = true;
+        } else if (ft.webSlow && ft.webSlow.timer > 0) {
+          // Q Spiderweb Slow: 50% movement & turn reduction for 5 seconds!
+          if (raw.worldMoveX) raw.worldMoveX *= 0.5;
+          if (raw.worldMoveZ) raw.worldMoveZ *= 0.5;
+          if (raw.forward) raw.forward *= 0.5;
+          if (raw.turn) raw.turn *= 0.5;
+        }
+        raw.groundY = EnvEngine.getGroundHeight ? EnvEngine.getGroundHeight(ft.anim.pos[0], ft.anim.pos[2]) : 0.0;
+        raw.waterDepth = EnvEngine.getWaterDepth ? EnvEngine.getWaterDepth(ft.anim.pos[0], ft.anim.pos[2]) : 0.0;
+        return raw;
+      };
+
+      const gzInput = gzActive ? buildFighterInput('godzilla') : { groundY: 0, waterDepth: 0 };
+      const kgInput = kgActive ? buildFighterInput('ghidorah') : { groundY: 0, waterDepth: 0 };
+      const mlInput = mlActive ? buildFighterInput('mothra')   : { groundY: 0, waterDepth: 0 };
 
       const gzPx0 = gzAnim.pos[0], gzPz0 = gzAnim.pos[2];
       const kgPx0 = kgAnim.pos[0], kgPz0 = kgAnim.pos[2];
-      gzAnim.update(dt, gzInput, env.buildings);
-      kgAnim.update(dt, kgInput, env.buildings);
+      if (gzActive) gzAnim.update(dt, gzInput, env.buildings);
+      if (kgActive) kgAnim.update(dt, kgInput, env.buildings);
+      if (mlActive) mlAnim.update(dt, mlInput, env.buildings);
       const invDt = 1.0 / Math.max(0.004, dt);
-      gzVelXZ[0] = lerp(gzVelXZ[0], (gzAnim.pos[0] - gzPx0) * invDt, 0.35);
-      gzVelXZ[1] = lerp(gzVelXZ[1], (gzAnim.pos[2] - gzPz0) * invDt, 0.35);
-      kgVelXZ[0] = lerp(kgVelXZ[0], (kgAnim.pos[0] - kgPx0) * invDt, 0.35);
-      kgVelXZ[1] = lerp(kgVelXZ[1], (kgAnim.pos[2] - kgPz0) * invDt, 0.35);
+      gzVelXZ[0] = gzActive ? lerp(gzVelXZ[0], (gzAnim.pos[0] - gzPx0) * invDt, 0.35) : 0;
+      gzVelXZ[1] = gzActive ? lerp(gzVelXZ[1], (gzAnim.pos[2] - gzPz0) * invDt, 0.35) : 0;
+      kgVelXZ[0] = kgActive ? lerp(kgVelXZ[0], (kgAnim.pos[0] - kgPx0) * invDt, 0.35) : 0;
+      kgVelXZ[1] = kgActive ? lerp(kgVelXZ[1], (kgAnim.pos[2] - kgPz0) * invDt, 0.35) : 0;
 
       // Continuous Wading Bow-Wake Water Spray & Chest/Hip Breaking Droplets in Tokyo Bay!
       const gzSpdXZ = Math.hypot(gzVelXZ[0], gzVelXZ[1]);
@@ -4776,18 +5518,17 @@
         }
       }
 
-      // Check Kaiju Foot/Body Contact with Interactive Traps (Oil Towers, Tanker Trucks & Cryo Towers)!
+      // Check Active Kaiju Foot/Body Contact with Interactive Traps (Oil Towers, Tanker Trucks & Cryo Towers)!
       if (env.traps) {
         for (const tr of env.traps) {
           if (tr.triggered) continue;
-          const dGz = Math.hypot(gzAnim.pos[0] - tr.x, gzAnim.pos[2] - tr.z);
-          if (dGz < tr.radius + 1.15 && gzAnim.pos[1] < tr.h + 0.35) {
-            detonateTrap(tr);
-            continue;
-          }
-          const dKg = Math.hypot(kgAnim.pos[0] - tr.x, kgAnim.pos[2] - tr.z);
-          if (dKg < tr.radius + 1.25 && kgAnim.pos[1] < tr.h + 0.35) {
-            detonateTrap(tr);
+          for (const rk of activeRoles) {
+            const a = state.fighters[rk].anim;
+            const dR = Math.hypot(a.pos[0] - tr.x, a.pos[2] - tr.z);
+            if (dR < tr.radius + 1.18 && a.pos[1] < tr.h + 0.35) {
+              detonateTrap(tr);
+              break;
+            }
           }
         }
       }
@@ -4811,7 +5552,7 @@
             size0: 0.65, size1: 2.4, color: [0.76, 0.94, 1.0, 0.42], life: 0.95
           });
         }
-        for (const k of ['godzilla', 'ghidorah']) {
+        for (const k of activeRoles) {
           const a = state.fighters[k].anim;
           if (!a.freeze.active && a.freeze.immuneTimer <= 0 && a.pos[1] < 2.2 && Math.hypot(a.pos[0] - cc.x, a.pos[2] - cc.z) <= cc.radius) {
             if (a.triggerFreeze(cc.freezeSec)) audio.playCryoBurst();
@@ -4819,25 +5560,30 @@
         }
       }
 
-      // Mutual Kaiju Body-to-Body Pushback (respects Godzilla Bite Super-Armor!)
-      if (Math.abs(gzAnim.pos[1] - kgAnim.pos[1]) < 2.25) {
-        const dx = kgAnim.pos[0] - gzAnim.pos[0];
-        const dz = kgAnim.pos[2] - gzAnim.pos[2];
-        const dist = Math.hypot(dx, dz) || 0.001;
-        const minSep = 2.75;
-        if (dist < minSep) {
-          const overlap = minSep - dist;
-          const nx = dx / dist, nz = dz / dist;
-          const gzArmor = typeof gzAnim.hasSuperArmor === 'function' && gzAnim.hasSuperArmor();
-          const gzShare = gzArmor ? 0.0 : 0.5;
-          const kgShare = gzArmor ? 1.0 : 0.5;
-          gzAnim.pos[0] -= nx * overlap * gzShare; gzAnim.pos[2] -= nz * overlap * gzShare;
-          kgAnim.pos[0] += nx * overlap * kgShare; kgAnim.pos[2] += nz * overlap * kgShare;
+      // Mutual Active Kaiju Body-to-Body Pushback (respects Godzilla Bite Super-Armor!)
+      {
+        const kA = state.playerRole, kB = state.opponentRole;
+        const aA = state.fighters[kA].anim, aB = state.fighters[kB].anim;
+        if (Math.abs(aA.pos[1] - aB.pos[1]) < 2.25) {
+          const dx = aB.pos[0] - aA.pos[0];
+          const dz = aB.pos[2] - aA.pos[2];
+          const dist = Math.hypot(dx, dz) || 0.001;
+          const minSep = (kA === 'mothra' || kB === 'mothra') ? 3.35 : 2.75;
+          if (dist < minSep) {
+            const overlap = minSep - dist;
+            const nx = dx / dist, nz = dz / dist;
+            const aArmor = (kA === 'godzilla' && typeof gzAnim.hasSuperArmor === 'function' && gzAnim.hasSuperArmor());
+            const bArmor = (kB === 'godzilla' && typeof gzAnim.hasSuperArmor === 'function' && gzAnim.hasSuperArmor());
+            const shareA = aArmor ? 0.0 : (bArmor ? 1.0 : 0.5);
+            const shareB = bArmor ? 0.0 : (aArmor ? 1.0 : 0.5);
+            aA.pos[0] -= nx * overlap * shareA; aA.pos[2] -= nz * overlap * shareA;
+            aB.pos[0] += nx * overlap * shareB; aB.pos[2] += nz * overlap * shareB;
+          }
         }
       }
 
       // Decay hit flashes, stagger meters & Training Mode auto HP regeneration (immortal sparring!)
-      for (const k of ['godzilla', 'ghidorah']) {
+      for (const k of activeRoles) {
         const f = state.fighters[k];
         f.hitFlash = Math.max(0, f.hitFlash - dt * 4.5);
         f.timeSinceHit = (f.timeSinceHit || 0) + dt;
@@ -4849,6 +5595,9 @@
       state.shake = Math.max(0, state.shake - dt * 2.4);
 
       // Process Godzilla Stomps, Slams (including Gravity Slam!), Tail Whip & Bite Hits!
+      if (gzActive) {
+      const gzFoeKey = getFoeKey('godzilla');
+      const gzFoeAnim = state.fighters[gzFoeKey].anim;
       const gzEv = gzAnim.lastCombatEvents;
       for (const st of gzEv.stomps) handleSurfaceImpact(st.pos, st.intensity * 0.75);
       for (const sl of gzEv.slams) {
@@ -4856,7 +5605,6 @@
         state.shake = Math.max(state.shake, Math.min(0.55, 0.26 * sl.intensity));
         if (sl.type === 'gravitySlam') {
           spawnShockRing(sl.pos, [0.28, 0.78, 1.35], 6.8, 0.46);
-          // Heavy crash after Ghidorah's 1.5s Gravity Field Suspension -> Massive dust plume, camera shake & 75 slam damage!
           audio.playCrashCollapse();
           state.shake = 1.0;
           spawnPuff([sl.pos[0], sl.pos[1] + 0.15, sl.pos[2]], 28, {
@@ -4877,9 +5625,9 @@
             speed: 3.8, upSpeed: 1.8, spread: 1.4, gravity: 1.6,
             size0: 0.65, size1: 2.5, color: [0.34, 0.33, 0.31, 0.54], life: 1.05
           });
-          const dFoe = Math.hypot(kgAnim.pos[0] - sl.pos[0], kgAnim.pos[2] - sl.pos[2]);
-          if (dFoe < 4.5 && kgAnim.pos[1] - kgAnim.groundY < 1.5) {
-            applyDamage('ghidorah', 48, 28, [kgAnim.pos[0], kgAnim.pos[1] + 1.6, kgAnim.pos[2]], v3.norm([kgAnim.pos[0] - sl.pos[0], 0, kgAnim.pos[2] - sl.pos[2]]), [0.85, 0.72, 0.45]);
+          const dFoe = Math.hypot(gzFoeAnim.pos[0] - sl.pos[0], gzFoeAnim.pos[2] - sl.pos[2]);
+          if (dFoe < 4.5 && gzFoeAnim.pos[1] - gzFoeAnim.groundY < 1.5) {
+            applyDamage(gzFoeKey, 48, 28, getTargetCenter(gzFoeKey), v3.norm([gzFoeAnim.pos[0] - sl.pos[0], 0, gzFoeAnim.pos[2] - sl.pos[2]]), [0.85, 0.72, 0.45]);
           }
         }
       }
@@ -4890,14 +5638,14 @@
             speed: 3.4, upSpeed: 1.5, spread: 1.4, gravity: 1.5,
             size0: 0.60, size1: 2.25, color: [0.34, 0.33, 0.31, 0.52], life: 0.90
           });
-          const dKg = Math.hypot(kgAnim.pos[0] - gc.pos[0], kgAnim.pos[2] - gc.pos[2]);
-          if (dKg < gc.radius && (kgAnim.pos[1] - kgAnim.groundY) < 2.6) {
-            const kDir = v3.norm([kgAnim.pos[0] - gzAnim.pos[0], 0, kgAnim.pos[2] - gzAnim.pos[2]]);
-            const wasInvuln = typeof kgAnim.isInvulnerable === 'function' && kgAnim.isInvulnerable();
-            applyDamage('ghidorah', gc.dmg, gc.stagger, [kgAnim.pos[0], kgAnim.pos[1] + 1.65, kgAnim.pos[2]], kDir, [0.95, 0.75, 0.40]);
+          const dFoe = Math.hypot(gzFoeAnim.pos[0] - gc.pos[0], gzFoeAnim.pos[2] - gc.pos[2]);
+          if (dFoe < gc.radius && (gzFoeAnim.pos[1] - gzFoeAnim.groundY) < 2.6) {
+            const kDir = v3.norm([gzFoeAnim.pos[0] - gzAnim.pos[0], 0, gzFoeAnim.pos[2] - gzAnim.pos[2]]);
+            const wasInvuln = gzFoeKey === 'ghidorah' && typeof kgAnim.isInvulnerable === 'function' && kgAnim.isInvulnerable();
+            applyDamage(gzFoeKey, gc.dmg, gc.stagger, getTargetCenter(gzFoeKey), kDir, [0.95, 0.75, 0.40]);
             state.shake = Math.max(state.shake, 0.58);
-            if (!wasInvuln && typeof kgAnim.applyLaunchImpulse === 'function') {
-              kgAnim.applyLaunchImpulse(kDir[0] * gc.knockback * 1.9, kDir[2] * gc.knockback * 1.9, 0.65);
+            if (!wasInvuln && typeof gzFoeAnim.applyLaunchImpulse === 'function') {
+              gzFoeAnim.applyLaunchImpulse(kDir[0] * gc.knockback * 1.9, kDir[2] * gc.knockback * 1.9, 0.65);
             }
           }
           for (const b of env.buildings) {
@@ -4922,14 +5670,14 @@
               size0: 0.75, size1: 2.85, color: [0.34, 0.33, 0.31, 0.55], life: 1.05
             });
           }
-          const dKg = Math.hypot(kgAnim.pos[0] - tw.pos[0], kgAnim.pos[2] - tw.pos[2]);
-          if (dKg < tw.radius && (kgAnim.pos[1] - kgAnim.groundY) < 3.0) {
-            const kDir = v3.norm([kgAnim.pos[0] - tw.pos[0], 0, kgAnim.pos[2] - tw.pos[2]]);
-            const wasInvuln = typeof kgAnim.isInvulnerable === 'function' && kgAnim.isInvulnerable();
-            applyDamage('ghidorah', tw.dmg, tw.stagger, [kgAnim.pos[0], kgAnim.pos[1] + 1.7, kgAnim.pos[2]], kDir, [0.95, 0.78, 0.42]);
+          const dFoe = Math.hypot(gzFoeAnim.pos[0] - tw.pos[0], gzFoeAnim.pos[2] - tw.pos[2]);
+          if (dFoe < tw.radius && (gzFoeAnim.pos[1] - gzFoeAnim.groundY) < 3.0) {
+            const kDir = v3.norm([gzFoeAnim.pos[0] - tw.pos[0], 0, gzFoeAnim.pos[2] - tw.pos[2]]);
+            const wasInvuln = gzFoeKey === 'ghidorah' && typeof kgAnim.isInvulnerable === 'function' && kgAnim.isInvulnerable();
+            applyDamage(gzFoeKey, tw.dmg, tw.stagger, getTargetCenter(gzFoeKey), kDir, [0.95, 0.78, 0.42]);
             state.shake = Math.max(state.shake, 0.72);
-            if (!wasInvuln && typeof kgAnim.applyLaunchImpulse === 'function') {
-              kgAnim.applyLaunchImpulse(kDir[0] * tw.knockback * 2.1, kDir[2] * tw.knockback * 2.1, tw.liftY);
+            if (!wasInvuln && typeof gzFoeAnim.applyLaunchImpulse === 'function') {
+              gzFoeAnim.applyLaunchImpulse(kDir[0] * tw.knockback * 2.1, kDir[2] * tw.knockback * 2.1, tw.liftY);
             }
           }
           for (const b of env.buildings) {
@@ -4944,9 +5692,9 @@
       }
       for (const bh of gzEv.biteHits) {
         audio.playBiteSnap(!bh.isRip);
-        const kgCenter = [kgAnim.pos[0], kgAnim.pos[1] + 1.85, kgAnim.pos[2]];
-        if (v3.dist(bh.pos, kgCenter) < 3.45) {
-          applyDamage('ghidorah', bh.isRip ? 68 : 56, bh.isRip ? 34 : 24, bh.pos, bh.dir, [0.35, 0.88, 1.0]);
+        const foeCenter = getTargetCenter(gzFoeKey);
+        if (v3.dist(bh.pos, foeCenter) < 3.45) {
+          applyDamage(gzFoeKey, bh.isRip ? 68 : 56, bh.isRip ? 34 : 24, bh.pos, bh.dir, [0.35, 0.88, 1.0]);
         } else {
           spawnShockRing(bh.pos, [0.65, 0.82, 1.0], 1.6, 0.22);
         }
@@ -4961,15 +5709,18 @@
           }
         }
       }
+      } // end if (gzActive)
 
       // Process Ghidorah Stomps, Wing Gusts, Slams, Gravity Wave Field & Triple-Viper Bite Snaps!
+      if (kgActive) {
+      const kgFoeKey = getFoeKey('ghidorah');
+      const kgFoeAnim = state.fighters[kgFoeKey].anim;
       const kgEv = kgAnim.lastCombatEvents;
       for (const st of kgEv.stomps) handleSurfaceImpact(st.pos, st.intensity * 0.75);
       for (const wg of kgEv.wingGusts) {
         state.shake = Math.max(state.shake, 0.24);
         const overWater = EnvEngine.isWaterAt(wg.pos[0], wg.pos[2]);
         if (overWater && wg.pos[1] < waterSurfaceY + 4.4) {
-          // Ghidorah Low-Altitude Wing Downwash Ring Carving Whitewater Spray Across Tokyo Bay!
           const altF = clamp(1.0 - (wg.pos[1] - waterSurfaceY) / 4.4, 0.35, 1.15);
           spawnWaterSplash([wg.pos[0], waterSurfaceY + 0.06, wg.pos[2]], 1.35 * altF, {
             plumes: 7, drops: 26, spread: 2.5
@@ -4992,17 +5743,17 @@
           size0: 0.60, size1: 2.3, color: [0.34, 0.33, 0.31, 0.48], life: 0.95
         });
         if (sl.type === 'jumpLand') {
-          const dFoe = Math.hypot(gzAnim.pos[0] - sl.pos[0], gzAnim.pos[2] - sl.pos[2]);
-          if (dFoe < 4.5 && gzAnim.pos[1] - gzAnim.groundY < 1.5) {
-            applyDamage('godzilla', 46, 26, [gzAnim.pos[0], gzAnim.pos[1] + 1.6, gzAnim.pos[2]], v3.norm([gzAnim.pos[0] - sl.pos[0], 0, gzAnim.pos[2] - sl.pos[2]]), [1.0, 0.78, 0.22]);
+          const dFoe = Math.hypot(kgFoeAnim.pos[0] - sl.pos[0], kgFoeAnim.pos[2] - sl.pos[2]);
+          if (dFoe < 4.5 && kgFoeAnim.pos[1] - kgFoeAnim.groundY < 1.5) {
+            applyDamage(kgFoeKey, 46, 26, getTargetCenter(kgFoeKey), v3.norm([kgFoeAnim.pos[0] - sl.pos[0], 0, kgFoeAnim.pos[2] - sl.pos[2]]), [1.0, 0.78, 0.22]);
           }
         }
       }
       for (const bs of kgEv.biteSnaps) {
         audio.playBiteSnap(bs.isFinisher);
-        const gzCenter = [gzAnim.pos[0], gzAnim.pos[1] + 1.85, gzAnim.pos[2]];
-        if (v3.dist(bs.pos, gzCenter) < 3.55) {
-          applyDamage('godzilla', bs.isFinisher ? 64 : 38, bs.isFinisher ? 36 : 16, bs.pos, bs.dir, [1.0, 0.78, 0.18]);
+        const foeCenter = getTargetCenter(kgFoeKey);
+        if (v3.dist(bs.pos, foeCenter) < 3.55) {
+          applyDamage(kgFoeKey, bs.isFinisher ? 64 : 38, bs.isFinisher ? 36 : 16, bs.pos, bs.dir, [1.0, 0.78, 0.18]);
         } else {
           spawnShockRing(bs.pos, [1.0, 0.80, 0.25], bs.isFinisher ? 2.1 : 1.4, 0.24);
         }
@@ -5018,12 +5769,12 @@
         }
       }
 
-      // Ghidorah Q Single-Head Blue Gravity Beam -> Enveloping Blue Lightning-Mist Vortex & Godzilla Levitation!
+      // Ghidorah Q Single-Head Blue Gravity Beam -> Enveloping Blue Lightning-Mist Vortex & Foe Levitation!
       if (kgAnim.gravWave && kgAnim.gravWave.active) {
         const gw = kgAnim.gravWave;
         const ro = kgAnim.muzzles[0].pos;
         let rd = kgAnim.muzzles[0].dir;
-        const gzBodyCenter = [gzAnim.pos[0], gzAnim.pos[1] + 1.80, gzAnim.pos[2]];
+        const foeBodyCenter = getTargetCenter(kgFoeKey);
 
         if (gw.phase === 'charging' && Math.random() < dt * 22.0) {
           const cue = v3.add(ro, v3.scale(rd, 1.6));
@@ -5038,9 +5789,9 @@
             const toAim = v3.norm(v3.sub(state.aim.worldPt, ro));
             rd = v3.norm(v3.lerp(rd, toAim, v3.dot(rd, toAim) > 0.35 ? 0.95 : 0.72));
           } else {
-            const toGz = v3.norm(v3.sub(gzBodyCenter, ro));
-            if (v3.dot([rd[0], 0, rd[2]], [toGz[0], 0, toGz[2]]) > 0.55) {
-              rd = v3.norm(v3.lerp(rd, toGz, 0.88));
+            const toFoe = v3.norm(v3.sub(foeBodyCenter, ro));
+            if (v3.dot([rd[0], 0, rd[2]], [toFoe[0], 0, toFoe[2]]) > 0.55) {
+              rd = v3.norm(v3.lerp(rd, toFoe, 0.88));
             }
           }
           let bestT = 22.0;
@@ -5063,11 +5814,11 @@
               hitGravBuilding = b;
             }
           }
-          const tGz = raySphereHit(ro, rd, gzBodyCenter, 2.10, bestT);
-          let directHitGz = false;
-          if (tGz !== null) {
-            bestT = tGz;
-            directHitGz = true;
+          const tFoe = raySphereHit(ro, rd, foeBodyCenter, 2.10, bestT);
+          let directHitFoe = false;
+          if (tFoe !== null) {
+            bestT = tFoe;
+            directHitFoe = true;
             hitSurfaceKind = null;
             hitGravBuilding = null;
           }
@@ -5081,26 +5832,24 @@
           const impactGroundY = EnvEngine.getGroundHeight ? EnvEngine.getGroundHeight(kgBlueGravHit[0], kgBlueGravHit[2]) : 0.0;
           gw.fieldCenter = [kgBlueGravHit[0], impactGroundY, kgBlueGravHit[2]];
 
-          // Trigger the Enveloping Blue Lightning-Mist Vortex immediately upon hitting Godzilla (or after 0.18s splash)!
-          const splashDistGz = Math.hypot(gzAnim.pos[0] - kgBlueGravHit[0], gzAnim.pos[2] - kgBlueGravHit[2]);
-          if (!gw.grabEmitted && (directHitGz || (gw.timer >= 0.18 && splashDistGz <= gw.fieldRadius * 0.92))) {
-            const vortexCenter = splashDistGz <= gw.fieldRadius
-              ? [gzAnim.pos[0], gzAnim.groundY, gzAnim.pos[2]]
+          const splashDistFoe = Math.hypot(kgFoeAnim.pos[0] - kgBlueGravHit[0], kgFoeAnim.pos[2] - kgBlueGravHit[2]);
+          if (!gw.grabEmitted && (directHitFoe || (gw.timer >= 0.18 && splashDistFoe <= gw.fieldRadius * 0.92))) {
+            const vortexCenter = splashDistFoe <= gw.fieldRadius
+              ? [kgFoeAnim.pos[0], kgFoeAnim.groundY, kgFoeAnim.pos[2]]
               : [kgBlueGravHit[0], impactGroundY, kgBlueGravHit[2]];
             let caught = false;
-            if ((directHitGz || splashDistGz <= gw.fieldRadius) && (gzAnim.pos[1] - gzAnim.groundY) < 2.8) {
-              if (typeof gzAnim.isGuarding === 'function' && gzAnim.isGuarding()) {
+            if ((directHitFoe || splashDistFoe <= gw.fieldRadius) && (kgFoeAnim.pos[1] - kgFoeAnim.groundY) < 2.8) {
+              if (kgFoeKey === 'godzilla' && typeof gzAnim.isGuarding === 'function' && gzAnim.isGuarding()) {
                 if (gzAnim.isPerfectGuardWindow()) gzAnim.onPerfectGuard();
                 audio.playGuardClang(true);
                 spawnShockRing([gzAnim.pos[0], gzAnim.pos[1] + 1.8, gzAnim.pos[2]], [0.45, 0.96, 1.0], 4.4, 0.38);
-              } else {
-                caught = gzAnim.triggerGravitySuspension(gw.holdDur);
-                applyDamage('godzilla', 24, 18, gzBodyCenter, [rd[0], 0, rd[2]], [0.28, 0.88, 1.0]);
+              } else if (typeof kgFoeAnim.triggerGravitySuspension === 'function') {
+                caught = kgFoeAnim.triggerGravitySuspension(gw.holdDur);
+                applyDamage(kgFoeKey, 24, 18, foeBodyCenter, [rd[0], 0, rd[2]], [0.28, 0.88, 1.0]);
               }
             }
             spawnGravityFieldRocks(vortexCenter, gw.fieldRadius);
             spawnShockRing([vortexCenter[0], vortexCenter[1] + 0.18, vortexCenter[2]], [0.22, 0.84, 1.6], gw.fieldRadius * 1.18, 0.45);
-            // Instant burst of enveloping Blue Mist ring on hit!
             for (let m = 0; m < 14; m++) {
               const ma = (m / 14) * Math.PI * 2;
               const mr = gw.fieldRadius * (0.52 + 0.35 * Math.random());
@@ -5112,19 +5861,20 @@
             kgAnim.lockGravityBeamImpact(vortexCenter, caught);
           }
         } else if (gw.phase === 'channeling') {
-          const fc = gzAnim.gravLift.active
-            ? [gzAnim.pos[0], gzAnim.groundY, gzAnim.pos[2]]
+          const foeLifted = kgFoeAnim.gravLift && kgFoeAnim.gravLift.active;
+          const fc = foeLifted
+            ? [kgFoeAnim.pos[0], kgFoeAnim.groundY, kgFoeAnim.pos[2]]
             : gw.fieldCenter;
           gw.fieldCenter[0] = fc[0];
           gw.fieldCenter[2] = fc[2];
-          kgBlueGravHit = gzAnim.gravLift.active
-            ? [gzAnim.pos[0], gzAnim.pos[1] + 1.55, gzAnim.pos[2]]
+          kgBlueGravHit = foeLifted
+            ? [kgFoeAnim.pos[0], kgFoeAnim.pos[1] + 1.55, kgFoeAnim.pos[2]]
             : [fc[0], (EnvEngine.getGroundHeight ? EnvEngine.getGroundHeight(fc[0], fc[2]) : 0.0) + 1.5, fc[2]];
         }
 
-        // Continuous Ring of Swirling Electric-Blue Mist & Rising Lightning Sparks shrouding the target area!
         if (gw.vortexPower > 0.2) {
-          const fc = gzAnim.gravLift.active ? [gzAnim.pos[0], gzAnim.groundY, gzAnim.pos[2]] : gw.fieldCenter;
+          const foeLifted = kgFoeAnim.gravLift && kgFoeAnim.gravLift.active;
+          const fc = foeLifted ? [kgFoeAnim.pos[0], kgFoeAnim.groundY, kgFoeAnim.pos[2]] : gw.fieldCenter;
           const fr = gw.fieldRadius;
           const gy = EnvEngine.getGroundHeight ? EnvEngine.getGroundHeight(fc[0], fc[2]) : 0.0;
           if (Math.random() < dt * 22.0) {
@@ -5135,21 +5885,15 @@
               kind: 'puff',
               pos: [fc[0] + Math.cos(ang) * ringR, gy + 0.45 + Math.random() * 2.5, fc[2] + Math.sin(ang) * ringR],
               vel: [tangX, 1.25 + Math.random() * 1.1, tangZ],
-              gravity: -0.22,
-              drag: 0,
-              bounce: 0,
-              rot: Math.random() * 6.283,
-              rotSpd: 0.45,
-              seed: Math.random(),
-              size0: 0.95,
-              size1: 2.45,
+              gravity: -0.22, drag: 0, bounce: 0,
+              rot: Math.random() * 6.283, rotSpd: 0.45, seed: Math.random(),
+              size0: 0.95, size1: 2.45,
               color: Math.random() < 0.5 ? [0.10, 0.42, 0.85, 0.24] : [0.22, 0.65, 0.96, 0.19],
-              age: 0,
-              life: 0.70 + Math.random() * 0.30
+              age: 0, life: 0.70 + Math.random() * 0.30
             });
           }
           if (Math.random() < dt * 12.0) {
-            spawnShockRing([fc[0], gy + 0.12 + (gzAnim.gravLift.active ? 1.8 * Math.random() : 0), fc[2]], [0.20, 0.76, 1.55], fr * 0.96, 0.34);
+            spawnShockRing([fc[0], gy + 0.12 + (foeLifted ? 1.8 * Math.random() : 0), fc[2]], [0.20, 0.76, 1.55], fr * 0.96, 0.34);
             spawnPuff([fc[0], gy + 0.45, fc[2]], 2, {
               kind: 'spark', speed: 2.4, upSpeed: 4.8, spread: fr * 1.15, gravity: -2.6,
               size0: 0.26, size1: 0.06, color: [0.35, 0.88, 1.0, 1.0], life: 0.58
@@ -5162,21 +5906,157 @@
         const gr = kgEv.gravityGrab.radius;
         spawnGravityFieldRocks(gc, gr);
         spawnShockRing([gc[0], gc[1] + 0.15, gc[2]], [0.25, 0.82, 1.5], gr * 1.20, 0.45);
-        const dGz = Math.hypot(gzAnim.pos[0] - gc[0], gzAnim.pos[2] - gc[2]);
+        const dFoe = Math.hypot(kgFoeAnim.pos[0] - gc[0], kgFoeAnim.pos[2] - gc[2]);
         let caught = false;
-        if (dGz <= gr && (gzAnim.pos[1] - gzAnim.groundY) < 2.6) {
-          if (typeof gzAnim.isGuarding === 'function' && gzAnim.isGuarding()) {
+        if (dFoe <= gr && (kgFoeAnim.pos[1] - kgFoeAnim.groundY) < 2.6) {
+          if (kgFoeKey === 'godzilla' && typeof gzAnim.isGuarding === 'function' && gzAnim.isGuarding()) {
             if (gzAnim.isPerfectGuardWindow()) gzAnim.onPerfectGuard();
             audio.playGuardClang(true);
             spawnShockRing([gzAnim.pos[0], gzAnim.pos[1] + 1.8, gzAnim.pos[2]], [0.45, 0.96, 1.0], 4.2, 0.38);
-          } else {
-            caught = gzAnim.triggerGravitySuspension(kgAnim.gravWave.holdDur);
+          } else if (typeof kgFoeAnim.triggerGravitySuspension === 'function') {
+            caught = kgFoeAnim.triggerGravitySuspension(kgAnim.gravWave.holdDur);
           }
         }
         kgAnim.notifyGravityWaveCaught(caught);
       }
-      if (kgEv.gravitySlamCmd && typeof gzAnim.forceGravitySlam === 'function') {
-        gzAnim.forceGravitySlam();
+      if (kgEv.gravitySlamCmd && typeof kgFoeAnim.forceGravitySlam === 'function') {
+        kgFoeAnim.forceGravitySlam();
+      }
+      } // end if (kgActive)
+
+      // Hold RMB auto rapid-fire silk for Mothra Larva!
+      if (rmbHeld && state.playerRole === 'mothra' && mlActive && !introLocked && !state.winner && mlAnim.silk.state === 'idle' && mlAnim.silk.cooldownLeft <= 0) {
+        triggerPlayerBreath();
+      }
+
+      // Process Mothra Larva Ram, Jump Landing, Q Spiderweb Projectile & RMB Rapid Silk Spray!
+      if (mlActive) {
+        const mlFoeKey = getFoeKey('mothra');
+        const mlFoeAnim = state.fighters[mlFoeKey].anim;
+        const mlEv = mlAnim.lastCombatEvents;
+        const mlFwdX = Math.sin(mlAnim.yaw), mlFwdZ = Math.cos(mlAnim.yaw);
+        const mlFwdHoriz = [mlFwdX, 0, mlFwdZ];
+
+        // Ironclad forward-only aim helper: guarantees Silk & Spiderweb NEVER spray backward even at point-blank range!
+        const computeMothraForwardAim = (ro, foeCtr) => {
+          const toFoe = v3.sub(foeCtr, ro);
+          const foeDist = v3.len(toFoe);
+          const toFoeDir = foeDist > 0.15 ? v3.scale(toFoe, 1 / foeDist) : mlFwdHoriz;
+          const foeInFrontOfMouth = v3.dot(toFoeDir, mlFwdHoriz) > 0.48;
+          if (state.playerRole === 'mothra' && state.cameraMode === 'follow') {
+            const camFwd = v3.norm([-Math.sin(cam.yaw) * Math.cos(cam.pitch), clamp(-Math.sin(cam.pitch) + 0.14, -0.10, 0.34), -Math.cos(cam.yaw) * Math.cos(cam.pitch)]);
+            const aimVec = v3.sub(state.aim.worldPt, ro);
+            const aimDist = v3.len(aimVec);
+            const toAimDir = aimDist > 0.25 ? v3.scale(aimVec, 1 / aimDist) : camFwd;
+            const aimInFrontOfMouth = v3.dot(toAimDir, mlFwdHoriz) > 0.55;
+            let dir = camFwd;
+            if (state.aim.lockedOnEnemy && aimInFrontOfMouth) {
+              dir = toAimDir;
+            } else if (foeInFrontOfMouth && foeDist < 15.0 && v3.dot([camFwd[0], 0, camFwd[2]], [toFoeDir[0], 0, toFoeDir[2]]) > 0.72) {
+              dir = toFoeDir;
+            } else if (aimInFrontOfMouth && aimDist > 2.4) {
+              dir = toAimDir;
+            }
+            if (v3.dot(dir, mlFwdHoriz) < 0.55) {
+              dir = v3.norm([mlFwdX, clamp(camFwd[1], 0.02, 0.28), mlFwdZ]);
+            }
+            if (dir[1] < -0.14 && !state.aim.lockedOnEnemy) {
+              dir = v3.norm([dir[0], -0.02, dir[2]]);
+            }
+            return dir;
+          }
+          return foeInFrontOfMouth ? toFoeDir : v3.norm([mlFwdX, 0.08, mlFwdZ]);
+        };
+
+        for (const sl of mlEv.slams) {
+          handleSurfaceImpact(sl.pos, sl.intensity * 0.55);
+          if (sl.type === 'gravitySlam') {
+            audio.playCrashCollapse();
+            state.shake = Math.max(state.shake, 0.65);
+            applyDamage('mothra', 65, 0, getTargetCenter('mothra'), null, [0.35, 0.82, 1.0], { ignoreDownMult: true });
+          }
+        }
+        for (const rh of mlEv.ramHits) {
+          const foeCtr = getTargetCenter(mlFoeKey);
+          const dFoe = Math.hypot(mlFoeAnim.pos[0] - rh.pos[0], mlFoeAnim.pos[2] - rh.pos[2]);
+          if (dFoe < 3.65 && Math.abs(mlFoeAnim.pos[1] - mlAnim.pos[1]) < 2.6) {
+            applyDamage(mlFoeKey, rh.dmg, rh.stagger, foeCtr, rh.dir, [0.98, 0.92, 0.78]);
+            audio.playStomp(0.85, false);
+            spawnPuff(rh.pos, 10, {
+              speed: 3.4, upSpeed: 2.2, spread: 0.7, gravity: 2.2,
+              size0: 0.35, size1: 1.45, color: [0.92, 0.88, 0.82, 0.55], life: 0.72
+            });
+          } else {
+            spawnShockRing(rh.pos, [0.92, 0.88, 0.78], 1.6, 0.22);
+          }
+        }
+        for (const ws of mlEv.webShots) {
+          const foeCtr = getTargetCenter(mlFoeKey);
+          const wDir = computeMothraForwardAim(ws.pos, foeCtr);
+          activeWebs.push({
+            owner: 'mothra', pos: ws.pos.slice(), dir: wDir,
+            speed: 20.0, age: 0, life: 1.55, seed: Math.random() * 6.28
+          });
+        }
+        // RMB Rapid-Fire Silk Spray Raycast (Zero backward spray, reliable point-blank + mid-range hit!)
+        if (mlAnim.silk.beamPower > 0.03) {
+          const ro = mlAnim.silk.muzzleWorldPos;
+          const foeCtr = getTargetCenter(mlFoeKey);
+          const rd = computeMothraForwardAim(ro, foeCtr);
+          let bestT = 17.5;
+          const surfMl = raySurfaceHit(ro, rd, bestT);
+          if (surfMl && surfMl.t > 1.2) bestT = surfMl.t;
+          for (const b of env.buildings) {
+            if (b.destroyed) continue;
+            const tb = rayBoxHitWithNormal(ro, rd, [b.x - b.halfX, 0, b.z - b.halfZ], [b.x + b.halfX, b.h, b.z + b.halfZ], bestT);
+            if (tb !== null && tb.t > 0.6 && tb.t < bestT) bestT = tb.t;
+          }
+          const foeRad = getTargetRadius(mlFoeKey) + 0.50;
+          const tFoe = raySphereHit(ro, rd, foeCtr, foeRad, bestT);
+          const pointBlankHit = (v3.dist(ro, foeCtr) <= foeRad + 0.55) && (v3.dot(v3.norm([mlFoeAnim.pos[0] - mlAnim.pos[0], 0, mlFoeAnim.pos[2] - mlAnim.pos[2]]), mlFwdHoriz) > 0.45);
+          if (tFoe !== null || pointBlankHit) {
+            bestT = tFoe !== null ? Math.max(1.2, tFoe) : 1.65;
+            const hitPt = v3.add(ro, v3.scale(rd, bestT));
+            if (!mlAnim.silk.hitApplied) {
+              mlAnim.silk.hitApplied = true;
+              applySilkHit(mlFoeKey, hitPt, [rd[0], 0, rd[2]]);
+            }
+          }
+          mlSilkHit = v3.add(ro, v3.scale(rd, Math.max(1.2, bestT)));
+          if (Math.random() < 0.50) {
+            spawnPuff(mlSilkHit, 1, {
+              speed: 1.8, upSpeed: 1.2, spread: 0.28, gravity: 2.0,
+              size0: 0.20, size1: 0.78, color: [0.95, 0.97, 1.0, 0.60], life: 0.38
+            });
+          }
+        }
+      }
+
+      // Advance Spinning 3D Spiderweb Projectiles (Q Skill -> 50% Slow for 5s on hit!)
+      for (let w = activeWebs.length - 1; w >= 0; w--) {
+        const wb = activeWebs[w];
+        wb.age += dt;
+        wb.pos[0] += wb.dir[0] * wb.speed * dt;
+        wb.pos[1] += wb.dir[1] * wb.speed * dt;
+        wb.pos[2] += wb.dir[2] * wb.speed * dt;
+        const tgtKey = getFoeKey(wb.owner);
+        const tgtCtr = getTargetCenter(tgtKey);
+        const hitDist = getTargetRadius(tgtKey) + 0.95;
+        let remove = wb.age >= wb.life || wb.pos[1] < -0.5;
+        if (v3.dist(wb.pos, tgtCtr) < hitDist) {
+          applyWebSlow(tgtKey, wb.pos.slice(), [wb.dir[0], 0, wb.dir[2]]);
+          remove = true;
+        }
+        if (!remove) {
+          for (const b of env.buildings) {
+            if (!b.destroyed && Math.abs(wb.pos[0] - b.x) < b.halfX + 0.4 && Math.abs(wb.pos[2] - b.z) < b.halfZ + 0.4 && wb.pos[1] < b.h) {
+              spawnPuff(wb.pos, 8, { speed: 2.2, upSpeed: 1.4, gravity: 1.5, size0: 0.3, size1: 1.2, color: [0.95, 0.97, 1.0, 0.6], life: 0.6 });
+              remove = true;
+              break;
+            }
+          }
+        }
+        if (remove) activeWebs.splice(w, 1);
       }
       for (let r = levitatingRocks.length - 1; r >= 0; r--) {
         const rk = levitatingRocks[r];
@@ -5229,30 +6109,30 @@
       }
 
       // Process Godzilla Continuous Atomic Breath Raycast (Parallax-Safe Close-Range Aim!)
-      if (gzAnim.breath.beamPower > 0.05) {
+      if (gzActive && gzAnim.breath.beamPower > 0.05) {
+        const gzFoeKey = getFoeKey('godzilla');
+        const gzFoeTarget = getTargetCenter(gzFoeKey);
         const ro = gzAnim.breath.muzzleWorldPos;
         let rd = gzAnim.breath.beamDirWorld;
         if (state.playerRole === 'godzilla' && state.cameraMode === 'follow') {
           const aimVec = v3.sub(state.aim.worldPt, ro);
           const aimDist = v3.len(aimVec);
-          const kgCtr = [kgAnim.pos[0], kgAnim.pos[1] + 1.85, kgAnim.pos[2]];
-          const toKg = v3.sub(kgCtr, ro);
-          const kgDist = v3.len(toKg);
-          const toKgDir = kgDist > 0.1 ? v3.scale(toKg, 1 / kgDist) : rd;
+          const toFoe = v3.sub(gzFoeTarget, ro);
+          const foeDist = v3.len(toFoe);
+          const toFoeDir = foeDist > 0.1 ? v3.scale(toFoe, 1 / foeDist) : rd;
           if (state.aim.lockedOnEnemy && aimDist > 0.4) {
             const toAim = v3.scale(aimVec, 1 / aimDist);
             if (v3.dot(rd, toAim) > 0.45) rd = v3.norm(v3.lerp(rd, toAim, 0.95));
-          } else if (kgDist < 10.0 && v3.dot(rd, toKgDir) > 0.88) {
-            // Close-range dead-ahead assist: prevents right-shoulder parallax from whiffing past Ghidorah!
-            rd = v3.norm(v3.lerp(rd, toKgDir, 0.85));
+          } else if (foeDist < 10.0 && v3.dot(rd, toFoeDir) > 0.88) {
+            rd = v3.norm(v3.lerp(rd, toFoeDir, 0.85));
           } else if (aimDist > 7.5) {
             const toAim = v3.scale(aimVec, 1 / aimDist);
             if (v3.dot(rd, toAim) > 0.85) rd = v3.norm(v3.lerp(rd, toAim, 0.78));
           }
         } else {
-          const toKgDir = v3.norm(v3.sub([kgAnim.pos[0], kgAnim.pos[1] + 1.9, kgAnim.pos[2]], ro));
-          if (v3.dot([rd[0], 0, rd[2]], [toKgDir[0], 0, toKgDir[2]]) > 0.82) {
-            rd = v3.norm([rd[0], lerp(rd[1], toKgDir[1], 0.75), rd[2]]);
+          const toFoeDir = v3.norm(v3.sub(gzFoeTarget, ro));
+          if (v3.dot([rd[0], 0, rd[2]], [toFoeDir[0], 0, toFoeDir[2]]) > 0.82) {
+            rd = v3.norm([rd[0], lerp(rd[1], toFoeDir[1], 0.75), rd[2]]);
           }
         }
 
@@ -5285,13 +6165,12 @@
             if (tt !== null && tt < bestT) { bestT = tt; hitTrap = tr; hitBuilding = null; hitSurfaceKind = null; }
           }
         }
-        const kgTarget = [kgAnim.pos[0], kgAnim.pos[1] + 1.9, kgAnim.pos[2]];
-        const tKg = raySphereHit(ro, rd, kgTarget, 1.85, bestT);
-        if (tKg !== null) {
-          bestT = tKg;
+        const tFoe = raySphereHit(ro, rd, gzFoeTarget, getTargetRadius(gzFoeKey), bestT);
+        if (tFoe !== null) {
+          bestT = tFoe;
           hitBuilding = null; hitTrap = null; hitSurfaceKind = null;
           const hitPt = v3.add(ro, v3.scale(rd, bestT));
-          applyDamage('ghidorah', 128 * dt * gzAnim.breath.beamPower, 46 * dt, Math.random() < 0.35 ? hitPt : null, [rd[0], 0, rd[2]], [0.25, 0.86, 1.0]);
+          applyDamage(gzFoeKey, 128 * dt * gzAnim.breath.beamPower, 46 * dt, Math.random() < 0.35 ? hitPt : null, [rd[0], 0, rd[2]], [0.25, 0.86, 1.0]);
         } else if (hitTrap) {
           detonateTrap(hitTrap);
         } else if (hitBuilding) {
@@ -5310,7 +6189,7 @@
       }
 
       // Godzilla Post-Breath Chest Charcoal Ember Rising Sparks!
-      if (gzAnim.breath.chestEmber > 0.15 && Math.random() < gzAnim.breath.chestEmber * 0.55) {
+      if (gzActive && gzAnim.breath.chestEmber > 0.15 && Math.random() < gzAnim.breath.chestEmber * 0.55) {
         spawnPuff(gzAnim.breath.chestWorldPos, 1, {
           kind: 'spark', speed: 0.8, upSpeed: 1.9, spread: 0.35, gravity: -0.6,
           size0: 0.14, size1: 0.03, color: [1.4, 0.38, 0.05, 1.0], life: 0.65
@@ -5318,8 +6197,9 @@
       }
 
       // Process Ghidorah Triple Golden Gravity Beams Raycast (Guided by Damped Crosshair when Player!)
-      if (kgAnim.beam.beamPower > 0.05) {
-        const gzTarget = [gzAnim.pos[0], gzAnim.pos[1] + 1.85, gzAnim.pos[2]];
+      if (kgActive && kgAnim.beam.beamPower > 0.05) {
+        const kgFoeKey = getFoeKey('ghidorah');
+        const foeTarget = getTargetCenter(kgFoeKey);
         for (let m = 0; m < 3; m++) {
           const ro = kgAnim.muzzles[m].pos;
           let rd = kgAnim.muzzles[m].dir;
@@ -5327,22 +6207,22 @@
             const spreadOff = m === 0 ? [0, 0.08, 0] : m === 1 ? [0.28, -0.04, 0] : [-0.28, -0.04, 0];
             const aimVec = v3.sub(v3.add(state.aim.worldPt, spreadOff), ro);
             const aimDist = v3.len(aimVec);
-            const toGz = v3.sub(gzTarget, ro);
-            const gzDist = v3.len(toGz);
-            const toGzDir = gzDist > 0.1 ? v3.scale(toGz, 1 / gzDist) : rd;
+            const toFoe = v3.sub(foeTarget, ro);
+            const foeDist = v3.len(toFoe);
+            const toFoeDir = foeDist > 0.1 ? v3.scale(toFoe, 1 / foeDist) : rd;
             if (state.aim.lockedOnEnemy && aimDist > 0.4) {
               const toAim = v3.scale(aimVec, 1 / aimDist);
               if (v3.dot(rd, toAim) > 0.45) rd = v3.norm(v3.lerp(rd, toAim, 0.94));
-            } else if (gzDist < 10.0 && v3.dot(rd, toGzDir) > 0.88) {
-              rd = v3.norm(v3.lerp(rd, toGzDir, 0.82));
+            } else if (foeDist < 10.0 && v3.dot(rd, toFoeDir) > 0.88) {
+              rd = v3.norm(v3.lerp(rd, toFoeDir, 0.82));
             } else if (aimDist > 7.5) {
               const toAim = v3.scale(aimVec, 1 / aimDist);
               if (v3.dot(rd, toAim) > 0.85) rd = v3.norm(v3.lerp(rd, toAim, 0.76));
             }
           } else {
-            const toGzDir = v3.norm(v3.sub(gzTarget, ro));
-            if (v3.dot([rd[0], 0, rd[2]], [toGzDir[0], 0, toGzDir[2]]) > 0.78) {
-              rd = v3.norm(v3.lerp(rd, toGzDir, 0.72));
+            const toFoeDir = v3.norm(v3.sub(foeTarget, ro));
+            if (v3.dot([rd[0], 0, rd[2]], [toFoeDir[0], 0, toFoeDir[2]]) > 0.78) {
+              rd = v3.norm(v3.lerp(rd, toFoeDir, 0.72));
             }
           }
           let bestT = 24.0;
@@ -5374,12 +6254,12 @@
               if (tt !== null && tt < bestT) { bestT = tt; hitTr = tr; hitB = null; hitSurfaceKind = null; }
             }
           }
-          const tGz = raySphereHit(ro, rd, gzTarget, 1.75, bestT);
-          if (tGz !== null) {
-            bestT = tGz;
+          const tFoe = raySphereHit(ro, rd, foeTarget, getTargetRadius(kgFoeKey), bestT);
+          if (tFoe !== null) {
+            bestT = tFoe;
             hitB = null; hitTr = null; hitSurfaceKind = null;
             const hitPt = v3.add(ro, v3.scale(rd, bestT));
-            applyDamage('godzilla', 44 * dt * kgAnim.beam.beamPower, 16 * dt, Math.random() < 0.22 ? hitPt : null, [rd[0], 0, rd[2]], [1.0, 0.82, 0.20]);
+            applyDamage(kgFoeKey, 44 * dt * kgAnim.beam.beamPower, 16 * dt, Math.random() < 0.22 ? hitPt : null, [rd[0], 0, rd[2]], [1.0, 0.82, 0.20]);
           } else if (hitTr) {
             detonateTrap(hitTr);
           } else if (hitB) {
@@ -5411,7 +6291,7 @@
       ashMoteTimer -= dt;
       if (ashMoteTimer <= 0) {
         ashMoteTimer = 0.065;
-        const pRef = state.playerRole === 'godzilla' ? gzAnim.pos : kgAnim.pos;
+        const pRef = state.fighters[state.playerRole].anim.pos;
         if (Math.random() < 0.45) {
           // Wide, low-drifting pale silver-grey Ginza smoke/dust banks rolling across streets!
           pushParticle({
@@ -5506,13 +6386,12 @@
       stepParticlesAndDebris(dt);
 
       // Update Damped Over-The-Shoulder Action Camera Target!
-      const pAnim = state.playerRole === 'godzilla' ? gzAnim : kgAnim;
+      const pAnim = state.fighters[state.playerRole].anim;
       if (state.cameraMode === 'follow') {
-        // Subtle 0.65m over-the-right-shoulder offset (tightened from 1.18m to eliminate close-range rightward aim parallax!)
         const shRightX = Math.cos(cam.yaw) * 0.65;
         const shRightZ = -Math.sin(cam.yaw) * 0.65;
         const tx = pAnim.pos[0] + shRightX;
-        const ty = pAnim.pos[1] + (state.playerRole === 'ghidorah' ? 2.45 : 2.25);
+        const ty = pAnim.pos[1] + (state.playerRole === 'ghidorah' ? 2.45 : (state.playerRole === 'mothra' ? 1.35 : 2.25));
         const tz = pAnim.pos[2] + shRightZ;
         cam.target[0] = lerp(cam.target[0], tx, 1 - Math.exp(-8.0 * dt));
         cam.target[1] = lerp(cam.target[1], ty, 1 - Math.exp(-7.5 * dt));
@@ -5601,9 +6480,8 @@
           const tb = rayBoxHit(rayStart, aimDir, [b.x - b.halfX, 0, b.z - b.halfZ], [b.x + b.halfX, b.h, b.z + b.halfZ], bestAimT);
           if (tb !== null && tb > 2.2 && tb < bestAimT) bestAimT = tb;
         }
-        const foeAnim = state.playerRole === 'godzilla' ? kgAnim : gzAnim;
-        const foeCenter = [foeAnim.pos[0], foeAnim.pos[1] + 1.85, foeAnim.pos[2]];
-        const tFoe = raySphereHit(rayStart, aimDir, foeCenter, 2.25, bestAimT);
+        const foeCenter = getTargetCenter(state.opponentRole);
+        const tFoe = raySphereHit(rayStart, aimDir, foeCenter, getTargetRadius(state.opponentRole) + 0.35, bestAimT);
         if (tFoe !== null) {
           bestAimT = tFoe;
           state.aim.lockedOnEnemy = true;
@@ -5645,8 +6523,9 @@
         gl.drawElements(gl.TRIANGLES, env.indices.length, envIdxType, 0);
       }
 
-      const showGz = !isShowcase || state.playerRole === 'godzilla';
-      const showKg = !isShowcase || state.playerRole === 'ghidorah';
+      const showGz = isRoleActive('godzilla');
+      const showKg = isRoleActive('ghidorah');
+      const showMl = isRoleActive('mothra') && !!mlAnim && !!progMl;
 
       // 1b) Draw Godzilla Skinned Mesh
       if (showGz) {
@@ -5698,6 +6577,25 @@
         gl.uniform3fv(uKg.uMuzzle2, kgAnim.muzzles[2].pos);
         gl.bindVertexArray(kgGL.vao);
         gl.drawElements(gl.TRIANGLES, kgGL.count, kgGL.type, 0);
+      }
+
+      // 1c-2) Draw Mothra Larva Skinned Mesh
+      if (showMl) {
+        gl.useProgram(progMl);
+        gl.uniformMatrix4fv(uMl.uViewProj, false, vp);
+        gl.uniformMatrix4fv(uMl['uBones[0]'], false, mlAnim.skinMatrices);
+        gl.uniform1i(uMl.uShadowPass, 0);
+        gl.uniform1f(uMl.uShadowY, isStudio ? 0.012 : ((mlAnim.groundY < -0.10) ? (mlAnim.groundY + 0.035) : 0.028));
+        gl.uniform3fv(uMl.uCamPos, eye);
+        gl.uniform3fv(uMl.uSunDir, sunDir);
+        gl.uniform1f(uMl.uTime, nowSec);
+        gl.uniform1f(uMl.uSilkPower, mlAnim.silk ? mlAnim.silk.beamPower : 0.0);
+        gl.uniform1f(uMl.uSilkArmorGlow, mlAnim.silkArmor ? mlAnim.silkArmor.glow : 0.0);
+        gl.uniform1f(uMl.uHitFlash, state.fighters.mothra.hitFlash);
+        gl.uniform1f(uMl.uFreezeLevel, mlAnim.freeze ? mlAnim.freeze.level : 0.0);
+        gl.uniform1i(uMl.uStudioMode, isStudio ? 1 : 0);
+        gl.bindVertexArray(mlGL.vao);
+        gl.drawElements(gl.TRIANGLES, mlGL.count, mlGL.type, 0);
       }
 
       // 1d) Hardware-Instanced 3D Concrete/Brick Rubble, Shrapnel & Gravity-Levitated Blocks (1 single draw call!)
@@ -5767,6 +6665,13 @@
         gl.uniform1i(uKg.uShadowPass, 1);
         gl.bindVertexArray(kgGL.vao);
         gl.drawElements(gl.TRIANGLES, kgGL.count, kgGL.type, 0);
+      }
+
+      if (showMl) {
+        gl.useProgram(progMl);
+        gl.uniform1i(uMl.uShadowPass, 1);
+        gl.bindVertexArray(mlGL.vao);
+        gl.drawElements(gl.TRIANGLES, mlGL.count, mlGL.type, 0);
       }
 
       gl.disable(gl.POLYGON_OFFSET_FILL);
@@ -5980,8 +6885,10 @@
           }
         }
         if (gw.vortexPower > 0.12) {
-          const vc = (!isShowcase && gzAnim.gravLift.active)
-            ? [gzAnim.pos[0], gzAnim.groundY, gzAnim.pos[2]]
+          const kgFoeAnim = state.fighters[getFoeKey('ghidorah')].anim;
+          const foeLifted = !isShowcase && kgFoeAnim && kgFoeAnim.gravLift && kgFoeAnim.gravLift.active;
+          const vc = foeLifted
+            ? [kgFoeAnim.pos[0], kgFoeAnim.groundY, kgFoeAnim.pos[2]]
             : gw.fieldCenter;
           const vBaseY = EnvEngine.getGroundHeight ? EnvEngine.getGroundHeight(vc[0], vc[2]) : 0.0;
           const vr = gw.fieldRadius * 0.78;
@@ -5996,7 +6903,7 @@
             drawBeamSeg(p0, p1, kgBlueArcCore, kgBlueArcAura, gw.vortexPower * 1.05, s * 1.7 + 3.1);
           }
           const innerR = 2.15;
-          const liftCenterY = (!isShowcase && gzAnim.gravLift.active) ? (gzAnim.pos[1] + 1.65) : (vBaseY + 2.45);
+          const liftCenterY = foeLifted ? (kgFoeAnim.pos[1] + 1.65) : (vBaseY + 2.45);
           for (let s = 0; s < 5; s++) {
             const a0 = (s / 5) * Math.PI * 2 - nowSec * 3.6;
             const a1 = ((s + 1) / 5) * Math.PI * 2 - nowSec * 3.6;
@@ -6006,6 +6913,76 @@
           }
         }
       }
+
+      // 4c-2) Mothra Larva Pearly-White Silk Spray, Spinning 3D Spiderweb Projectiles & Full-Body Cocoon Strands!
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      if (showMl && mlAnim.silk && mlAnim.silk.beamPower > 0.02) {
+        drawBeamSeg(mlAnim.silk.muzzleWorldPos, mlSilkHit, silkCoreCyl, silkAuraCyl, mlAnim.silk.beamPower * 1.15, 2.2);
+      }
+      if (activeWebs.length > 0) {
+        gl.bindVertexArray(vaoWeb);
+        for (let w = 0; w < activeWebs.length; w++) {
+          const wb = activeWebs[w];
+          const grow = 0.85 + Math.min(1.0, wb.age * 3.2) * 2.15;
+          const fade = wb.age > wb.life - 0.25 ? Math.max(0, (wb.life - wb.age) / 0.25) : 1.0;
+          const wm = matBasisOrigin(v3.scale(camRight, grow), v3.scale(camUp, grow), camFwd, wb.pos);
+          gl.uniformMatrix4fv(uVfx.uModel, false, wm);
+          gl.uniform1f(uVfx.uPower, fade * 1.15);
+          gl.uniform1f(uVfx.uSeed, wb.seed);
+          gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+        }
+      }
+      for (const rk of getActiveRoles()) {
+        const ft = state.fighters[rk];
+        if (!ft || !ft.anim) continue;
+        if (ft.cocoon && ft.cocoon.active) {
+          // 1) High-Detail Tight-Hugging 3D Woven Silk Cocoon Shell (1 single draw call!)
+          const a = ft.anim;
+          const rx = rk === 'ghidorah' ? 1.72 : (rk === 'mothra' ? 0.98 : 1.24);
+          const rz = rk === 'ghidorah' ? 1.76 : (rk === 'mothra' ? 2.45 : 1.44);
+          const baseY = a.pos[1] + (rk === 'mothra' ? 0.04 : 0.16);
+          const height = rk === 'ghidorah' ? 4.25 : (rk === 'mothra' ? 1.28 : 3.45);
+          const fadeIn = Math.min(1.0, (ft.cocoon.duration - ft.cocoon.timer) * 5.0 + 0.25);
+          const fadeOut = Math.min(1.0, ft.cocoon.timer * 2.5);
+          const cPwr = Math.min(fadeIn, fadeOut);
+          const cy = Math.cos(a.yaw), sy = Math.sin(a.yaw);
+          const cm = matBasisOrigin([cy * rx, 0, -sy * rx], [0, height, 0], [sy * rz, 0, cy * rz], [a.pos[0], baseY, a.pos[2]]);
+          gl.uniformMatrix4fv(uVfx.uModel, false, cm);
+          gl.uniform1f(uVfx.uPower, cPwr);
+          gl.uniform1f(uVfx.uSeed, rk === 'ghidorah' ? 3.1 : 1.4);
+          gl.bindVertexArray(vaoCocoon.vao);
+          gl.drawElements(gl.TRIANGLES, vaoCocoon.count, gl.UNSIGNED_SHORT, 0);
+
+          // 2) 5 Delicate Diagonal Anchor Silk Tethers pinning the cocooned kaiju down to the Ginza street!
+          const gY = (a.groundY || 0) + 0.05;
+          const tCount = isTouchDevice ? 3 : 5;
+          for (let k = 0; k < tCount; k++) {
+            const ang = (k / tCount) * Math.PI * 2 + 0.4;
+            const pTop = [a.pos[0] + Math.cos(ang) * rx * 0.72, baseY + height * (0.45 + 0.18 * (k % 2)), a.pos[2] + Math.sin(ang) * rz * 0.72];
+            const pGnd = [a.pos[0] + Math.cos(ang + 0.25) * rx * 1.95, gY, a.pos[2] + Math.sin(ang + 0.25) * rz * 1.95];
+            drawBeamSeg(pTop, pGnd, silkTetherCore, silkTetherAura, cPwr * 0.88, k * 2.3 + 0.7);
+          }
+        } else if (ft.webSlow && ft.webSlow.timer > 0) {
+          // 2 Delicate Clinging Catenary Spiderwebs draped on the slowed kaiju's torso & feet!
+          const a = ft.anim;
+          const sz = rk === 'ghidorah' ? 3.2 : (rk === 'mothra' ? 2.1 : 2.75);
+          const ctr = getTargetCenter(rk);
+          const wPwr = Math.min(1.0, ft.webSlow.timer * 1.2) * 0.85;
+          gl.bindVertexArray(vaoWeb);
+          const wm1 = matBasisOrigin(v3.scale(camRight, sz), v3.scale(camUp, sz), camFwd, [ctr[0], ctr[1] - 0.35, ctr[2]]);
+          gl.uniformMatrix4fv(uVfx.uModel, false, wm1);
+          gl.uniform1f(uVfx.uPower, wPwr);
+          gl.uniform1f(uVfx.uSeed, 1.8);
+          gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+          const gY = (a.groundY || 0) + 0.09;
+          const wm2 = matBasisOrigin([sz * 1.25, 0, 0], [0, 0, sz * 1.25], [0, 1, 0], [a.pos[0], gY, a.pos[2]]);
+          gl.uniformMatrix4fv(uVfx.uModel, false, wm2);
+          gl.uniform1f(uVfx.uPower, wPwr * 0.92);
+          gl.uniform1f(uVfx.uSeed, 4.9);
+          gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+        }
+      }
+      gl.blendFunc(gl.ONE, gl.ONE);
 
       // 4d) Additive Velocity-Stretched Spark Streaks, Supersonic Shockwaves & Starburst Flares (1 single instanced draw call!)
       if (addCount > 0) {
@@ -6024,7 +7001,7 @@
       gl.disable(gl.BLEND);
     }
 
-    function enterMode(mode, role) {
+    function enterMode(mode, role, oppRole) {
       const m = normalizeMode(mode);
       state.gameMode = (m === 'title') ? 'battle' : m;
       state.paused = false;
@@ -6040,7 +7017,7 @@
       } else {
         state.aiEnabled = (state.gameMode === 'battle');
         state.cameraMode = 'follow';
-        resetMatch(role || state.playerRole);
+        resetMatch(role || state.playerRole, oppRole);
       }
       if (opts.onPauseChange) opts.onPauseChange(false);
       audio.setBgmMode('battle');
@@ -6067,7 +7044,8 @@
       const qs = new URLSearchParams(window.location.search);
       const urlMode = qs.get('mode');
       const demo = qs.get('demo');
-      const urlRole = qs.get('role') === 'ghidorah' ? 'ghidorah' : 'godzilla';
+      const urlRole = isValidRole(qs.get('role')) ? qs.get('role') : 'godzilla';
+      const urlOpp = isValidRole(qs.get('opp')) ? qs.get('opp') : undefined;
       if (urlMode === 'showcase') {
         state.gameMode = 'showcase';
         state.aiEnabled = false;
@@ -6082,20 +7060,21 @@
           kgAnim.wingsSpread = false;
           kgAnim.wingSpreadBlend = 0.0;
         }
+        if (qs.get('armor') === '1' && urlRole === 'mothra' && mlAnim) {
+          mlAnim.triggerSilkArmor();
+        }
+        const rAnim = state.fighters[urlRole].anim;
         if (qs.get('roar') === '1') {
-          const rAnim = urlRole === 'godzilla' ? gzAnim : kgAnim;
           if (rAnim.triggerRoar) rAnim.triggerRoar();
           for (let i = 0; i < 28; i++) rAnim.update(0.032, {}, []);
         } else {
-          for (let i = 0; i < 6; i++) (urlRole === 'godzilla' ? gzAnim : kgAnim).update(0.03, {}, []);
+          for (let i = 0; i < 6; i++) rAnim.update(0.03, {}, []);
         }
       } else if (urlMode === 'battle' || urlMode === 'training' || urlMode === 'test' || demo) {
         state.gameMode = (urlMode === 'training' || urlMode === 'test') ? 'training' : 'battle';
         state.aiEnabled = (state.gameMode === 'battle');
-        if (urlRole === 'ghidorah') resetMatch('ghidorah');
-        else if (state.gameMode === 'battle' && !demo) {
-          state.battleIntro = { active: true, phase: 'title', timer: 0, titleDur: 2.35, fightDur: 1.0, fightSfxPlayed: false };
-        }
+        resetMatch(urlRole, urlOpp);
+        if (demo) state.battleIntro.active = false;
         if (qs.get('intro') === 'title') {
           state.battleIntro = { active: true, phase: 'title', timer: 0.95, titleDur: 2.35, fightDur: 1.0, fightSfxPlayed: false };
         } else if (qs.get('intro') === 'fight') {
@@ -6103,8 +7082,23 @@
         }
         if (qs.get('ai') === '1') state.aiEnabled = true;
         if (qs.get('ai') === '0') state.aiEnabled = false;
-      } else if (urlRole === 'ghidorah') {
-        resetMatch('ghidorah');
+      } else if (urlRole !== 'godzilla') {
+        resetMatch(urlRole, urlOpp);
+      }
+      if (demo === 'mothra_cocoon' && mlAnim) {
+        state.gameMode = 'training';
+        state.aiEnabled = false;
+        resetMatch('mothra', 'godzilla');
+        mlAnim.pos = [-2.2, 0, -1.2]; mlAnim.yaw = mlAnim.targetYaw = 0.45;
+        gzAnim.pos = [1.5, 0, 5.2]; gzAnim.yaw = gzAnim.targetYaw = -2.6;
+        mlAnim.triggerSilkArmor();
+        mlAnim.silk.state = 'firing'; mlAnim.silk.timer = 0.30; mlAnim.silk.beamPower = 1.0;
+        mlSilkHit = [gzAnim.pos[0], 1.85, gzAnim.pos[2]];
+        triggerCocoon('godzilla', 4.5);
+        activeWebs.push({ owner: 'mothra', pos: [-0.2, 1.35, 2.2], dir: [0.4, 0.08, 0.9], speed: 0, age: 0.45, life: 5.0, seed: 1.2 });
+        for (let i = 0; i < 10; i++) { mlAnim.update(0.02, { groundY: 0, waterDepth: 0 }, []); gzAnim.update(0.02, { groundY: 0, waterDepth: 0 }, []); }
+        state.cameraMode = 'free';
+        cam.target = [-0.2, 1.5, 2.2]; cam.yaw = -1.18; cam.pitch = 0.22; cam.dist = 12.2;
       }
       if (demo === 'fly') {
         setPlayerRole('ghidorah');
@@ -6564,11 +7558,13 @@
       audio,
       gzAnim,
       kgAnim,
+      mlAnim,
       env,
       enterMode,
       returnToTitle,
       setPaused,
       setPlayerRole,
+      setOpponentRole,
       setAIEnabled,
       setShowCrosshair,
       setSoftLockOn,
@@ -6598,10 +7594,11 @@
       triggerPlayerSkillQ,
       toggleWingsOrEmber: () => {
         if (state.playerRole === 'ghidorah') return kgAnim.toggleWingsSpread();
-        return gzAnim.toggleEmberPreview();
+        if (state.playerRole === 'godzilla') return gzAnim.toggleEmberPreview();
+        return false; // Mothra Larva has NO form transformation!
       },
       triggerTestKnockdown: (targetKey) => {
-        const k = targetKey || (state.gameMode === 'showcase' ? state.playerRole : (state.playerRole === 'godzilla' ? 'ghidorah' : 'godzilla'));
+        const k = targetKey || (state.gameMode === 'showcase' ? state.playerRole : state.opponentRole);
         state.fighters[k].anim.triggerKnockdown(false);
         audio.playCrashCollapse();
       }
