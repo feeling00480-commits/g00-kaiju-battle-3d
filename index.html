@@ -3,6 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0a0c10" />
+  <link rel="manifest" href="./manifest.json" />
   <title>G -0.0 ｜ 1949 焦土銀座與東京灣 怪獸大決戰</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -309,12 +314,32 @@
       color: #8be8ff;
     }
 
-    /* Non-blocking Portrait Orientation Hint */
-    #portraitHint {
-      display: none; position: fixed; top: 68px; left: 50%; transform: translateX(-50%); z-index: 32;
-      background: rgba(10,12,18,0.78); border: 1px solid rgba(255,220,120,0.45);
-      border-radius: 999px; padding: 5px 14px; font-size: 11px; color: #ffe8a8;
-      backdrop-filter: blur(6px); pointer-events: auto; cursor: pointer; white-space: nowrap;
+    /* Mandatory Full-Screen Mobile Landscape Lock Gate (Active ONLY on Mobile/Touch Portrait!) */
+    #landscapeGate {
+      display: none; position: fixed; inset: 0; z-index: 9999;
+      background: radial-gradient(circle at 50% 42%, rgba(18, 22, 32, 0.96), rgba(6, 8, 12, 0.99));
+      backdrop-filter: blur(14px);
+      flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+      padding: 28px; text-align: center; pointer-events: auto;
+    }
+    #landscapeGate.active { display: flex; }
+    .rotate-phone-icon {
+      width: 66px; height: 66px; color: #ffe28a;
+      animation: rotatePhoneHint 2.2s ease-in-out infinite;
+      filter: drop-shadow(0 0 14px rgba(255, 210, 100, 0.35));
+    }
+    @keyframes rotatePhoneHint {
+      0%, 15%   { transform: rotate(0deg); }
+      45%, 70%  { transform: rotate(-90deg); }
+      90%, 100% { transform: rotate(0deg); }
+    }
+    .gate-title { font-size: 20px; font-weight: 600; letter-spacing: 0.16em; color: #ffffff; }
+    .gate-sub { font-size: 13px; line-height: 1.7; color: rgba(255, 255, 255, 0.72); max-width: 280px; }
+    #btnForceLandscape {
+      margin-top: 6px; padding: 10px 22px; border-radius: 999px;
+      border: 1px solid rgba(255, 226, 138, 0.65); background: rgba(255, 226, 138, 0.14);
+      color: #ffe8a3; font-size: 13px; font-weight: 600; letter-spacing: 0.12em;
+      cursor: pointer; font-family: inherit;
     }
 
     @media (max-width: 820px) {
@@ -328,15 +353,29 @@
       .ghost-btn { font-size: 10px; padding: 3px 7px; }
       .key-grid { grid-template-columns: 1fr; }
     }
-    @media (orientation: portrait) and (max-width: 760px) {
-      #portraitHint.show-portrait { display: inline-flex; align-items: center; gap: 6px; }
+    @media (orientation: portrait) and (pointer: coarse) {
+      #landscapeGate { display: flex; }
     }
   </style>
 </head>
 <body>
+  <!-- ==================== Mobile Mandatory Landscape Lock Gate ==================== -->
+  <div id="landscapeGate" aria-live="polite">
+    <svg class="rotate-phone-icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="20" y="8" width="24" height="44" rx="4.5" />
+      <line x1="29" y1="46" x2="35" y2="46" />
+      <path d="M12 24a18 18 0 0 1 6-11" />
+      <polyline points="11 18 12 24 18 23" />
+    </svg>
+    <div class="gate-title">請將手機橫置遊玩</div>
+    <div class="gate-sub">《G -0.0》手機版已綁定橫向模式，請關閉系統螢幕直向鎖定並將手機橫放即可自動進入。</div>
+    <button id="btnForceLandscape" type="button">嘗試鎖定橫向全螢幕</button>
+  </div>
+
   <!-- ==================== Animated G -0.0 Title Screen ==================== -->
   <div id="titleScreen">
     <canvas id="titleCanvas"></canvas>
+    <button id="btnTitleMute" class="ghost-btn" style="position:fixed; top:16px; right:20px; z-index:35; padding:6px 12px; font-size:13px;" title="開啟／關閉音樂">🔊 音樂</button>
     <div class="title-menu-wrap">
       <div class="title-sub">1949 焦土銀座 ・ 東京灣 怪獸大決戰</div>
       <div class="menu-divider"></div>
@@ -444,6 +483,7 @@
         </div>
 
         <button id="btnPauseTrainAI" class="menu-link sub-sm hidden-el">訓練 AI 對手：關閉（點此開啟互打不死）</button>
+        <button id="btnPauseShowEnv" class="menu-link sub-sm hidden-el">展示背景：純灰展示棚（點此切回 1949 銀座）</button>
         <button id="btnPauseCrosshair" class="menu-link sub-sm">輔助準心：關閉（純淨電影畫面）</button>
         <button id="btnPauseSoftLock" class="menu-link sub-sm">鏡頭軟鎖定對手：關閉</button>
         <button id="btnPauseTouchToggle" class="menu-link sub-sm">觸控按鍵：自動偵測</button>
@@ -452,8 +492,8 @@
         <div style="display:flex; flex-direction:column; gap:6px; width:260px; margin:4px 0; padding:8px 12px; border-radius:6px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14);">
           <label style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12px; color:rgba(255,255,255,0.88); letter-spacing:0.08em;">
             <span>BGM 音量</span>
-            <input id="rngBgmVol" type="range" min="0" max="100" value="35" style="flex:1; accent-color:#ffe28a; cursor:pointer;" />
-            <span id="lblBgmVol" style="width:36px; text-align:right; color:#ffe28a;">35%</span>
+            <input id="rngBgmVol" type="range" min="0" max="100" value="20" style="flex:1; accent-color:#ffe28a; cursor:pointer;" />
+            <span id="lblBgmVol" style="width:36px; text-align:right; color:#ffe28a;">20%</span>
           </label>
           <label style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12px; color:rgba(255,255,255,0.88); letter-spacing:0.08em;">
             <span>音效音量</span>
@@ -511,7 +551,6 @@
     </div>
 
     <!-- Mobile Translucent Graphical SVG Touch Controls (Hidden on PC unless toggled in Settings) -->
-    <div id="portraitHint" title="點擊關閉提示">📱 建議橫置手機獲得最佳視野 ✕</div>
     <div id="touchControls">
       <div id="joyZone">
         <div id="joyBase"><div id="joyKnob"></div></div>
@@ -534,33 +573,16 @@
       </div>
     </div>
 
-    <!-- Bottom Minimal Control Strip + Training Mode Dock + Showcase Studio Dock -->
+    <!-- Bottom Showcase Studio Dock (Desktop PC Showcase ONLY — Hidden in Training Mode & Hidden on Mobile!) -->
     <div class="hud-bottom">
-      <!-- Training Mode Dock (Immortal Sparring + AI Toggle + Restart-on-Swap) -->
-      <div id="trainingDock" class="studio-dock">
-        <div class="dock-row">
-          <span class="dock-label">換角重開</span>
-          <button id="btnTrainGz" class="ghost-btn active">哥吉拉</button>
-          <button id="btnTrainKg" class="ghost-btn">王者基多拉</button>
-          <span class="dock-sep"></span>
-          <button id="btnTrainAI" class="ghost-btn">AI 對手：關閉（木樁）</button>
-          <span class="dock-sep"></span>
-          <button id="btnTrainSkillE" class="ghost-btn">E：防禦 / 側閃</button>
-          <button id="btnTrainSkillQ" class="ghost-btn">Q：甩尾 / 引力波</button>
-          <button id="btnTrainBite" class="ghost-btn">左鍵：啃咬</button>
-          <button id="btnTrainBeam" class="ghost-btn">右鍵：吐息 / 射線</button>
-          <button id="btnTrainJump" class="ghost-btn">Space：跳起 / 拍翼</button>
-          <button id="btnTrainStance" class="ghost-btn">F：切換型態</button>
-          <button id="btnTrainDown" class="ghost-btn">X：擊倒</button>
-        </div>
-      </div>
-
-      <!-- Showcase Studio Dock (360° Detail Inspection & Action Triggers) -->
+      <!-- Showcase Studio Dock (360° Detail Inspection & Zero-CD Action Triggers) -->
       <div id="showcaseDock" class="studio-dock">
         <div class="dock-row">
           <span class="dock-label">怪獸</span>
           <button id="btnShowGz" class="ghost-btn active">哥吉拉 (-1.0)</button>
           <button id="btnShowKg" class="ghost-btn">王者基多拉</button>
+          <span class="dock-sep"></span>
+          <button id="btnShowEnv" class="ghost-btn active">背景：純灰展示棚</button>
           <span class="dock-sep"></span>
           <span class="dock-label">細節視角</span>
           <button id="btnCamHero" class="ghost-btn active">1 正面全身</button>
@@ -570,12 +592,13 @@
           <button id="btnCamTail" class="ghost-btn">5 尾部特寫</button>
         </div>
         <div class="dock-row">
-          <span class="dock-label">動作展示</span>
+          <span class="dock-label">動作展示（零冷卻）</span>
           <button id="btnShowWalk" class="ghost-btn">原地踏步</button>
           <button id="btnShowSkillE" class="ghost-btn">E：雙臂架盾</button>
           <button id="btnShowSkillQ" class="ghost-btn">Q：迴旋甩尾</button>
           <button id="btnShowBite" class="ghost-btn">啃咬動作</button>
           <button id="btnShowBeam" class="ghost-btn">原子吐息</button>
+          <button id="btnShowRoar" class="ghost-btn">仰天咆嘯 (V)</button>
           <button id="btnShowStance" class="ghost-btn">F：過載灼傷紅光</button>
           <button id="btnShowJump" class="ghost-btn">跳躍動作</button>
           <button id="btnShowDown" class="ghost-btn">擊倒起身</button>
@@ -601,12 +624,12 @@
       const menuCharPick = document.getElementById('menuCharPick');
       const pickHeading = document.getElementById('pickHeading');
       const gameUI = document.getElementById('gameUI');
-      const trainingDock = document.getElementById('trainingDock');
       const showcaseDock = document.getElementById('showcaseDock');
       const modeTitlePill = document.getElementById('modeTitlePill');
       const showcaseSpecLine = document.getElementById('showcaseSpecLine');
       const touchControls = document.getElementById('touchControls');
-      const portraitHint = document.getElementById('portraitHint');
+      const landscapeGate = document.getElementById('landscapeGate');
+      const btnForceLandscape = document.getElementById('btnForceLandscape');
       const joyZone = document.getElementById('joyZone');
       const joyBase = document.getElementById('joyBase');
       const joyKnob = document.getElementById('joyKnob');
@@ -638,12 +661,9 @@
       const hitMarkerX = document.getElementById('hitMarkerX');
       const aimModeBadge = document.getElementById('aimModeBadge');
 
-      const btnTrainGz = document.getElementById('btnTrainGz');
-      const btnTrainKg = document.getElementById('btnTrainKg');
-      const btnTrainAI = document.getElementById('btnTrainAI');
-
       const btnShowGz = document.getElementById('btnShowGz');
       const btnShowKg = document.getElementById('btnShowKg');
+      const btnShowEnv = document.getElementById('btnShowEnv');
       const btnCamHero = document.getElementById('btnCamHero');
       const btnCamHead = document.getElementById('btnCamHead');
       const btnCamSide = document.getElementById('btnCamSide');
@@ -669,6 +689,7 @@
       const btnPauseGz = document.getElementById('btnPauseGz');
       const btnPauseKg = document.getElementById('btnPauseKg');
       const btnPauseTrainAI = document.getElementById('btnPauseTrainAI');
+      const btnPauseShowEnv = document.getElementById('btnPauseShowEnv');
       const btnPauseCrosshair = document.getElementById('btnPauseCrosshair');
       const btnPauseSoftLock = document.getElementById('btnPauseSoftLock');
       const btnPauseTouchToggle = document.getElementById('btnPauseTouchToggle');
@@ -774,6 +795,15 @@
             btnPauseTrainAI.classList.toggle('is-active', st.aiEnabled);
           }
 
+          btnPauseShowEnv.classList.toggle('hidden-el', !isShowcase);
+          if (isShowcase) {
+            const isStudio = st.showcase.envMode === 'studio';
+            btnPauseShowEnv.textContent = isStudio
+              ? '展示背景：純灰展示棚（點此切回 1949 銀座）'
+              : '展示背景：1949 銀座（點此切回純灰展示棚）';
+            btnPauseShowEnv.classList.toggle('is-active', isStudio);
+          }
+
           btnPauseModeBattle.classList.toggle('is-active', st.gameMode === 'battle');
           btnPauseModeTraining.classList.toggle('is-active', isTraining);
           btnPauseModeShowcase.classList.toggle('is-active', isShowcase);
@@ -794,11 +824,11 @@
         cardKg.classList.toggle('hidden-el', isShowcase);
         showcaseSpecLine.classList.toggle('hidden-el', !isShowcase);
 
-        trainingDock.style.display = isTraining ? 'flex' : 'none';
-        showcaseDock.style.display = isShowcase ? 'flex' : 'none';
+        const isMobileUI = !!arena.state.isTouchDevice || touchPref === 'on';
+        showcaseDock.style.display = (isShowcase && !isMobileUI) ? 'flex' : 'none';
         btnResetTop.textContent = isShowcase ? '重置姿勢' : '重置';
         touchControls.classList.toggle('visible', shouldShowTouchHUD(arena.state));
-        portraitHint.classList.toggle('show-portrait', !isTitle && !portraitDismissed && !!arena.state.isTouchDevice);
+        if (typeof syncLandscapeLock === 'function') syncLandscapeLock();
       };
 
       const arena = window.KaijuBattleArena.createBattleArena(canvas, {
@@ -817,14 +847,17 @@
             crosshairLayer.style.display = 'none';
             winBanner.style.display = 'none';
             modeTitlePill.textContent = isGz
-              ? '展示模式 ｜ 哥吉拉 (-1.0 焦土造型)'
-              : '展示模式 ｜ 王者基多拉 (雙型態三頭龍)';
+              ? `展示模式 ｜ 哥吉拉 · ${st.showcase.envMode === 'studio' ? '純灰展示棚' : '1949 銀座'}`
+              : `展示模式 ｜ 王者基多拉 · ${st.showcase.envMode === 'studio' ? '純灰展示棚' : '1949 銀座'}`;
             showcaseSpecLine.textContent = isGz
-              ? (gz.anim.overheatMode ? '目前型態：🔥 過載灼傷（胸口炭火紅光・吐息冷卻-34%）' : '目前型態：🛡️ 普通防禦（28 骨骼雕塑・背鰭與銳齒特寫）')
-              : (kg.anim.wingsSpread ? '目前型態：🦅 巨翼展翅（58 骨骼・9.2m 翼膜與恐龍逆關節腿）' : '目前型態：🐾 趴地四足（翼指折疊・陸上高速獵殺姿態）');
+              ? (gz.anim.overheatMode ? '🔥 過載灼傷（胸口炭火紅光・技能零冷卻）' : '🛡️ 哥吉拉 -1.0（28 骨骼雕塑・技能零冷卻）')
+              : (kg.anim.wingsSpread ? '🦅 巨翼展翅（無限飛行體力・技能零冷卻）' : '🐾 趴地四足（翼指折疊・技能零冷卻）');
 
             btnShowGz.classList.toggle('active', isGz);
             btnShowKg.classList.toggle('active', !isGz);
+            const isStudioEnv = st.showcase.envMode === 'studio';
+            btnShowEnv.textContent = isStudioEnv ? '背景：純灰展示棚' : '背景：1949 銀座';
+            btnShowEnv.classList.toggle('active', isStudioEnv);
 
             const pre = st.showcase.preset;
             btnCamHero.classList.toggle('active', pre === 'hero');
@@ -903,10 +936,6 @@
 
           cardGz.classList.toggle('active-role', isGz);
           cardKg.classList.toggle('active-role', !isGz);
-          btnTrainGz.classList.toggle('active', isGz);
-          btnTrainKg.classList.toggle('active', !isGz);
-          btnTrainAI.textContent = st.aiEnabled ? 'AI 對手：開啟（互打不死）' : 'AI 對手：關閉（木樁）';
-          btnTrainAI.classList.toggle('ai-on', st.aiEnabled);
 
           const p = (isGz ? gz.anim : kg.anim).pos;
           const locName = env.isWaterAt(p[0], p[2]) ? '東京灣海域' : '1949 銀座';
@@ -979,6 +1008,7 @@
 
       const startSelected = (role) => {
         arena.audio.unlock();
+        if (arena.state.isTouchDevice) tryLockMobileLandscape();
         arena.enterMode(pendingMode, role);
         syncScreens(arena.state.gameMode);
       };
@@ -1013,6 +1043,10 @@
         arena.setAIEnabled(!arena.state.aiEnabled);
         syncPauseOverlay(arena.state.paused, arena.state);
       };
+      btnPauseShowEnv.onclick = () => {
+        arena.toggleShowcaseEnv();
+        syncPauseOverlay(arena.state.paused, arena.state);
+      };
       btnPauseCrosshair.onclick = () => {
         arena.setShowCrosshair(!arena.state.showCrosshair);
         syncPauseOverlay(arena.state.paused, arena.state);
@@ -1023,6 +1057,7 @@
       };
       btnPauseTouchToggle.onclick = () => {
         touchPref = touchPref === 'auto' ? 'on' : (touchPref === 'on' ? 'off' : 'auto');
+        syncScreens(arena.state.gameMode);
         syncPauseOverlay(arena.state.paused, arena.state);
       };
       document.getElementById('btnPauseOpenControls').onclick = () => {
@@ -1033,10 +1068,46 @@
         pauseControlsPanel.classList.add('hidden-el');
         pauseMainView.classList.remove('hidden-el');
       };
-      portraitHint.onclick = () => {
-        portraitDismissed = true;
-        portraitHint.classList.remove('show-portrait');
+      // ==================== Mandatory Mobile Landscape Lock (Android Orientation API + iOS Gate) ====================
+      let portraitAutoPaused = false;
+      const tryLockMobileLandscape = async () => {
+        try {
+          const el = document.documentElement;
+          if (!document.fullscreenElement && el.requestFullscreen) {
+            await el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+          }
+          if (screen.orientation && screen.orientation.lock) {
+            await screen.orientation.lock('landscape').catch(() => {});
+          }
+        } catch (_) {}
       };
+      const syncLandscapeLock = () => {
+        const isMobileTouch = !!arena.state.isTouchDevice || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+        const isPortrait = window.innerHeight > window.innerWidth;
+        const shouldBlock = isMobileTouch && isPortrait;
+        if (landscapeGate) landscapeGate.classList.toggle('active', shouldBlock);
+        if (shouldBlock) {
+          if (arena.state.gameMode !== 'title' && !arena.state.paused) {
+            portraitAutoPaused = true;
+            arena.setPaused(true);
+          }
+        } else if (portraitAutoPaused) {
+          portraitAutoPaused = false;
+          if (arena.state.gameMode !== 'title' && arena.state.paused) {
+            arena.setPaused(false);
+          }
+        }
+      };
+      if (btnForceLandscape) {
+        btnForceLandscape.onclick = async () => {
+          arena.audio.unlock();
+          await tryLockMobileLandscape();
+          setTimeout(syncLandscapeLock, 250);
+        };
+      }
+      window.addEventListener('resize', syncLandscapeLock, { passive: true });
+      window.addEventListener('orientationchange', () => setTimeout(syncLandscapeLock, 120), { passive: true });
+      syncLandscapeLock();
 
       // ==================== Mobile Multi-Touch Joystick & SVG Skill Button Bindings ====================
       syncTouchIcons(arena.state.playerRole);
@@ -1162,11 +1233,29 @@
       document.getElementById('btnWinTitle').onclick = goTitle;
       btnResetTop.onclick = () => { arena.resetMatch(); canvas.focus(); };
       document.getElementById('btnRematch').onclick = () => { arena.resetMatch(); canvas.focus(); };
-      document.getElementById('btnMute').onclick = (e) => {
+      const btnMute = document.getElementById('btnMute');
+      const btnTitleMute = document.getElementById('btnTitleMute');
+      const syncMuteButtons = () => {
+        const on = arena.audio.enabled;
+        if (btnMute) btnMute.textContent = on ? '🔊' : '🔇';
+        if (btnTitleMute) btnTitleMute.textContent = on ? '🔊 音樂' : '🔇 靜音';
+      };
+      const toggleAudioMute = () => {
         arena.audio.enabled = !arena.audio.enabled;
-        e.currentTarget.textContent = arena.audio.enabled ? '🔊' : '🔇';
+        if (arena.audio.enabled) arena.audio.unlock();
+        syncMuteButtons();
+      };
+      btnMute.onclick = () => {
+        toggleAudioMute();
         canvas.focus();
       };
+      if (btnTitleMute) {
+        btnTitleMute.onclick = (e) => {
+          e.stopPropagation();
+          toggleAudioMute();
+        };
+      }
+      syncMuteButtons();
       const rngBgmVol = document.getElementById('rngBgmVol');
       const lblBgmVol = document.getElementById('lblBgmVol');
       const rngSfxVol = document.getElementById('rngSfxVol');
@@ -1186,21 +1275,10 @@
         };
       }
 
-      // Training Mode Controls (Character Switch auto-restarts match!)
-      btnTrainGz.onclick = () => { arena.setPlayerRole('godzilla'); canvas.focus(); };
-      btnTrainKg.onclick = () => { arena.setPlayerRole('ghidorah'); canvas.focus(); };
-      btnTrainAI.onclick = () => { arena.setAIEnabled(!arena.state.aiEnabled); canvas.focus(); };
-      document.getElementById('btnTrainSkillE').onclick = () => { arena.triggerPlayerSkillE(); canvas.focus(); };
-      document.getElementById('btnTrainSkillQ').onclick = () => { arena.triggerPlayerSkillQ(); canvas.focus(); };
-      document.getElementById('btnTrainBite').onclick = () => { arena.triggerPlayerBite(); canvas.focus(); };
-      document.getElementById('btnTrainBeam').onclick = () => { arena.triggerPlayerBreath(); canvas.focus(); };
-      document.getElementById('btnTrainJump').onclick = () => { arena.triggerPlayerJumpOrFlap(); canvas.focus(); };
-      document.getElementById('btnTrainStance').onclick = () => { arena.toggleWingsOrEmber(); canvas.focus(); };
-      document.getElementById('btnTrainDown').onclick = () => { arena.triggerTestKnockdown(); canvas.focus(); };
-
-      // Showcase Mode Studio Controls
+      // Showcase Mode Studio Controls (PC only; hidden on mobile & hidden in Training Mode)
       btnShowGz.onclick = () => { arena.setPlayerRole('godzilla'); canvas.focus(); };
       btnShowKg.onclick = () => { arena.setPlayerRole('ghidorah'); canvas.focus(); };
+      btnShowEnv.onclick = () => { arena.toggleShowcaseEnv(); canvas.focus(); };
       btnCamHero.onclick = () => { arena.setShowcasePreset('hero'); canvas.focus(); };
       btnCamHead.onclick = () => { arena.setShowcasePreset('head'); canvas.focus(); };
       btnCamSide.onclick = () => { arena.setShowcasePreset('side'); canvas.focus(); };
@@ -1211,6 +1289,7 @@
       btnShowSkillQ.onclick = () => { arena.triggerPlayerSkillQ(); canvas.focus(); };
       btnShowBite.onclick = () => { arena.triggerPlayerBite(); canvas.focus(); };
       btnShowBeam.onclick = () => { arena.triggerPlayerBreath(); canvas.focus(); };
+      document.getElementById('btnShowRoar').onclick = () => { arena.triggerPlayerRoar(); canvas.focus(); };
       btnShowStance.onclick = () => { arena.toggleWingsOrEmber(); canvas.focus(); };
       btnShowJump.onclick = () => { arena.triggerPlayerJumpOrFlap(); canvas.focus(); };
       btnShowDown.onclick = () => { arena.triggerTestKnockdown(); canvas.focus(); };

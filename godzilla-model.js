@@ -258,6 +258,7 @@
       this.joints = [];
       this.weights = [];
       this.indices = [];
+      this.normalBlendJobs = [];
     }
 
     get vertCount() {
@@ -369,6 +370,18 @@
           this.addTri(cIdx, rings[nS - 1][j], rings[nS - 1][(j + 1) % radialSegs]);
         }
       }
+
+      return {
+        rings,
+        allVerts: rings.reduce((acc, r) => {
+          for (let k = 0; k < r.length; k++) acc.push(r[k]);
+          return acc;
+        }, [])
+      };
+    }
+
+    registerSkirtNormalBlend(ringSubset, ringWeights, targetVertIndices, maxDist, minDist, sigma) {
+      this.normalBlendJobs.push({ ringSubset, ringWeights, targetVertIndices, maxDist, minDist, sigma });
     }
 
     finalize() {
@@ -395,6 +408,64 @@
         normals[o] /= l;
         normals[o + 1] /= l;
         normals[o + 2] /= l;
+      }
+
+      // Seamless Surface Normal Transfer across organic limb/cheek/jaw junction fillets!
+      if (this.normalBlendJobs.length > 0) {
+        const baseNormals = new Float32Array(normals);
+        const inv2Sigma2Default = 1.0 / (2.0 * 0.085 * 0.085);
+        for (const job of this.normalBlendJobs) {
+          const { ringSubset, ringWeights, targetVertIndices, maxDist, minDist, sigma } = job;
+          const maxD2 = maxDist * maxDist;
+          const inv2S2 = sigma ? (1.0 / (2.0 * sigma * sigma)) : inv2Sigma2Default;
+
+          for (let rIdx = 0; rIdx < ringSubset.length; rIdx++) {
+            const rWeight = ringWeights[rIdx];
+            if (rWeight <= 0.001) continue;
+            const ring = ringSubset[rIdx];
+            for (let k = 0; k < ring.length; k++) {
+              const v = ring[k];
+              const mType = this.matData[v * 3];
+              if (mType > 1.5) continue; // Only blend SKIN & BELLY!
+              const vo = v * 3;
+              const vx = pos[vo], vy = pos[vo + 1], vz = pos[vo + 2];
+
+              let bestD2 = Infinity;
+              let accX = 0, accY = 0, accZ = 0, wSum = 0;
+              for (let ti = 0; ti < targetVertIndices.length; ti++) {
+                const tv = targetVertIndices[ti];
+                const to = tv * 3;
+                const dx = pos[to] - vx, dy = pos[to + 1] - vy, dz = pos[to + 2] - vz;
+                const d2 = dx * dx + dy * dy + dz * dz;
+                if (d2 < bestD2) bestD2 = d2;
+                if (d2 < maxD2) {
+                  const kw = Math.exp(-d2 * inv2S2);
+                  accX += baseNormals[to] * kw;
+                  accY += baseNormals[to + 1] * kw;
+                  accZ += baseNormals[to + 2] * kw;
+                  wSum += kw;
+                }
+              }
+
+              if (wSum > 1e-5 && bestD2 < maxD2) {
+                const d = Math.sqrt(bestD2);
+                const prox = 1.0 - smoothstep(minDist, maxDist, d);
+                const blend = clamp(rWeight * prox, 0, 1);
+                if (blend > 0.005) {
+                  const tl = Math.hypot(accX, accY, accZ) || 1;
+                  const tnx = accX / tl, tny = accY / tl, tnz = accZ / tl;
+                  const bnx = lerp(normals[vo], tnx, blend);
+                  const bny = lerp(normals[vo + 1], tny, blend);
+                  const bnz = lerp(normals[vo + 2], tnz, blend);
+                  const bl = Math.hypot(bnx, bny, bnz) || 1;
+                  normals[vo] = bnx / bl;
+                  normals[vo + 1] = bny / bl;
+                  normals[vo + 2] = bnz / bl;
+                }
+              }
+            }
+          }
+        }
       }
 
       return {
@@ -494,17 +565,23 @@
           const ct = Math.cos(theta);    // +/-1 left/right
           const stSin = Math.sin(theta); // +1 dorsal (back/top), -1 ventral (front/belly/throat)
 
-          // 1) Broad thick shoulder/latissimus mass on upper-mid back
+          // 1) Broad thick shoulder/latissimus mass + organic glenoid/iliac socket bridges on torso!
           const latMask = Math.exp(-Math.pow((u - 0.80) / 0.085, 2));
           const latBulge = latMask * Math.pow(Math.abs(ct), 1.3) * (stSin > -0.30 ? 0.14 : 0.04);
+          const shoulderBridge = Math.exp(-Math.pow((u - 0.842) / 0.052, 2))
+            * Math.pow(Math.abs(ct), 1.5)
+            * Math.exp(-Math.pow((stSin + 0.05) / 0.46, 2)) * 0.068;
+          const hipHaunch = Math.exp(-Math.pow((u - 0.696) / 0.064, 2))
+            * Math.pow(Math.abs(ct), 1.35)
+            * Math.exp(-Math.pow((stSin + 0.16) / 0.54, 2)) * 0.062;
 
           // 2) LOWERED & SUBTLER Pectorals ("胸肌位置降低並減少凸出"):
           const pecZone = Math.exp(-Math.pow((u - 0.795) / 0.042, 2)) * smoothstep(-0.22, -0.85, stSin);
           const pecPlate = Math.sin(clamp(Math.abs(ct) * 1.40, 0, 1) * Math.PI) - 0.22 * Math.exp(-Math.pow(ct / 0.13, 2));
           const pecBulge = pecZone * pecPlate * 0.072;
 
-          // 3) Concave Tucked Throat & Upper Chest ("收斂上胸凸出") around u = 0.86..0.94:
-          const throatTuck = Math.exp(-Math.pow((u - 0.895) / 0.052, 2)) * smoothstep(-0.20, -0.95, stSin) * 0.105;
+          // 3) Smooth Muscular Concave-Sloped Throat matching Image 2's ~42 deg gular-to-chest arch:
+          const throatTuck = Math.exp(-Math.pow((u - 0.885) / 0.058, 2)) * smoothstep(-0.20, -0.95, stSin) * 0.048;
 
           // 4) SLIGHTLY CONVEX HEAVY BELLY ("肚子微凸") around u = 0.69..0.75 (y ~ 1.40..1.85) with subtle diaphragm dip at u=0.765:
           const diaphragmDip = Math.exp(-Math.pow((u - 0.762) / 0.020, 2)) * smoothstep(-0.30, -0.92, stSin) * 0.032;
@@ -512,16 +589,20 @@
           const bellyRound = Math.cos(clamp(ct, -1, 1) * Math.PI * 0.36);
           const bellyBulge = bellyZone * bellyRound * 0.105 - diaphragmDip;
 
-          // 5) THICKER MEATY DORSAL BACK (tapered out smoothly before neck so zero lump behind head!):
+          // 5) THICKER MEATY DORSAL BACK + KNOBBY NAPE OSTEODERM RIPPLES (u > 0.86):
           const backThickZone = smoothstep(0.42, 0.70, u) * smoothstep(0.90, 0.76, u);
-          const backPad = smoothstep(0.20, 1.0, stSin) * backThickZone * 0.135;
+          const napeScuteBumps = u > 0.84 && stSin > 0.28
+            ? (Math.sin(u * 210.0) * Math.cos(ct * 11.0) * 0.012 + Math.cos(u * 135.0 + Math.abs(ct) * 7.0) * 0.008)
+              * smoothstep(0.84, 0.91, u) * smoothstep(0.28, 0.78, stSin)
+            : 0.0;
+          const backPad = smoothstep(0.20, 1.0, stSin) * backThickZone * 0.135 + napeScuteBumps;
 
           // Segmented crocodilian ventral scute ripples & subtle tail rings
           const ventralMask = smoothstep(-0.30, -0.92, stSin);
           const scuteGrooves = ventralMask * Math.sin(u * 160.0) * 0.016 * (0.45 + 0.55 * smoothstep(0.15, 0.75, u));
           const tailRingCrease = smoothstep(0.60, 0.10, u) * Math.sin(u * 106.0) * 0.014 * rx;
 
-          let modLx = lx * (1.0 + latBulge) + Math.sign(ct) * tailRingCrease;
+          let modLx = lx * (1.0 + latBulge) + Math.sign(ct) * (tailRingCrease + shoulderBridge + hipHaunch);
           // Note: on front/ventral side (stSin < 0), subtracting from ly pushes vertex OUTWARD (+Z / down-front)!
           let modLy = ly + backPad - pecBulge - bellyBulge + throatTuck - scuteGrooves + (stSin < 0 ? -tailRingCrease : tailRingCrease);
           if (stSin < 0 && u < 0.65) modLy *= 0.93;
@@ -545,38 +626,40 @@
         }
       });
     }
-    mb.addLoft(axialStations, 28, true, false);
+    const axialLoft = mb.addLoft(axialStations, 36, true, false);
+    const axialBodyVerts = axialLoft.allVerts;
 
     // -------------------------------------------------------------------------
-    // 2. REDLINE-CALIBRATED SLEEK HEAD SCULPT WITH SEAMLESS OCCIPUT-TO-NAPE MERGE:
-    //    - Zero top head spikes ("頭頂尖刺不要")
-    //    - Slightly restored natural skull height ("頭型稍微回高一點")
-    //    - Seamless grazing-angle occiput-to-nape merge ("把後腦後面那塊凸起的區域修順")
-    //    - Retracted, thinner, sleeker lower jaw ("下巴收一點薄一點")
+    // 2. SEAMLESS HEAD, SMOOTH CHEEK-TO-NECK CURVATURE & IMAGE-2 ANGLED/UNDULATING JAW:
+    //    - Smooth continuous masseter/cheek transition into lateral neck (zero cheek seam!)
+    //    - Angled, thick, organically undulating lower jaw matching Image 2 (2b87d825.jpg)
     // -------------------------------------------------------------------------
     const headOrigin = wp[BONE.HEAD];
     const jawOrigin = wp[BONE.JAW];
     const headSkinBlend = (zLocal) => {
-      if (zLocal < -0.18) {
-        const wN2 = smoothstep(-0.34, -0.18, zLocal);
-        return { j4: [BONE.NECK2, BONE.NECK1, 0, 0], w4: [0.65 + 0.35 * wN2, 0.35 * (1 - wN2), 0, 0] };
+      if (zLocal < -0.16) {
+        const wN2 = smoothstep(-0.38, -0.16, zLocal);
+        return { j4: [BONE.NECK2, BONE.NECK1, 0, 0], w4: [0.62 + 0.38 * wN2, 0.38 * (1 - wN2), 0, 0] };
       }
-      const wHead = smoothstep(-0.18, 0.04, zLocal);
+      const wHead = smoothstep(-0.16, 0.06, zLocal);
       return { j4: [BONE.HEAD, BONE.NECK2, 0, 0], w4: [wHead, 1 - wHead, 0, 0] };
     };
 
     const craniumProfiles = [
-      { dz: -0.32, dy: -0.095,rx: 0.210, ry: 0.168 }, // Tucked deep inside neck loft along exact neck tangent (zero seam/step!)
-      { dz: -0.19, dy: -0.018,rx: 0.230, ry: 0.186 }, // Seamless grazing occiput-to-nape transition (-8% X width!)
-      { dz: -0.07, dy: 0.034, rx: 0.239, ry: 0.198 }, // Smoothly rounded-back occipital slope
-      { dz: 0.03,  dy: 0.052, rx: 0.246, ry: 0.210 }, // Balanced cranium crown with ~8% narrower front width
-      { dz: 0.11,  dy: 0.044, rx: 0.226, ry: 0.192 }, // Smooth frontal forehead slope
-      { dz: 0.18,  dy: 0.028, rx: 0.193, ry: 0.162 }, // Crisp Godzilla brow plane
+      { dz: -0.37, dy: -0.145,rx: 0.248, ry: 0.205 }, // Deep flared neck-cheek collar inside upper neck (zero seam!)
+      { dz: -0.26, dy: -0.068,rx: 0.244, ry: 0.194 }, // Smooth sternocleidomastoid / lateral cheek-neck merge
+      { dz: -0.16, dy: -0.008,rx: 0.241, ry: 0.191 }, // Grazing occiput & posterior masseter flow
+      { dz: -0.08, dy: 0.026, rx: 0.242, ry: 0.198 }, // Posterior cheek transition
+      { dz: -0.02, dy: 0.043, rx: 0.244, ry: 0.205 }, // Mid-posterior masseter pillow (smoothly wraps jaw hinge!)
+      { dz: 0.03,  dy: 0.052, rx: 0.244, ry: 0.210 }, // Balanced cranium crown & mouth-corner transition
+      { dz: 0.075, dy: 0.049, rx: 0.235, ry: 0.202 }, // Smooth anterior masseter cheek
+      { dz: 0.12,  dy: 0.042, rx: 0.220, ry: 0.188 }, // Smooth frontal forehead slope
+      { dz: 0.18,  dy: 0.028, rx: 0.192, ry: 0.162 }, // Crisp Godzilla brow plane
       { dz: 0.23,  dy: -0.002,rx: 0.123, ry: 0.114 }, // Crisp brow-to-snout transition WITHOUT concave dip
       { dz: 0.30,  dy: -0.004,rx: 0.131, ry: 0.110 }, // Level, full-bodied compact snout bridge
       { dz: 0.355, dy: -0.012,rx: 0.125, ry: 0.100 }, // Rounded rugose snout boss
-      { dz: 0.390, dy: -0.028,rx: 0.101, ry: 0.080 }, // Blunt rounded nose front aligned to redline
-      { dz: 0.408, dy: -0.050,rx: 0.068, ry: 0.052 }  // Retracted upper lip tip aligned 1:1 to redline!
+      { dz: 0.390, dy: -0.028,rx: 0.101, ry: 0.080 }, // Blunt rounded nose front
+      { dz: 0.408, dy: -0.050,rx: 0.068, ry: 0.052 }  // Upper lip tip
     ];
 
     const headStations = craniumProfiles.map((p) => {
@@ -598,9 +681,13 @@
           let p2 = 1.0;
 
           if (p.dz < 0.21) {
-            // ~8% narrower front cheek & crown profile while preserving 100% of the side silhouette!
-            const jugalFlare = smoothstep(-0.14, 0.02, p.dz) * Math.exp(-Math.pow((p.dz - 0.06) / 0.11, 2)) * Math.exp(-Math.pow((stSin + 0.16) / 0.26, 2));
-            sx += Math.sign(ct) * jugalFlare * 0.043;
+            // Long, seamless masseter-cheek-to-neck sweep (eliminates localized cheek bulb & cone seams!)
+            const masseterZ = smoothstep(0.20, 0.04, p.dz) * smoothstep(-0.38, -0.18, p.dz);
+            const masseterAng = Math.exp(-Math.pow((stSin + 0.18) / 0.36, 2));
+            const cheekScaleRipple = Math.sin(p.dz * 34.0 + Math.abs(ct) * 3.0) * 0.0032 * masseterZ * masseterAng;
+            sx += Math.sign(ct) * (masseterZ * masseterAng * 0.026 + cheekScaleRipple);
+            sy -= masseterZ * smoothstep(-0.05, -0.55, stSin) * 0.016;
+
             if (stSin > 0.08) {
               const templeTaper = smoothstep(0.06, 0.21, p.dz) * smoothstep(0.08, 0.38, stSin) * (1.0 - smoothstep(0.45, 0.78, stSin));
               sx *= (1.0 - 0.26 * templeTaper);
@@ -617,35 +704,62 @@
             sx = sx * (1.0 - preOrbitalTaper) + Math.sign(ct) * (Math.pow(Math.abs(ct), 0.6) * p.rx * 0.15 + maxFlare);
           }
 
-          // Deep Darkened Charcoal Eyelid / Orbital Socket Pocket around dz ~ 0.18
-          const eyePocketZ = Math.exp(-Math.pow((p.dz - 0.180) / 0.050, 2));
-          const eyePocketAng = Math.exp(-Math.pow((stSin - 0.28) / 0.22, 2)) * Math.exp(-Math.pow((Math.abs(ct) - 0.72) / 0.24, 2));
-          sx -= Math.sign(ct) * eyePocketZ * eyePocketAng * 0.040;
+          // Deep Darkened Charcoal Eyelid / Orbital Socket Pocket around new eyeCenter (dz ~ 0.212, y ~ 0.082)
+          const eyePocketZ = Math.exp(-Math.pow((p.dz - 0.204) / 0.058, 2));
+          const eyePocketAng = Math.exp(-Math.pow((stSin - 0.28) / 0.22, 2)) * Math.exp(-Math.pow((Math.abs(ct) - 0.74) / 0.24, 2));
+          sx -= Math.sign(ct) * eyePocketZ * eyePocketAng * 0.052;
           sy -= eyePocketZ * eyePocketAng * 0.018;
-          p2 -= eyePocketZ * eyePocketAng * 0.78;
+          p2 -= eyePocketZ * eyePocketAng * 0.85;
 
-          // Subtle rugose reptilian snout scales
-          if (stSin > -0.05 && p.dz > 0.19) {
-            const wart = Math.sin(p.dz * 64.0) * Math.cos(ct * 8.0) * 0.006 + Math.cos(p.dz * 38.0) * 0.004;
+          // Knobby, bumpy reptilian crown & nape osteoderm scale relief ("頭頂則是有些凹凸的鱗片感")
+          if (stSin > 0.22 && p.dz < 0.22) {
+            const crownMask = smoothstep(0.22, 0.62, stSin) * smoothstep(0.22, 0.10, p.dz);
+            const knob1 = Math.sin(p.dz * 52.0 + 0.4) * Math.cos(ct * 11.5);
+            const knob2 = Math.cos(p.dz * 84.0 - Math.abs(ct) * 7.5);
+            const bumpH = (Math.max(0, knob1) * 0.013 + knob2 * 0.0055) * crownMask;
+            sy += bumpH;
+            sx += Math.sign(ct) * bumpH * 0.42 * Math.abs(ct);
+            p2 += bumpH * 14.0;
+          }
+
+          // Rugged reptilian snout & nasal boss scales
+          if (stSin > -0.05 && p.dz > 0.18) {
+            const wart = Math.sin(p.dz * 68.0) * Math.cos(ct * 8.5) * 0.0075 + Math.cos(p.dz * 40.0) * 0.005;
             sy += wart * smoothstep(-0.05, 0.75, stSin);
+            p2 += Math.max(0, wart) * 10.0;
           }
 
-          // Upward-sweeping predatory mouth cleft + Recessed Dark Roof!
-          if (stSin < -0.12 && p.dz > 0.03) {
-            const smileSweep = lerp(-0.032, -0.078, smoothstep(0.04, 0.37, p.dz));
-            const lipScallop = Math.sin(p.dz * 42.0) * 0.005;
-            sy = (smileSweep + lipScallop) - p.dy + (stSin + 0.12) * 0.012;
-            if (Math.abs(ct) < 0.76 && p.dz < 0.39) {
-              sy += 0.036;
-              p2 = 0.12;
+          // Smoothly blended mouth-corner to cheek transition (ZERO vertical cliff behind the mouth!)
+          const mouthZBlend = smoothstep(-0.05, 0.10, p.dz);
+          const mouthAngBlend = smoothstep(-0.08, -0.26, stSin);
+          const mouthCut = mouthZBlend * mouthAngBlend;
+          if (mouthCut > 0.002) {
+            const smileSweep = lerp(-0.030, -0.078, smoothstep(0.04, 0.37, p.dz));
+            const lipScallop = Math.sin(p.dz * 42.0) * 0.0045;
+            let targetSy = (smileSweep + lipScallop) - p.dy + (stSin + 0.12) * 0.012;
+            let targetP2 = p2;
+            if (Math.abs(ct) < 0.76 && p.dz < 0.39 && p.dz > 0.05) {
+              const roofIn = smoothstep(0.05, 0.10, p.dz) * smoothstep(0.76, 0.64, Math.abs(ct));
+              targetSy += 0.036 * roofIn;
+              targetP2 = lerp(p2, 0.12, roofIn);
             }
+            sy = lerp(sy, targetSy, mouthCut);
+            p2 = lerp(p2, targetP2, mouthCut);
           }
 
-          return { lx: sx, ly: sy, lz: 0, mat, p1, p2: clamp(p2, 0.12, 1.25) };
+          return { lx: sx, ly: sy, lz: 0, mat, p1, p2: clamp(p2, 0.10, 1.48) };
         }
       };
     });
-    mb.addLoft(headStations, 32, false, true);
+    const headLoft = mb.addLoft(headStations, 32, false, true);
+    mb.registerSkirtNormalBlend(
+      [headLoft.rings[0], headLoft.rings[1], headLoft.rings[2], headLoft.rings[3], headLoft.rings[4]],
+      [1.0, 0.94, 0.78, 0.48, 0.20],
+      axialBodyVerts,
+      0.18,
+      0.025,
+      0.080
+    );
 
     // Dedicated Upper Palate / Oral Roof Liner (pure MAT.MOUTH_IN)
     mb.addLoft([
@@ -682,37 +796,61 @@
       mb.addLoft(gumStations, 8, true, true);
     }
 
-    // SLEEK LOW-PROFILE ANGRY V-BROW VISOR (-8% narrower X to match narrowed front face!)
+    // FORWARD-EXTENDED, LOWERED ANGRY V-SCOWL BROW CREST & TIGHT LOWER EYELID ("包含眉骨如圖要前移 與眼球修正 做出兇惡的感覺")
+    // Sweeps forward onto snout bridge (dz = +0.292) and hoods top ~20% of eyeball while keeping golden slit pupil 100% visible!
     for (const side of [-1, 1]) {
       const browPath = [
-        { p: [headOrigin[0] + side * 0.015, headOrigin[1] + 0.092, headOrigin[2] + 0.222], rx: 0.023, ry: 0.019 },
-        { p: [headOrigin[0] + side * 0.066, headOrigin[1] + 0.114, headOrigin[2] + 0.215], rx: 0.033, ry: 0.023 },
-        { p: [headOrigin[0] + side * 0.127, headOrigin[1] + 0.138, headOrigin[2] + 0.188], rx: 0.038, ry: 0.026 },
-        { p: [headOrigin[0] + side * 0.182, headOrigin[1] + 0.154, headOrigin[2] + 0.132], rx: 0.033, ry: 0.023 },
-        { p: [headOrigin[0] + side * 0.218, headOrigin[1] + 0.158, headOrigin[2] + 0.075], rx: 0.021, ry: 0.017 }
+        { p: [headOrigin[0] + side * 0.020, headOrigin[1] + 0.052, headOrigin[2] + 0.292], rx: 0.022, ry: 0.015 }, // Forward snout-bridge V-root!
+        { p: [headOrigin[0] + side * 0.066, headOrigin[1] + 0.078, headOrigin[2] + 0.266], rx: 0.030, ry: 0.018 }, // Plunging inner-front scowl
+        { p: [headOrigin[0] + side * 0.120, headOrigin[1] + 0.110, headOrigin[2] + 0.226], rx: 0.038, ry: 0.018 }, // Angry brow overhang just grazing top of eye!
+        { p: [headOrigin[0] + side * 0.156, headOrigin[1] + 0.124, headOrigin[2] + 0.184], rx: 0.040, ry: 0.021 }, // Craggy supraorbital horn-shelf
+        { p: [headOrigin[0] + side * 0.182, headOrigin[1] + 0.132, headOrigin[2] + 0.134], rx: 0.032, ry: 0.019 }, // Post-orbital temporal ridge
+        { p: [headOrigin[0] + side * 0.196, headOrigin[1] + 0.132, headOrigin[2] + 0.082], rx: 0.020, ry: 0.015 }
       ];
       mb.addLoft(browPath.map((b, idx) => ({
         center: b.p,
         rx: b.rx,
         ry: b.ry,
-        up: [side * 0.35, 0.92, 0.15],
+        up: [side * 0.42, 0.88, 0.18],
         j4: [BONE.HEAD, 0, 0, 0],
         w4: [1, 0, 0, 0],
         shapeFn: (th, lx, ly) => {
-          const craggy = 1.0 + 0.18 * Math.cos(th * 4.0 + idx * 1.9);
-          const outerEdge = (Math.cos(th) * side > 0.15 || Math.sin(th) < -0.2) ? 1.36 : 0.85;
-          return { lx: lx * craggy, ly: ly * 0.78 * craggy, lz: 0, mat: MAT.SKIN, p1: 0, p2: outerEdge };
+          const craggy = 1.0 + 0.22 * Math.cos(th * 5.0 + idx * 2.1) + 0.10 * Math.sin(th * 8.0);
+          const isOuterCrest = (Math.cos(th) * side > 0.05 && Math.sin(th) > -0.35);
+          const underShadow = Math.sin(th) < -0.45;
+          const edgeP2 = underShadow ? 0.32 : (isOuterCrest ? 1.50 : 0.96);
+          return { lx: lx * craggy, ly: ly * 0.72 * craggy, lz: 0, mat: MAT.SKIN, p1: 0, p2: edgeP2 };
         }
-      })), 10, true, true);
+      })), 12, true, true);
+
+      // Tight scaly sub-orbital & post-orbital eyelid socket rim cradling the rear hemisphere of the eyeball!
+      const lowerLidPath = [
+        { p: [headOrigin[0] + side * 0.114, headOrigin[1] + 0.052, headOrigin[2] + 0.238], rx: 0.014, ry: 0.009 },
+        { p: [headOrigin[0] + side * 0.133, headOrigin[1] + 0.055, headOrigin[2] + 0.214], rx: 0.018, ry: 0.010 },
+        { p: [headOrigin[0] + side * 0.141, headOrigin[1] + 0.072, headOrigin[2] + 0.195], rx: 0.019, ry: 0.013 },
+        { p: [headOrigin[0] + side * 0.140, headOrigin[1] + 0.094, headOrigin[2] + 0.194], rx: 0.018, ry: 0.013 }
+      ];
+      mb.addLoft(lowerLidPath.map((b, idx) => ({
+        center: b.p,
+        rx: b.rx,
+        ry: b.ry,
+        up: [side * 0.55, 0.82, 0.12],
+        j4: [BONE.HEAD, 0, 0, 0],
+        w4: [1, 0, 0, 0],
+        shapeFn: (th, lx, ly) => {
+          const cr = 1.0 + 0.14 * Math.cos(th * 4.0 + idx * 1.7);
+          return { lx: lx * cr, ly: ly * cr, lz: 0, mat: MAT.SKIN, p1: 0, p2: Math.sin(th) > 0.3 ? 0.42 : 1.12 };
+        }
+      })), 8, true, true);
     }
 
-    // FIERCE SMALL KAIJU EYES (-30% radius, tucked menacingly beneath brow ridge — Ref 5!)
+    // FIERCE KAIJU EYES (Natural ~34 deg reptilian lateral-forward gaze so golden slit iris reads fiercely from front, 3/4 & side!)
     for (const side of [-1, 1]) {
-      const eyeCenter = [headOrigin[0] + side * 0.135, headOrigin[1] + 0.088, headOrigin[2] + 0.204];
-      const gazeFwd = v3.norm([side * 0.42, -0.02, 0.91]);
+      const eyeCenter = [headOrigin[0] + side * 0.131, headOrigin[1] + 0.083, headOrigin[2] + 0.214];
+      const gazeFwd = v3.norm([side * 0.55, -0.05, 0.83]);
       const gazeRight = v3.norm(v3.cross([0, 1, 0], gazeFwd));
       const gazeUp = v3.norm(v3.cross(gazeFwd, gazeRight));
-      const eyeR = 0.0182;
+      const eyeR = 0.0180;
 
       const eyeStations = [];
       const uS = 10, vS = 12;
@@ -723,7 +861,7 @@
         eyeStations.push({
           center: v3.add(eyeCenter, v3.scale(gazeFwd, cp * eyeR)),
           rx: eyeR * sp,
-          ry: eyeR * 0.92 * sp,
+          ry: eyeR * 0.90 * sp,
           up: gazeUp,
           j4: [BONE.HEAD, 0, 0, 0],
           w4: [1, 0, 0, 0],
@@ -739,65 +877,291 @@
       addEllipsoid(mb, [headOrigin[0] + side * 0.061, headOrigin[1] - 0.002, headOrigin[2] + 0.365], [0.015, 0.013, 0.018], 6, 6, MAT.SKIN, 0.0, 0.10, [BONE.HEAD, 0, 0, 0], [1, 0, 0, 0]);
     }
 
-    // EMBEDDED CHEEK OSTEODERM SPURS (Rooted ~3.5cm deep inside the narrowed cheek mesh so ZERO floating gap from any angle!)
-    for (const side of [-1, 1]) {
-      const cheekSpurs = [
-        { x: 0.188, y: 0.036, z: 0.08,  dx: 0.86, dy: 0.08, dz: -0.46, len: 0.085, r: 0.026, nw: 0.05 },
-        { x: 0.198, y: 0.010, z: 0.01,  dx: 0.88, dy: 0.04, dz: -0.44, len: 0.095, r: 0.029, nw: 0.15 },
-        { x: 0.190, y: -0.026,z: -0.06, dx: 0.88, dy: -0.06,dz: -0.46, len: 0.098, r: 0.030, nw: 0.32 }
-      ];
-      for (const dh of cheekSpurs) {
-        addCurvedCone(
-          mb,
-          [headOrigin[0] + side * dh.x, headOrigin[1] + dh.y, headOrigin[2] + dh.z],
-          [side * dh.dx, dh.dy, dh.dz],
-          dh.len,
-          dh.r,
-          5,
-          MAT.SKIN,
-          [BONE.HEAD, BONE.NECK2, 0, 0],
-          [1 - dh.nw, dh.nw, 0, 0]
-        );
+    // IMBRICATED BACKWARD-SWEPT CRANIAL & NAPE ARMOR SCALES ("頭部的鱗片是往後，前端要接好"):
+    // Exact skull-surface evaluator ensures every scale's anterior root is buried seamlessly inside the forehead/skull
+    // tangent (0 gap at front!) while its keeled dorsal ridge rises smoothly backward and tapers to a rear-pointing tip!
+    const evalCraniumSurface = (xLocal, dz) => {
+      const zClamped = clamp(dz, craniumProfiles[0].dz, craniumProfiles[craniumProfiles.length - 1].dz);
+      let k = 0;
+      while (k < craniumProfiles.length - 2 && craniumProfiles[k + 1].dz < zClamped) k++;
+      const p0 = craniumProfiles[k], p1 = craniumProfiles[k + 1];
+      const f = clamp((zClamped - p0.dz) / Math.max(1e-5, p1.dz - p0.dz), 0, 1);
+      const pDy = lerp(p0.dy, p1.dy, f);
+      const pRx = lerp(p0.rx, p1.rx, f);
+      const pRy = lerp(p0.ry, p1.ry, f);
+
+      const uLat = clamp(Math.abs(xLocal) / Math.max(0.035, pRx), 0, 0.96);
+      const stSin = Math.sqrt(Math.max(0.04, 1.0 - uLat * uLat));
+      let sy = pRy * stSin;
+      let sx = xLocal;
+      if (zClamped < 0.21 && stSin > 0.25 && zClamped > -0.16) {
+        const crownBlend = smoothstep(-0.16, 0.02, zClamped);
+        sy *= 1.0 - 0.08 * Math.pow(smoothstep(0.25, 1.0, stSin), 1.4) * crownBlend;
       }
+      const nDir = v3.norm([xLocal / (pRx * pRx), stSin / (pRy * pRy), 0]);
+      return {
+        pos: [headOrigin[0] + sx, headOrigin[1] + pDy + sy, headOrigin[2] + zClamped],
+        normal: nDir
+      };
+    };
+
+    const headAndNeckTargetVerts = headLoft.allVerts.concat(
+      axialLoft.rings[axialLoft.rings.length - 4],
+      axialLoft.rings[axialLoft.rings.length - 3],
+      axialLoft.rings[axialLoft.rings.length - 2],
+      axialLoft.rings[axialLoft.rings.length - 1]
+    );
+
+    const addImbricatedHeadScale = (xLocal, dzCenter, scaleLen, halfW, crestH, seed) => {
+      const zFront = dzCenter + scaleLen * 0.45;
+      const zBack = dzCenter - scaleLen * 0.58;
+      // Longitudinal stations from FRONT (+Z flush buried root) -> BACK (-Z crisp backward-pointing shingle tip):
+      const profSteps = [
+        { t: 0.00, topK: -0.009,        botK: -0.022,        wK: 0.40 }, // Buried beneath skull skin at front!
+        { t: 0.24, topK: crestH * 0.34, botK: -0.020,        wK: 0.88 }, // Smooth ~20 deg anterior shingle ramp emerging from skull!
+        { t: 0.54, topK: crestH * 0.82, botK: -0.018,        wK: 1.00 }, // Broad keeled mid-scale armor plate
+        { t: 0.80, topK: crestH * 1.12, botK: -0.008,        wK: 0.66 }, // Peak backward-swept dorsal crest!
+        { t: 1.00, topK: crestH * 0.84, botK: crestH * 0.28, wK: 0.10 }  // Crisp backward-pointing shingle tip overhanging rear!
+      ];
+
+      const stations = profSteps.map((st) => {
+        const dz = lerp(zFront, zBack, st.t);
+        const surf = evalCraniumSurface(xLocal, dz);
+        const sk = headSkinBlend(dz);
+        const midOff = 0.5 * (st.topK + st.botK);
+        const halfThick = Math.max(0.003, 0.5 * (st.topK - st.botK));
+        return {
+          center: v3.add(surf.pos, v3.scale(surf.normal, midOff)),
+          rx: Math.max(0.003, halfW * st.wK),
+          ry: halfThick,
+          up: surf.normal,
+          j4: sk.j4,
+          w4: sk.w4,
+          shapeFn: (th, lx, ly) => {
+            const stSin = Math.sin(th);
+            const ct = Math.cos(thetaWrap(th));
+            // Chiseled triangular dorsal crocodile keel on top half (stSin > 0)
+            const keelPinch = stSin > 0 ? (1.0 - 0.34 * Math.pow(stSin, 1.35)) : 1.0;
+            const crag = 1.0 + 0.08 * Math.cos(th * 3.0 + seed);
+            const dorsalRidge = stSin > 0.25 ? lerp(0.96, 1.40, st.t * stSin) : 0.78;
+            return { lx: lx * keelPinch * crag, ly: ly * crag, lz: 0, mat: MAT.SKIN, p1: 0, p2: dorsalRidge };
+          }
+        };
+      });
+
+      const scLoft = mb.addLoft(stations, 8, true, true);
+      // Blend front root normals into skull surface so the anterior scale ramp is 100% seamless!
+      mb.registerSkirtNormalBlend(
+        [scLoft.rings[0], scLoft.rings[1]],
+        [0.95, 0.55],
+        headAndNeckTargetVerts,
+        0.09,
+        0.015,
+        0.045
+      );
+    };
+    const thetaWrap = (a) => a;
+
+    // Center sagittal row: 9 overlapping backward-pointing armor scales from forehead (dz = +0.165) down nape (dz = -0.295)!
+    const crownCenterScales = [
+      { dz:  0.165, len: 0.072, w: 0.022, h: 0.016 },
+      { dz:  0.115, len: 0.080, w: 0.026, h: 0.021 },
+      { dz:  0.060, len: 0.086, w: 0.029, h: 0.025 },
+      { dz:  0.002, len: 0.090, w: 0.031, h: 0.028 },
+      { dz: -0.058, len: 0.094, w: 0.033, h: 0.031 },
+      { dz: -0.118, len: 0.096, w: 0.034, h: 0.033 },
+      { dz: -0.178, len: 0.098, w: 0.035, h: 0.035 },
+      { dz: -0.238, len: 0.100, w: 0.036, h: 0.037 },
+      { dz: -0.298, len: 0.102, w: 0.037, h: 0.039 }
+    ];
+    crownCenterScales.forEach((sc, idx) => {
+      const irreg = 0.93 + 0.12 * Math.sin(idx * 2.5 + 0.4);
+      addImbricatedHeadScale(0.0, sc.dz, sc.len, sc.w, sc.h * irreg, idx * 1.9 + 0.3);
+    });
+
+    // Staggered flanking para-sagittal & temporal rows (all flush in front & sweeping cleanly backward!)
+    for (const side of [-1, 1]) {
+      const crownSideScales = [
+        { x: 0.054, dz:  0.135, len: 0.070, w: 0.020, h: 0.015 },
+        { x: 0.062, dz:  0.080, len: 0.078, w: 0.023, h: 0.019 },
+        { x: 0.068, dz:  0.022, len: 0.084, w: 0.025, h: 0.023 },
+        { x: 0.074, dz: -0.038, len: 0.088, w: 0.027, h: 0.025 },
+        { x: 0.078, dz: -0.098, len: 0.090, w: 0.028, h: 0.027 },
+        { x: 0.082, dz: -0.160, len: 0.092, w: 0.029, h: 0.029 },
+        { x: 0.086, dz: -0.222, len: 0.094, w: 0.030, h: 0.031 },
+        { x: 0.090, dz: -0.285, len: 0.096, w: 0.031, h: 0.033 },
+        // Outer temporal row behind brow
+        { x: 0.122, dz:  0.045, len: 0.074, w: 0.020, h: 0.017 },
+        { x: 0.132, dz: -0.018, len: 0.080, w: 0.022, h: 0.020 },
+        { x: 0.138, dz: -0.082, len: 0.084, w: 0.024, h: 0.022 },
+        { x: 0.144, dz: -0.148, len: 0.086, w: 0.025, h: 0.024 },
+        { x: 0.148, dz: -0.215, len: 0.088, w: 0.026, h: 0.026 }
+      ];
+      crownSideScales.forEach((sc, idx) => {
+        addImbricatedHeadScale(side * sc.x, sc.dz, sc.len, sc.w, sc.h, idx * 2.3 + (side > 0 ? 0.6 : 3.1));
+      });
     }
 
-    // RETRACTED, THINNER, SLEEKER LOWER JAW (-8% narrower X to match narrowed upper head!)
+    // SLOPED, HEAVY, ORGANICALLY UNDULATING LOWER JAW & SEAMLESS GULAR-THROAT MERGE (1:1 Matched to Image 2: 2b87d825.jpg!)
+    // Calibrated for live idle pose:
+    //   1) Blunt, rounded, rocky ~65 deg front chin pad (NO pointy V-spike!)
+    //   2) Natural ~14 deg sloped jawline with multi-bump irregular reptilian undulations (chin pad -> subtle dip -> mid rocky wave -> jowl swell)
+    //   3) Smooth sweeping gular-throat arch bridging cleanly into the 42 deg neck without a 90 deg L-corner!
     const jawProfiles = [
-      { dz: -0.14, dy: -0.002, rx: 0.210, ry: 0.076, neckBlend: 0.55 },
-      { dz: -0.02, dy: 0.006,  rx: 0.195, ry: 0.068, neckBlend: 0.20 },
-      { dz: 0.09,  dy: 0.012,  rx: 0.162, ry: 0.056, neckBlend: 0.0  },
-      { dz: 0.19,  dy: 0.015,  rx: 0.132, ry: 0.050, neckBlend: 0.0  },
-      { dz: 0.28,  dy: 0.016,  rx: 0.105, ry: 0.046, neckBlend: 0.0  },
-      { dz: 0.335, dy: 0.016,  rx: 0.079, ry: 0.042, neckBlend: 0.0  }, // Clean beveled chin corner matching redline!
-      { dz: 0.355, dy: 0.024,  rx: 0.053, ry: 0.032, neckBlend: 0.0  }  // Retracted front lower lip tip!
+      { dz: -0.25, topY: -0.068, botY: -0.275, rx: 0.232, j4: [BONE.NECK1, BONE.NECK2, 0, 0], w4: [0.52, 0.48, 0, 0] },
+      { dz: -0.14, topY: -0.020, botY: -0.195, rx: 0.215, j4: [BONE.NECK2, BONE.NECK1, BONE.JAW, 0], w4: [0.68, 0.22, 0.10, 0] },
+      { dz: -0.045,topY:  0.018, botY: -0.142, rx: 0.196, j4: [BONE.NECK2, BONE.JAW, 0, 0], w4: [0.62, 0.38, 0, 0] },
+      { dz:  0.032,topY:  0.038, botY: -0.112, rx: 0.176, j4: [BONE.JAW, BONE.NECK2, 0, 0], w4: [0.68, 0.32, 0, 0] }, // Heavy angular mandibular boss!
+      { dz:  0.092,topY:  0.043, botY: -0.090, rx: 0.156, j4: [BONE.JAW, BONE.NECK2, 0, 0], w4: [0.92, 0.08, 0, 0] }, // Prominent craggy jaw-angle step (matches redline!)
+      { dz:  0.148,topY:  0.042, botY: -0.054, rx: 0.136, j4: [BONE.JAW, 0, 0, 0],          w4: [1.0, 0, 0, 0] },    // Upward step transition into mid-ramus
+      { dz:  0.196,topY:  0.041, botY: -0.042, rx: 0.120, j4: [BONE.JAW, 0, 0, 0],          w4: [1.0, 0, 0, 0] },    // Irregular wave trough 2
+      { dz:  0.238,topY:  0.040, botY: -0.045, rx: 0.106, j4: [BONE.JAW, 0, 0, 0],          w4: [1.0, 0, 0, 0] },    // Mid-jaw rocky wave swell!
+      { dz:  0.278,topY:  0.040, botY: -0.033, rx: 0.092, j4: [BONE.JAW, 0, 0, 0],          w4: [1.0, 0, 0, 0] },    // Concave sub-mental dip!
+      { dz:  0.310,topY:  0.041, botY: -0.040, rx: 0.078, j4: [BONE.JAW, 0, 0, 0],          w4: [1.0, 0, 0, 0] },    // Broad rounded chin pad!
+      { dz:  0.332,topY:  0.041, botY: -0.031, rx: 0.066, j4: [BONE.JAW, 0, 0, 0],          w4: [1.0, 0, 0, 0] },    // Rounded-blunt chin corner
+      { dz:  0.347,topY:  0.040, botY: -0.012, rx: 0.055, j4: [BONE.JAW, 0, 0, 0],          w4: [1.0, 0, 0, 0] },    // ~65 deg beveled rocky chin front
+      { dz:  0.357,topY:  0.038, botY:  0.012, rx: 0.044, j4: [BONE.JAW, 0, 0, 0],          w4: [1.0, 0, 0, 0] }     // Front lower lip tip
     ];
 
-    mb.addLoft(jawProfiles.map((p) => ({
-      center: [jawOrigin[0], jawOrigin[1] + p.dy, jawOrigin[2] + p.dz],
-      rx: p.rx,
-      ry: p.ry,
-      up: [0, 1, 0],
-      j4: [BONE.JAW, BONE.NECK2, 0, 0],
-      w4: [1 - p.neckBlend, p.neckBlend, 0, 0],
-      shapeFn: (theta, lx, ly) => {
-        const ct = Math.cos(theta), stSin = Math.sin(theta);
-        const chinRidges = stSin < 0 ? Math.cos(ct * 10.0) * 0.003 : 0;
-        let sx = lx * (1.0 + 0.12 * Math.pow(Math.abs(ct), 0.6));
-        let sy = ly + chinRidges;
-        let mat = stSin < -0.45 && p.dz < 0.16 ? MAT.BELLY : MAT.SKIN;
-        let p1 = p.dz < 0.05 ? 0.48 * (1.0 - smoothstep(-0.14, 0.05, p.dz)) : 0.0;
-        let p2 = 1.0;
+    const jawLoft = mb.addLoft(jawProfiles.map((p) => {
+      const dy = 0.5 * (p.topY + p.botY);
+      const ry = Math.max(0.013, 0.5 * (p.topY - p.botY));
+      return {
+        center: [jawOrigin[0], jawOrigin[1] + dy, jawOrigin[2] + p.dz],
+        rx: p.rx,
+        ry,
+        up: [0, 1, 0],
+        j4: p.j4,
+        w4: p.w4,
+        shapeFn: (theta, lx, ly) => {
+          const ct = Math.cos(theta), stSin = Math.sin(theta);
+          // Sleek V-U reptilian mandibular keel (broad muscular jowl sides, chiseled ventral chin ridge!)
+          const keelTaper = stSin < 0 ? (1.0 - 0.18 * Math.pow(-stSin, 1.4) * smoothstep(-0.08, 0.26, p.dz)) : 1.0;
+          let sx = lx * (1.0 + 0.08 * Math.pow(Math.abs(ct), 0.65)) * keelTaper;
 
-        if (stSin > 0.18 && p.dz > -0.01) {
-          sy = 0.042 - p.dy;
-          if (Math.abs(ct) < 0.78 && p.dz < 0.325) {
-            sy = (0.010 - p.dy) - (0.78 - Math.abs(ct)) * 0.026;
-            p2 = 0.14;
+          // Multi-harmonic irregular rocky osteoderm waves + gular throat folds (matches Image 2!)
+          const organicJawWave = (
+            Math.sin(p.dz * 46.0 + 0.7) * 0.0046 +
+            Math.sin(p.dz * 84.0 - Math.abs(ct) * 2.5) * 0.0028 +
+            Math.cos(p.dz * 27.0 + Math.abs(ct) * 1.6) * 0.0034
+          ) * smoothstep(0.08, -0.58, stSin) * smoothstep(-0.18, 0.02, p.dz);
+          const gularFolds = (p.dz < 0.06 && stSin < -0.25)
+            ? Math.sin(p.dz * 58.0) * 0.0042 * smoothstep(0.06, -0.06, p.dz) * smoothstep(-0.25, -0.85, stSin)
+            : 0.0;
+          const chinRidges = stSin < -0.15 ? Math.cos(ct * 9.0 + p.dz * 18.0) * 0.0024 : 0;
+
+          let sy = ly + organicJawWave + gularFolds + chinRidges;
+          let mat = stSin < -0.45 && p.dz < 0.12 ? MAT.BELLY : MAT.SKIN;
+          let p1 = 0.0;
+          let p2 = clamp(1.0 + (organicJawWave + gularFolds) * 16.0, 0.62, 1.16);
+
+          // Smoothly blended oral deck & lower lip scalloping (zero step at mouth corner!)
+          const oralZBlend = smoothstep(-0.06, 0.06, p.dz);
+          const oralAngBlend = smoothstep(0.10, 0.28, stSin);
+          const oralCut = oralZBlend * oralAngBlend;
+          if (oralCut > 0.002) {
+            const lipWave = Math.sin(p.dz * 44.0 + 0.8) * 0.0036 * smoothstep(0.35, 0.06, p.dz);
+            let targetSy = (p.topY + lipWave) - dy;
+            let targetP2 = p2;
+            if (Math.abs(ct) < 0.78 && p.dz < 0.325 && p.dz > 0.02) {
+              const basinIn = smoothstep(0.02, 0.07, p.dz) * smoothstep(0.78, 0.65, Math.abs(ct));
+              targetSy = lerp(targetSy, (0.010 - dy) - (0.78 - Math.abs(ct)) * 0.026, basinIn);
+              targetP2 = lerp(p2, 0.14, basinIn);
+            }
+            sy = lerp(sy, targetSy, oralCut);
+            p2 = lerp(p2, targetP2, oralCut);
           }
+          return { lx: sx, ly: sy, lz: 0, mat, p1, p2 };
         }
-        return { lx: sx, ly: sy, lz: 0, mat, p1, p2 };
-      }
-    })), 24, true, true);
+      };
+    }), 28, false, true);
+
+    const neckAndCheekTargetVerts = axialBodyVerts.concat(
+      headLoft.rings[0], headLoft.rings[1], headLoft.rings[2], headLoft.rings[3], headLoft.rings[4], headLoft.rings[5], headLoft.rings[6]
+    );
+    mb.registerSkirtNormalBlend(
+      [jawLoft.rings[0], jawLoft.rings[1], jawLoft.rings[2], jawLoft.rings[3], jawLoft.rings[4]],
+      [1.0, 0.96, 0.86, 0.62, 0.28],
+      neckAndCheekTargetVerts,
+      0.20,
+      0.03,
+      0.085
+    );
+
+    const jawCheekSpurTargetVerts = jawLoft.allVerts.concat(headLoft.allVerts, axialBodyVerts);
+
+    // WATER-TIGHT, DEEPLY ROOTED & NORMAL-BLENDED JAW/CHEEK OSTEODERM SPURS ("下顎也有幾根刺 幫我與模型接順 不要漏洞"):
+    // Anchored 5.5cm deep inside the solid head/jaw core (capStart = true, 0 holes!), curving smoothly outward-backward
+    // through a flared muscular collar whose vertex normals blend seamlessly into the surrounding jaw/cheek skin!
+    const addJawArmorSpur = (basePos, dir, len, widthRad, thickRad, seed, j4, w4) => {
+      const d = v3.norm(dir);
+      const sideSign = basePos[0] >= 0 ? 1 : -1;
+      const upRef = Math.abs(d[1]) < 0.85 ? [0, 1, 0] : [0, 0, 1];
+      const deepRoot = [basePos[0] - sideSign * 0.056, basePos[1] + 0.012, basePos[2] + 0.036];
+      const midRoot = [basePos[0] - sideSign * 0.028, basePos[1] + 0.006, basePos[2] + 0.018];
+      const skinCollar = [basePos[0] - sideSign * 0.008, basePos[1] + 0.002, basePos[2] + 0.004];
+
+      const prof = [
+        { pos: deepRoot,   sW: 0.28, sT: 0.28, tVis: 0.0 },
+        { pos: midRoot,    sW: 0.86, sT: 0.86, tVis: 0.0 },
+        { pos: skinCollar, sW: 1.12, sT: 1.14, tVis: 0.08 },
+        {
+          pos: [basePos[0] + d[0] * len * 0.34, basePos[1] + d[1] * len * 0.34 - 0.01 * len, basePos[2] + d[2] * len * 0.34 - 0.015 * len],
+          sW: 0.78, sT: 0.76, tVis: 0.38
+        },
+        {
+          pos: [basePos[0] + d[0] * len * 0.68, basePos[1] + d[1] * len * 0.68 - 0.04 * len, basePos[2] + d[2] * len * 0.68 - 0.06 * len],
+          sW: 0.44, sT: 0.42, tVis: 0.72
+        },
+        {
+          pos: [basePos[0] + d[0] * len, basePos[1] + d[1] * len - 0.08 * len, basePos[2] + d[2] * len - 0.11 * len],
+          sW: 0.07, sT: 0.07, tVis: 1.0
+        }
+      ];
+
+      const stations = prof.map((st) => ({
+        center: st.pos,
+        rx: Math.max(0.0020, thickRad * st.sT),
+        ry: Math.max(0.0025, widthRad * st.sW),
+        up: upRef,
+        j4,
+        w4,
+        shapeFn: (th, lx, ly) => {
+          const crag = 1.0 + 0.12 * Math.cos(th * 3.0 + seed) * st.tVis;
+          return { lx: lx * crag, ly: ly * crag, lz: 0, mat: MAT.SKIN, p1: 0, p2: lerp(0.92, 1.46, st.tVis) };
+        }
+      }));
+
+      const spurLoft = mb.addLoft(stations, 10, true, true);
+      mb.registerSkirtNormalBlend(
+        [spurLoft.rings[1], spurLoft.rings[2], spurLoft.rings[3]],
+        [0.96, 0.88, 0.36],
+        jawCheekSpurTargetVerts,
+        0.095,
+        0.015,
+        0.048
+      );
+    };
+
+    for (const side of [-1, 1]) {
+      const cheekJowlSpurs = [
+        // Tier 1: Upper sub-jugal & posterior cheek armor spurs
+        { p: [headOrigin[0] + side * 0.214, headOrigin[1] + 0.008, headOrigin[2] + 0.074], dir: [side * 0.66, -0.08, -0.74], len: 0.104, w: 0.030, th: 0.019, j4: [BONE.HEAD, BONE.NECK2, 0, 0], w4: [0.86, 0.14, 0, 0] },
+        { p: [headOrigin[0] + side * 0.228, headOrigin[1] - 0.022, headOrigin[2] + 0.012], dir: [side * 0.68, -0.14, -0.72], len: 0.126, w: 0.035, th: 0.022, j4: [BONE.HEAD, BONE.NECK2, BONE.JAW, 0], w4: [0.62, 0.26, 0.12, 0] },
+        { p: [headOrigin[0] + side * 0.226, headOrigin[1] - 0.052, headOrigin[2] - 0.056], dir: [side * 0.62, -0.16, -0.77], len: 0.118, w: 0.033, th: 0.021, j4: [BONE.NECK2, BONE.HEAD, 0, 0], w4: [0.58, 0.42, 0, 0] },
+        // Tier 2: Mid-lower mandibular ramus / jowl jagged fan
+        { p: [jawOrigin[0] + side * 0.170,  jawOrigin[1] - 0.008,  jawOrigin[2] + 0.086],  dir: [side * 0.70, -0.16, -0.69], len: 0.120, w: 0.034, th: 0.021, j4: [BONE.JAW, BONE.NECK2, 0, 0], w4: [0.80, 0.20, 0, 0] },
+        { p: [jawOrigin[0] + side * 0.190,  jawOrigin[1] - 0.038,  jawOrigin[2] + 0.026],  dir: [side * 0.70, -0.22, -0.68], len: 0.142, w: 0.038, th: 0.023, j4: [BONE.JAW, BONE.NECK2, 0, 0], w4: [0.62, 0.38, 0, 0] },
+        { p: [jawOrigin[0] + side * 0.204,  jawOrigin[1] - 0.068,  jawOrigin[2] - 0.036],  dir: [side * 0.66, -0.24, -0.71], len: 0.132, w: 0.036, th: 0.022, j4: [BONE.NECK2, BONE.JAW, 0, 0], w4: [0.62, 0.38, 0, 0] },
+        // Tier 3: Ventrolateral lower-jawbone spurs seamlessly emerging from the mandibular border!
+        { p: [jawOrigin[0] + side * 0.128,  jawOrigin[1] - 0.052,  jawOrigin[2] + 0.114],  dir: [side * 0.64, -0.28, -0.71], len: 0.104, w: 0.028, th: 0.018, j4: [BONE.JAW, BONE.NECK2, 0, 0], w4: [0.92, 0.08, 0, 0] },
+        { p: [jawOrigin[0] + side * 0.152,  jawOrigin[1] - 0.076,  jawOrigin[2] + 0.056],  dir: [side * 0.62, -0.28, -0.73], len: 0.120, w: 0.032, th: 0.020, j4: [BONE.JAW, BONE.NECK2, 0, 0], w4: [0.74, 0.26, 0, 0] },
+        { p: [jawOrigin[0] + side * 0.170,  jawOrigin[1] - 0.098,  jawOrigin[2] - 0.008],  dir: [side * 0.58, -0.26, -0.77], len: 0.114, w: 0.030, th: 0.019, j4: [BONE.NECK2, BONE.JAW, 0, 0], w4: [0.60, 0.40, 0, 0] }
+      ];
+      cheekJowlSpurs.forEach((sp, sIdx) => {
+        addJawArmorSpur(sp.p, sp.dir, sp.len, sp.w, sp.th, sIdx * 1.9 + (side > 0 ? 0.3 : 2.1), sp.j4, sp.w4);
+      });
+    }
 
     for (const side of [-1, 1]) {
       const lowGum = [];
@@ -805,10 +1169,11 @@
         const u = i / 7;
         const zR = lerp(0.04, 0.335, u);
         const wArch = lerp(0.144, 0.057, smoothstep(0.0, 0.80, u)) * (u > 0.80 ? lerp(1.0, 0.18, (u - 0.80) / 0.20) : 1.0);
+        const endTaper = Math.sin(clamp(u, 0.06, 0.94) * Math.PI);
         lowGum.push({
           center: [jawOrigin[0] + side * wArch, jawOrigin[1] + 0.042, jawOrigin[2] + zR],
-          rx: 0.015,
-          ry: 0.012,
+          rx: 0.015 * (0.45 + 0.55 * endTaper),
+          ry: 0.012 * (0.45 + 0.55 * endTaper),
           up: [0, 1, 0],
           mat: MAT.MOUTH_IN,
           p1: 0.36,
@@ -819,21 +1184,21 @@
       }
       mb.addLoft(lowGum, 8, true, true);
 
-      // Corner-of-Mouth Stretched Rictus Muscle tucked cleanly inside narrowed cheek & jaw hinge!
+      // Corner-of-mouth crimson rictus membrane tucked cleanly inside outer scaly cheek wall!
       const rictusStations = [
         {
-          center: [headOrigin[0] + side * 0.145, headOrigin[1] - 0.032, headOrigin[2] + 0.09],
-          rx: 0.019, ry: 0.050, up: [0, 0, 1], mat: MAT.MOUTH_IN, p1: 0.32, p2: 0.76,
+          center: [headOrigin[0] + side * 0.118, headOrigin[1] - 0.034, headOrigin[2] + 0.108],
+          rx: 0.014, ry: 0.036, up: [0, 0, 1], mat: MAT.MOUTH_IN, p1: 0.32, p2: 0.78,
           j4: [BONE.HEAD, BONE.JAW, 0, 0], w4: [0.88, 0.12, 0, 0]
         },
         {
-          center: [headOrigin[0] + side * 0.138, headOrigin[1] - 0.060, headOrigin[2] + 0.10],
-          rx: 0.019, ry: 0.054, up: [0, 0, 1], mat: MAT.MOUTH_IN, p1: 0.26, p2: 0.74,
+          center: [headOrigin[0] + side * 0.114, headOrigin[1] - 0.058, headOrigin[2] + 0.116],
+          rx: 0.014, ry: 0.038, up: [0, 0, 1], mat: MAT.MOUTH_IN, p1: 0.26, p2: 0.76,
           j4: [BONE.HEAD, BONE.JAW, 0, 0], w4: [0.50, 0.50, 0, 0]
         },
         {
-          center: [jawOrigin[0] + side * 0.131, jawOrigin[1] + 0.032, jawOrigin[2] + 0.09],
-          rx: 0.019, ry: 0.050, up: [0, 0, 1], mat: MAT.MOUTH_IN, p1: 0.32, p2: 0.76,
+          center: [jawOrigin[0] + side * 0.110, jawOrigin[1] + 0.032, jawOrigin[2] + 0.108],
+          rx: 0.014, ry: 0.036, up: [0, 0, 1], mat: MAT.MOUTH_IN, p1: 0.32, p2: 0.78,
           j4: [BONE.JAW, BONE.HEAD, 0, 0], w4: [0.88, 0.12, 0, 0]
         }
       ];
@@ -1005,7 +1370,8 @@
     }
 
     // -------------------------------------------------------------------------
-    // 4. OUTWARD-SPLAYED THUNDER-THIGHS, LAYERED ARMOR FOLDS & GIANT 4-TOED FEET
+    // 4. SEAMLESS HIP-FILLET THUNDER-THIGHS & UNIFIED CONTINUOUS SHIN-ANKLE-FOOT LOFT
+    //    (Zero hip-belly crease + zero ankle-foot cylinder-on-pancake step!)
     // -------------------------------------------------------------------------
     for (const side of [1, -1]) {
       const hipId = side > 0 ? BONE.HIP_L : BONE.HIP_R;
@@ -1016,59 +1382,6 @@
       const K = wp[kneeId];
       const A = wp[ankleId];
 
-      const legChain = [BONE.PELVIS, hipId, hipId, kneeId, kneeId, ankleId];
-      const hipRoot = v3.lerp(wp[BONE.PELVIS], H, 0.52);
-
-      const legPts = [
-        { p: [hipRoot[0], hipRoot[1] + 0.06, hipRoot[2] - 0.04], rx: 0.36, ry: 0.40, bp: 0.08 },
-        { p: H,                                                   rx: 0.43, ry: 0.48, bp: 0.20 },
-        { p: v3.lerp(H, K, 0.46),                                 rx: 0.44, ry: 0.52, bp: 0.32 },
-        { p: v3.lerp(H, K, 0.84),                                 rx: 0.34, ry: 0.39, bp: 0.45 },
-        { p: K,                                                   rx: 0.31, ry: 0.35, bp: 0.56 },
-        { p: v3.lerp(K, A, 0.38),                                 rx: 0.31, ry: 0.36, bp: 0.68 },
-        { p: v3.lerp(K, A, 0.76),                                 rx: 0.25, ry: 0.28, bp: 0.82 },
-        { p: A,                                                   rx: 0.23, ry: 0.25, bp: 0.96 }
-      ];
-
-      const legStations = legPts.map((st, idx) => {
-        const u = idx / (legPts.length - 1);
-        const sk = chainSkinWeights(legChain, st.bp);
-        return {
-          center: st.p,
-          rx: st.rx,
-          ry: st.ry,
-          up: [side * 0.32, 0, 0.95],
-          j4: sk.j4,
-          w4: sk.w4,
-          shapeFn: (theta, lx, ly) => {
-            const ct = Math.cos(theta);
-            const stSin = Math.sin(theta);
-            let sx = lx, sy = ly, p2 = 1.0;
-
-            if (u > 0.12 && u < 0.55) {
-              const fold = Math.sin(u * 68.0 + stSin * 1.8) * 0.025 * smoothstep(-0.3, 0.8, stSin + Math.abs(ct) * 0.5);
-              sx += Math.sign(ct) * fold * 0.8;
-              sy += fold;
-              p2 += fold * 6.5;
-            }
-
-            const kneeCap = Math.exp(-Math.pow((u - 0.56) / 0.08, 2)) * smoothstep(0.45, 1.0, stSin);
-            sy += kneeCap * 0.072;
-
-            if (u > 0.58 && stSin > 0.35) {
-              const shinPlate = Math.sin(u * 56.0) * 0.022 * smoothstep(0.35, 1.0, stSin);
-              sy += 0.030 + shinPlate;
-              p2 += shinPlate * 6.0;
-            } else if (stSin < -0.35 && u > 0.52 && u < 0.86) {
-              sy -= 0.046 * smoothstep(-0.35, -1.0, stSin);
-            }
-
-            return { lx: sx, ly: sy, lz: 0, mat: MAT.SKIN, p1: 0.0, p2: clamp(p2, 0.45, 1.2) };
-          }
-        };
-      });
-      mb.addLoft(legStations, 18, true, true);
-
       const footOutYaw = side * 0.36;
       const fSin = Math.sin(footOutYaw), fCos = Math.cos(footOutYaw);
       const footPt = (localX, y, localZ) => [
@@ -1077,44 +1390,113 @@
         A[2] - localX * fSin + localZ * fCos
       ];
 
-      const footStations = [
-        { center: footPt(0, 0.11, -0.22), rx: 0.22, ry: 0.11 },
-        { center: footPt(0, 0.16, 0.02),  rx: 0.28, ry: 0.16 },
-        { center: footPt(0, 0.11, 0.28),  rx: 0.34, ry: 0.11 },
-        { center: footPt(0, 0.07, 0.42),  rx: 0.30, ry: 0.07 }
-      ].map((f, fIdx) => ({
-        center: f.center,
-        rx: f.rx,
-        ry: f.ry,
-        up: [0, 1, 0],
-        j4: [ankleId, kneeId, 0, 0],
-        w4: [0.95, 0.05, 0, 0],
-        shapeFn: (theta, lx, ly) => {
-          const stSin = Math.sin(theta);
-          const topScute = stSin > 0.3 ? Math.sin(fIdx * 2.4 + Math.cos(theta) * 3.0) * 0.018 : 0;
-          const worldY = f.center[1] + ly + topScute;
-          const clampedLy = worldY < 0.002 ? (0.002 - f.center[1]) : (ly + topScute);
-          return { lx, ly: clampedLy, lz: 0, mat: MAT.SKIN, p1: 0.0, p2: worldY < 0.03 ? 0.55 : 1.05 };
-        }
-      }));
-      mb.addLoft(footStations, 14, true, true);
+      // Single unbroken 15-station loft from deep pelvic hip collar -> thunder-thigh -> knee ->
+      // lower shin -> ankle waist -> sloped dorsal instep & calcaneal heel -> broad forefoot -> flat sole!
+      const legPts = [
+        { p: [side * 0.17, 1.56, -0.23],  rx: 0.34, ry: 0.38, j4: [BONE.PELVIS, hipId, 0, 0], w4: [0.90, 0.10, 0, 0], mode: 'hip0' },
+        { p: [side * 0.32, 1.49, -0.19],  rx: 0.40, ry: 0.45, j4: [BONE.PELVIS, hipId, 0, 0], w4: [0.72, 0.28, 0, 0], mode: 'hip1' },
+        { p: H,                           rx: 0.425,ry: 0.475,j4: [BONE.PELVIS, hipId, 0, 0], w4: [0.38, 0.62, 0, 0], mode: 'hip2' },
+        { p: v3.lerp(H, K, 0.24),         rx: 0.445,ry: 0.515,j4: [hipId, BONE.PELVIS, 0, 0], w4: [0.84, 0.16, 0, 0], mode: 'thigh' },
+        { p: v3.lerp(H, K, 0.52),         rx: 0.435,ry: 0.510,j4: [hipId, kneeId, 0, 0],      w4: [0.86, 0.14, 0, 0], mode: 'thigh' },
+        { p: v3.lerp(H, K, 0.84),         rx: 0.345,ry: 0.390,j4: [hipId, kneeId, 0, 0],      w4: [0.52, 0.48, 0, 0], mode: 'kneePre' },
+        { p: K,                           rx: 0.312,ry: 0.352,j4: [kneeId, hipId, 0, 0],      w4: [0.78, 0.22, 0, 0], mode: 'knee' },
+        { p: v3.lerp(K, A, 0.38),         rx: 0.308,ry: 0.356,j4: [kneeId, ankleId, 0, 0],    w4: [0.86, 0.14, 0, 0], mode: 'shin' },
+        { p: v3.lerp(K, A, 0.74),         rx: 0.256,ry: 0.280,j4: [kneeId, ankleId, 0, 0],    w4: [0.58, 0.42, 0, 0], mode: 'shinLow' },
+        // Monotonic horizontal ankle-to-foot slices along exact foot orientation (0 deg twist, 0 seam!)
+        { p: footPt(0, 0.275, 0.052),     rx: 0.242,ry: 0.255,j4: [ankleId, kneeId, 0, 0],    w4: [0.74, 0.26, 0, 0], mode: 'foot', fR: 0.232, hR: 0.268 },
+        { p: footPt(0, 0.195, 0.050),     rx: 0.268,ry: 0.280,j4: [ankleId, kneeId, 0, 0],    w4: [0.90, 0.10, 0, 0], mode: 'foot', fR: 0.278, hR: 0.280 },
+        { p: footPt(0, 0.132, 0.050),     rx: 0.302,ry: 0.310,j4: [ankleId, kneeId, 0, 0],    w4: [0.96, 0.04, 0, 0], mode: 'foot', fR: 0.336, hR: 0.286 },
+        { p: footPt(0, 0.078, 0.050),     rx: 0.334,ry: 0.330,j4: [ankleId, 0, 0, 0],         w4: [1.0, 0, 0, 0],     mode: 'foot', fR: 0.382, hR: 0.282 },
+        { p: footPt(0, 0.034, 0.050),     rx: 0.328,ry: 0.325,j4: [ankleId, 0, 0, 0],         w4: [1.0, 0, 0, 0],     mode: 'foot', fR: 0.386, hR: 0.266 },
+        { p: footPt(0, 0.004, 0.050),     rx: 0.292,ry: 0.295,j4: [ankleId, 0, 0, 0],         w4: [1.0, 0, 0, 0],     mode: 'sole', fR: 0.354, hR: 0.236 }
+      ];
 
+      const legStations = legPts.map((st, idx) => {
+        const u = idx / (legPts.length - 1);
+        return {
+          center: st.p,
+          rx: st.rx,
+          ry: st.ry,
+          up: [fSin, 0, fCos],
+          j4: st.j4,
+          w4: st.w4,
+          shapeFn: (theta, lx, ly) => {
+            const ct = Math.cos(theta);    // ct * side > 0: outer/lateral; ct * side < 0: inner/medial
+            const stSin = Math.sin(theta); // +1: front/dorsal instep; -1: back/glutes/heel
+            const latSide = ct * side;
+            let sx = lx, sy = ly, lz = 0, p2 = 1.0;
+
+            if (st.mode === 'hip0' || st.mode === 'hip1' || st.mode === 'hip2' || idx === 3) {
+              // Flare outer iliac/gluteal crest smoothly UP onto lateral pelvis & flare inner groin tangentially into lower belly!
+              const collarAmt = st.mode === 'hip0' ? 1.0 : (st.mode === 'hip1' ? 0.90 : (st.mode === 'hip2' ? 0.62 : 0.30));
+              const outerGlute = smoothstep(-0.25, 0.85, latSide * 0.75 - stSin * 0.45);
+              const innerGroin = smoothstep(0.05, -0.88, latSide) * smoothstep(-0.35, 0.92, stSin);
+              lz -= (outerGlute * 0.16 + innerGroin * 0.13) * collarAmt; // -T sweeps collar smoothly UP onto pelvis & belly!
+              sx *= (1.0 - 0.14 * innerGroin * collarAmt);
+              sy -= 0.030 * innerGroin * collarAmt;
+            } else if (st.mode === 'foot' || st.mode === 'sole') {
+              // Asymmetric organic foot slice: broad across front 4 toes, tapered rounded calcaneal heel!
+              const reach = stSin >= 0 ? st.fR : st.hR;
+              sy = stSin * reach;
+              const heelWidthTaper = lerp(0.70, 1.07, smoothstep(-0.85, 0.75, stSin));
+              const instepArchScute = (st.mode === 'foot' && stSin > 0.25)
+                ? Math.sin(idx * 2.1 + ct * 3.0) * 0.011 * smoothstep(0.25, 0.95, stSin)
+                : 0.0;
+              sx = lx * heelWidthTaper;
+              sy += instepArchScute;
+              if (st.mode === 'sole') p2 = 0.56;
+            } else {
+              if (st.mode === 'thigh') {
+                const fold = Math.sin(u * 82.0 + stSin * 1.8) * 0.020 * smoothstep(-0.3, 0.8, stSin + Math.abs(ct) * 0.5);
+                sx += Math.sign(ct) * fold * 0.8;
+                sy += fold;
+                p2 += fold * 5.5;
+              }
+              if (st.mode === 'knee') {
+                sy += smoothstep(0.42, 1.0, stSin) * 0.068;
+              }
+              if (st.mode === 'shin' || st.mode === 'shinLow') {
+                if (stSin > 0.35) {
+                  const shinPlate = Math.sin(u * 68.0) * 0.018 * smoothstep(0.35, 1.0, stSin);
+                  sy += 0.024 + shinPlate;
+                  p2 += shinPlate * 5.0;
+                } else if (stSin < -0.35 && st.mode === 'shin') {
+                  sy -= 0.038 * smoothstep(-0.35, -1.0, stSin);
+                }
+              }
+            }
+
+            return { lx: sx, ly: sy, lz, mat: MAT.SKIN, p1: 0.0, p2: clamp(p2, 0.45, 1.2) };
+          }
+        };
+      });
+      const legLoft = mb.addLoft(legStations, 24, false, true);
+      mb.registerSkirtNormalBlend(
+        [legLoft.rings[0], legLoft.rings[1], legLoft.rings[2], legLoft.rings[3], legLoft.rings[4], legLoft.rings[5]],
+        [1.0, 1.0, 0.96, 0.90, 0.64, 0.28],
+        axialBodyVerts,
+        0.34,
+        0.06,
+        0.13
+      );
+
+      const footTargetVerts = legLoft.rings[10].concat(legLoft.rings[11], legLoft.rings[12], legLoft.rings[13]);
       const toeSpecs = [
-        { relYaw: -0.68, ox: -0.18, oz: 0.14, len: 0.22, rad: 0.062, claw: 0.14 },
-        { relYaw: -0.26, ox: -0.12, oz: 0.35, len: 0.34, rad: 0.082, claw: 0.19 },
-        { relYaw: 0.04,  ox: 0.02,  oz: 0.38, len: 0.38, rad: 0.088, claw: 0.21 },
-        { relYaw: 0.34,  ox: 0.16,  oz: 0.34, len: 0.31, rad: 0.076, claw: 0.17 }
+        { relYaw: -0.68, ox: -0.17, oz: 0.12, len: 0.24, rad: 0.064, claw: 0.14 },
+        { relYaw: -0.26, ox: -0.12, oz: 0.31, len: 0.37, rad: 0.084, claw: 0.19 },
+        { relYaw: 0.04,  ox: 0.02,  oz: 0.34, len: 0.41, rad: 0.090, claw: 0.21 },
+        { relYaw: 0.34,  ox: 0.16,  oz: 0.30, len: 0.34, rad: 0.078, claw: 0.17 }
       ];
 
       for (const ts of toeSpecs) {
         const yaw = footOutYaw + ts.relYaw * side;
         const dx = Math.sin(yaw), dz = Math.cos(yaw);
-        const tStart = footPt(ts.ox * side, 0.068, ts.oz);
-        const tMid = [tStart[0] + dx * ts.len * 0.52, 0.058, tStart[2] + dz * ts.len * 0.52];
+        const tStart = footPt(ts.ox * side, 0.074, ts.oz);
+        const tMid = [tStart[0] + dx * ts.len * 0.54, 0.058, tStart[2] + dz * ts.len * 0.54];
         const tEnd = [tStart[0] + dx * ts.len, 0.042, tStart[2] + dz * ts.len];
 
-        mb.addLoft([
-          { center: tStart, rx: ts.rad,        ry: ts.rad * 0.82 },
+        const toeLoft = mb.addLoft([
+          { center: tStart, rx: ts.rad * 1.16, ry: ts.rad * 0.94 },
           { center: tMid,   rx: ts.rad * 0.86, ry: ts.rad * 0.72 },
           { center: tEnd,   rx: ts.rad * 0.66, ry: ts.rad * 0.56 }
         ].map((st, sI) => ({
@@ -1125,11 +1507,12 @@
           j4: [ankleId, 0, 0, 0],
           w4: [1, 0, 0, 0],
           shapeFn: (th, lx, ly) => {
-            const topRidge = Math.sin(th) > 0.35 ? 0.012 * (sI % 2 === 0 ? 1 : -0.4) : 0;
+            const topRidge = Math.sin(th) > 0.35 ? 0.010 * (sI % 2 === 0 ? 1 : -0.4) : 0;
             const wy = st.center[1] + ly + topRidge;
-            return { lx, ly: wy < 0.002 ? 0.002 - st.center[1] : ly + topRidge, lz: 0, mat: MAT.SKIN, p1: 0, p2: 1.0 };
+            return { lx, ly: wy < 0.004 ? 0.004 - st.center[1] : ly + topRidge, lz: 0, mat: MAT.SKIN, p1: 0, p2: 1.0 };
           }
-        })), 8, true, true);
+        })), 10, false, true);
+        mb.registerSkirtNormalBlend([toeLoft.rings[0]], [0.85], footTargetVerts, 0.14, 0.02, 0.065);
 
         addCurvedCone(
           mb,
@@ -1146,7 +1529,8 @@
     }
 
     // -------------------------------------------------------------------------
-    // 5. MUSCULAR GRAPPLING ARMS, SHOULDER OSTEODERM SPIKES, ELBOW SPURS & CLAWS
+    // 5. SEAMLESS SHOULDER-FILLET GRAPPLING ARMS, ELBOW SPURS & CLAWS
+    //    (Continuous trapezius-pectoral-deltoid curve with zero shoulder cap crease!)
     // -------------------------------------------------------------------------
     for (const side of [1, -1]) {
       const shId = side > 0 ? BONE.SHOULDER_L : BONE.SHOULDER_R;
@@ -1156,38 +1540,55 @@
       const S = wp[shId];
       const E = wp[elId];
       const Hnd = wp[haId];
-      const chestAnchor = v3.lerp(wp[BONE.CHEST], S, 0.56);
 
-      const armChain = [BONE.CHEST, shId, shId, elId, elId, haId];
       const armPts = [
-        { p: chestAnchor,          rx: 0.28, ry: 0.30, bp: 0.05, ember: 0.72 },
-        { p: S,                    rx: 0.25, ry: 0.27, bp: 0.22, ember: 0.42 },
-        { p: v3.lerp(S, E, 0.52),  rx: 0.19, ry: 0.21, bp: 0.36, ember: 0.12 },
-        { p: E,                    rx: 0.165,ry: 0.175,bp: 0.54, ember: 0.0  },
-        { p: v3.lerp(E, Hnd, 0.5), rx: 0.16, ry: 0.17, bp: 0.72, ember: 0.0  },
-        { p: Hnd,                  rx: 0.12, ry: 0.105,bp: 0.94, ember: 0.0  },
-        { p: [Hnd[0] - side * 0.01, Hnd[1] - 0.04, Hnd[2] + 0.14], rx: 0.13, ry: 0.08, bp: 1.0, ember: 0.0 }
+        { p: [side * 0.28, 2.50, 0.28],  rx: 0.32, ry: 0.35, j4: [BONE.CHEST, BONE.NECK1, 0, 0], w4: [0.84, 0.16, 0, 0], ember: 0.72, collar: 1.0 },
+        { p: [side * 0.45, 2.44, 0.285], rx: 0.30, ry: 0.34, j4: [BONE.CHEST, shId, 0, 0],       w4: [0.76, 0.24, 0, 0], ember: 0.56, collar: 0.85 },
+        { p: [side * 0.58, 2.36, 0.295], rx: 0.245,ry: 0.272,j4: [shId, BONE.CHEST, 0, 0],       w4: [0.58, 0.42, 0, 0], ember: 0.32, collar: 0.40 },
+        { p: v3.lerp(S, E, 0.32),        rx: 0.212,ry: 0.232,j4: [shId, BONE.CHEST, 0, 0],       w4: [0.86, 0.14, 0, 0], ember: 0.14, collar: 0.0 },
+        { p: v3.lerp(S, E, 0.68),        rx: 0.185,ry: 0.198,j4: [shId, elId, 0, 0],             w4: [0.72, 0.28, 0, 0], ember: 0.04, collar: 0.0 },
+        { p: E,                          rx: 0.168,ry: 0.178,j4: [elId, shId, 0, 0],             w4: [0.72, 0.28, 0, 0], ember: 0.0,  collar: 0.0 },
+        { p: v3.lerp(E, Hnd, 0.52),      rx: 0.158,ry: 0.168,j4: [elId, haId, 0, 0],             w4: [0.76, 0.24, 0, 0], ember: 0.0,  collar: 0.0 },
+        { p: Hnd,                        rx: 0.122,ry: 0.106,j4: [haId, elId, 0, 0],             w4: [0.88, 0.12, 0, 0], ember: 0.0,  collar: 0.0 },
+        { p: [Hnd[0] - side * 0.01, Hnd[1] - 0.04, Hnd[2] + 0.14], rx: 0.132, ry: 0.080, j4: [haId, 0, 0, 0], w4: [1, 0, 0, 0], ember: 0.0, collar: 0.0 }
       ];
 
-      mb.addLoft(armPts.map((st) => {
-        const sk = chainSkinWeights(armChain, st.bp);
-        return {
-          center: st.p,
-          rx: st.rx,
-          ry: st.ry,
-          up: [0, 1, 0],
-          mat: MAT.SKIN,
-          p1: st.ember,
-          p2: 1.0,
-          j4: sk.j4,
-          w4: sk.w4
-        };
-      }), 14, true, true);
+      const armLoft = mb.addLoft(armPts.map((st) => ({
+        center: st.p,
+        rx: st.rx,
+        ry: st.ry,
+        up: [0, 1, 0],
+        j4: st.j4,
+        w4: st.w4,
+        shapeFn: (theta, lx, ly) => {
+          const ct = Math.cos(theta);
+          const stSin = Math.sin(theta);
+          let sx = lx, sy = ly, lz = 0;
+          if (st.collar > 0.01) {
+            // Flare top smoothly up onto trapezius slope & bottom smoothly down into pectoral/latissimus armpit fold!
+            const trapSweep = smoothstep(0.05, 0.95, stSin);
+            const axillaWeb = smoothstep(-0.10, -0.95, stSin);
+            sy += trapSweep * 0.075 * st.collar - axillaWeb * 0.065 * st.collar;
+            lz -= (trapSweep * 0.065 + axillaWeb * 0.045) * st.collar;
+            sx *= (1.0 + 0.14 * st.collar * Math.abs(ct));
+          }
+          // Chest ember only on anterior pectoral-facing side of inner shoulder!
+          const frontFacing = smoothstep(-0.20, 0.75, ct * side);
+          return { lx: sx, ly: sy, lz, mat: MAT.SKIN, p1: st.ember * frontFacing, p2: 1.0 };
+        }
+      })), 18, false, true);
 
-      // Deeply embedded shoulder & elbow osteoderm spurs (zero floating gap even during arm swings!)
-      addCurvedCone(mb, [S[0] + side * 0.11, S[1] + 0.12, S[2] - 0.02], [side * 0.48, 0.85, -0.20], 0.15, 0.044, 5, MAT.SKIN, [shId, BONE.CHEST, 0, 0], [0.72, 0.28, 0, 0]);
-      addCurvedCone(mb, [S[0] + side * 0.16, S[1] + 0.04, S[2] - 0.04], [side * 0.72, 0.62, -0.25], 0.13, 0.038, 5, MAT.SKIN, [shId, BONE.CHEST, 0, 0], [0.76, 0.24, 0, 0]);
-      addCurvedCone(mb, [E[0] + side * 0.04, E[1] - 0.02, E[2] - 0.08], [side * 0.35, -0.25, -0.90], 0.15, 0.042, 5, MAT.SKIN, [elId, shId, 0, 0], [0.85, 0.15, 0, 0]);
+      mb.registerSkirtNormalBlend(
+        [armLoft.rings[0], armLoft.rings[1], armLoft.rings[2], armLoft.rings[3]],
+        [1.0, 0.94, 0.74, 0.30],
+        axialBodyVerts,
+        0.20,
+        0.025,
+        0.085
+      );
+
+      // Subtle integrated elbow osteoderm spur (shoulder spikes removed for smooth organic deltoid contour!)
+      addCurvedCone(mb, [E[0] + side * 0.03, E[1] - 0.02, E[2] - 0.07], [side * 0.32, -0.25, -0.90], 0.12, 0.038, 5, MAT.SKIN, [elId, shId, 0, 0], [0.85, 0.15, 0, 0]);
 
       const palmBase = [Hnd[0] - side * 0.01, Hnd[1] - 0.04, Hnd[2] + 0.13];
       const fingerSpecs = [
@@ -1416,6 +1817,7 @@
       this.tailWhip = { active: false, timer: 0, duration: 2.36, hitEmitted: false, plantEmitted: false, cooldownLeft: 0, cooldown: 9.0, spinAngle: 0 };
       this.gravLift = { active: false, timer: 0, liftDuration: 1.50, slamming: false, blend: 0 };
       this.freeze = { active: false, timer: 0, duration: 2.0, immuneTimer: 0, dmgAccum: 0, level: 0 };
+      this.roar = { active: false, timer: 0, duration: 2.45 };
 
       // F-Key Tactical Form Toggle:
       //   overheatMode = false (Default — 普通防禦型態): Zero chest red glow (unless in 2s post-Atomic-Breath window)
@@ -1527,6 +1929,21 @@
       this.freeze.level = 0;
     }
 
+    triggerRoar() {
+      if (this.down.active || this.freeze.active || this.gravLift.active) return false;
+      this.bite.active = false;
+      this.guard.active = false;
+      this.tailWhip.active = false;
+      this.tailWhip.spinAngle = 0;
+      if (this.breath.state === 'charging' || this.breath.state === 'cooling') {
+        this.breath.state = 'idle';
+        this.breath.timer = 0;
+      }
+      this.roar.active = true;
+      this.roar.timer = 0;
+      return true;
+    }
+
     triggerAtomicBreath() {
       if (this.freeze.active || this.gravLift.active || this.guard.active || this.tailWhip.active || this.down.active || this.bite.active || this.breath.state !== 'idle' || this.breath.cooldownLeft > 0.01) {
         return false;
@@ -1609,6 +2026,7 @@
       this.tailWhip = { active: false, timer: 0, duration: 2.36, hitEmitted: false, plantEmitted: false, cooldownLeft: 0, cooldown: 9.0, spinAngle: 0 };
       this.gravLift = { active: false, timer: 0, liftDuration: 1.50, slamming: false, blend: 0 };
       this.freeze = { active: false, timer: 0, duration: 2.0, immuneTimer: 0, dmgAccum: 0, level: 0 };
+      this.roar = { active: false, timer: 0, duration: 2.45 };
     }
 
     getBreathStatus() {
@@ -1838,6 +2256,22 @@
         }
       }
 
+      // Update Skyward Victory Roar state (2.45s: Inhale crouch -> Proud skyward bellow -> Settle)
+      let roarPrep = 0, roarPeak = 0, roarTremor = 0, roarSway = 0;
+      if (this.roar.active) {
+        this.roar.timer += dt;
+        const rt = this.roar.timer;
+        if (rt >= this.roar.duration || this.down.active || this.gravLift.active || this.freeze.active) {
+          this.roar.active = false;
+          this.roar.timer = 0;
+        } else {
+          roarPrep = smoothstep(0.0, 0.22, rt) * (1.0 - smoothstep(0.20, 0.42, rt));
+          roarPeak = smoothstep(0.18, 0.46, rt) * (1.0 - smoothstep(1.80, this.roar.duration, rt));
+          roarTremor = roarPeak * Math.sin(this.time * 38.0) * 0.022;
+          roarSway = roarPeak * Math.sin(rt * 3.8) * 0.075;
+        }
+      }
+
       // Update Jump Vertical Physics (skip while levitating in Ghidorah's Gravity Field!)
       if (!this.gravLift.active && (this.jump.airborne || this.pos[1] > groundY + 0.001)) {
         this.pos[1] += this.jump.velY * dt;
@@ -2032,11 +2466,11 @@
       const gb = this.guard.blend;
       const gl = this.gravLift.blend;
       const pelvisRest = this.skeleton.defs[BONE.PELVIS].pos;
-      const pelvisPitch = 0.04 * sb - 0.16 * biteCoil + 0.24 * biteLunge + 0.08 * biteCrunch - 0.06 * guardPlant + 0.20 * guardPlow + 0.10 * guardBrake + 0.25 * twBrace + 0.12 * this.jump.landSquash - 0.08 * airBlend - flinchBack * 0.45 + 1.06 * db + 0.95 * gl;
+      const pelvisPitch = 0.04 * sb - 0.16 * biteCoil + 0.24 * biteLunge + 0.08 * biteCrunch - 0.06 * guardPlant + 0.20 * guardPlow + 0.10 * guardBrake + 0.25 * twBrace + 0.12 * this.jump.landSquash - 0.08 * airBlend - flinchBack * 0.45 + 0.08 * roarPrep - 0.14 * roarPeak + 1.06 * db + 0.95 * gl;
       m4.mul(
         this.worldMatrices[BONE.ROOT],
         m4.fromTRS(
-          [pelvisRest[0] + lateralSway, pelvisRest[1] + pelvisBob - 0.18 * gb - 0.26 * twBrace, pelvisRest[2] - 0.20 * biteCoil + 0.42 * biteLunge - 0.08 * guardPlant + 0.22 * guardPlow - 0.22 * db],
+          [pelvisRest[0] + lateralSway, pelvisRest[1] + pelvisBob - 0.09 * roarPrep + 0.06 * roarPeak - 0.18 * gb - 0.26 * twBrace, pelvisRest[2] - 0.20 * biteCoil + 0.42 * biteLunge - 0.08 * guardPlant + 0.22 * guardPlow - 0.10 * roarPeak - 0.22 * db],
           pelvisPitch,
           hipYawCounter,
           hipRoll
@@ -2059,38 +2493,39 @@
 
       setLocalChain(
         BONE.SPINE,
-        (0.02 * breathIdle - 0.06 * chargeArch + 0.08 * fireBrace - 0.05 * emberBellows + 0.025 * Math.cos(doublePhase) * sb - 0.10 * biteCoil + 0.16 * biteLunge + 0.10 * twBrace - flinchBack * 0.5) * (1.0 - db) + 0.08 * db,
-        turnSpineTwist * 0.5 + 0.03 * Math.sin(this.walkPhase) * sb - 0.10 * biteCoil + biteRip * 0.16 + 0.14 * twBrace,
+        (0.02 * breathIdle - 0.06 * chargeArch + 0.08 * fireBrace - 0.05 * emberBellows + 0.025 * Math.cos(doublePhase) * sb - 0.10 * biteCoil + 0.16 * biteLunge + 0.10 * twBrace - flinchBack * 0.5 + 0.06 * roarPrep - 0.14 * roarPeak) * (1.0 - db) + 0.08 * db,
+        turnSpineTwist * 0.5 + 0.03 * Math.sin(this.walkPhase) * sb - 0.10 * biteCoil + biteRip * 0.16 + 0.14 * twBrace + roarSway * 0.4,
         0.025 * Math.sin(this.walkPhase) * sb
       );
       setLocalChain(
         BONE.CHEST,
-        (0.025 * breathIdle - 0.09 * chargeArch + 0.10 * fireBrace - 0.08 * emberBellows + recoilTremor - 0.10 * biteCoil + 0.16 * biteLunge + 0.08 * twBrace - flinchBack * 0.4) * (1.0 - db) - 0.16 * db + 0.03 * breathIdle * db + 0.20 * gb,
-        turnSpineTwist * 0.6 + 0.04 * Math.sin(this.walkPhase) * sb - 0.12 * biteCoil + biteRip * 0.22 + 0.18 * twBrace,
+        (0.025 * breathIdle - 0.09 * chargeArch + 0.10 * fireBrace - 0.08 * emberBellows + recoilTremor - 0.10 * biteCoil + 0.16 * biteLunge + 0.08 * twBrace - flinchBack * 0.4 + 0.08 * roarPrep - 0.18 * roarPeak + roarTremor * 0.6) * (1.0 - db) - 0.16 * db + 0.03 * breathIdle * db + 0.20 * gb,
+        turnSpineTwist * 0.6 + 0.04 * Math.sin(this.walkPhase) * sb - 0.12 * biteCoil + biteRip * 0.22 + 0.18 * twBrace + roarSway * 0.5,
         0.02 * Math.sin(this.walkPhase) * sb
       );
       const ap = (this.aimPitch || 0) * (1.0 - db);
       setLocalChain(
         BONE.NECK1,
-        (-0.02 * breathIdle - 0.11 * chargeArch + 0.06 * fireBrace - 0.07 * emberBellows + recoilTremor * 0.8 - 0.12 * biteCoil + 0.14 * biteLunge - 0.10 * twRoar - flinchBack * 0.35 + ap * 0.28) * (1.0 - db) - 0.30 * db + 0.08 * gb,
-        (turnSpineTwist * 0.7 - 0.03 * Math.sin(this.walkPhase) * sb) * headSteady + biteRip * 0.32 - 0.22 * twBrace,
+        (-0.02 * breathIdle - 0.11 * chargeArch + 0.06 * fireBrace - 0.07 * emberBellows + recoilTremor * 0.8 - 0.12 * biteCoil + 0.14 * biteLunge - 0.10 * twRoar - flinchBack * 0.35 - 0.22 * roarPeak + roarTremor * 0.7 + ap * 0.28) * (1.0 - db) - 0.30 * db + 0.08 * gb,
+        (turnSpineTwist * 0.7 - 0.03 * Math.sin(this.walkPhase) * sb) * headSteady + biteRip * 0.32 - 0.22 * twBrace + roarSway * 0.7,
         biteRip * 0.18
       );
       setLocalChain(
         BONE.NECK2,
-        (0.04 + 0.015 * Math.sin(this.time * 1.2) * headSteady - 0.09 * chargeArch + 0.03 * fireBrace - 0.06 * emberBellows + 0.08 * biteLunge - 0.12 * twRoar + ap * 0.34) * (1.0 - db) - 0.28 * db,
-        turnSpineTwist * 0.7 * headSteady + biteRip * 0.36 - 0.20 * twBrace + 0.18 * db,
+        (0.04 + 0.015 * Math.sin(this.time * 1.2) * headSteady - 0.09 * chargeArch + 0.03 * fireBrace - 0.06 * emberBellows + 0.08 * biteLunge - 0.12 * twRoar - 0.24 * roarPeak + roarTremor * 0.8 + ap * 0.34) * (1.0 - db) - 0.28 * db,
+        turnSpineTwist * 0.7 * headSteady + biteRip * 0.36 - 0.20 * twBrace + 0.18 * db + roarSway * 0.8,
         biteRip * 0.24 - 0.16 * db
       );
       setLocalChain(
         BONE.HEAD,
-        (0.06 + 0.02 * Math.sin(this.time * 1.6 + 0.6) * headSteady - 0.06 * chargeArch - 0.06 * fireBrace - 0.14 * emberBellows + recoilTremor - 0.14 * biteCoil - 0.08 * biteLunge - 0.14 * twRoar - flinchBack * 0.4 + ap * 0.42) * (1.0 - db) - 0.26 * db - 0.18 * gb,
-        Math.sin(this.time * 0.75) * 0.045 * headSteady * (1 - sb * 0.5) + biteRip * 0.45 - 0.18 * twBrace + 0.12 * db + gl * 0.1 * Math.sin(this.time * 12.0),
-        Math.sin(this.time * 0.55) * 0.025 * headSteady - 0.22 * biteCoil + biteRip * 0.52 - 0.22 * db
+        (0.06 + 0.02 * Math.sin(this.time * 1.6 + 0.6) * headSteady - 0.06 * chargeArch - 0.06 * fireBrace - 0.14 * emberBellows + recoilTremor - 0.14 * biteCoil - 0.08 * biteLunge - 0.14 * twRoar - flinchBack * 0.4 - 0.34 * roarPeak + roarTremor + ap * 0.42) * (1.0 - db) - 0.26 * db - 0.18 * gb,
+        Math.sin(this.time * 0.75) * 0.045 * headSteady * (1 - sb * 0.5) + biteRip * 0.45 - 0.18 * twBrace + 0.12 * db + gl * 0.1 * Math.sin(this.time * 12.0) + roarSway,
+        Math.sin(this.time * 0.55) * 0.025 * headSteady - 0.22 * biteCoil + biteRip * 0.52 - 0.22 * db + roarSway * 0.45
       );
 
       let finalJaw = b.jawOpen;
       if (this.bite.active) finalJaw = clamp(0.30 + biteJaw, 0.06, 0.92);
+      else if (roarPeak > 0.02) finalJaw = Math.max(finalJaw, (0.86 + 0.04 * Math.sin(this.time * 42.0)) * roarPeak);
       else if (twRoar > 0.05) finalJaw = Math.max(finalJaw, 0.80 * twRoar);
       else if (gb > 0.2) finalJaw = Math.max(finalJaw, 0.26 * gb);
       else if (this.flinch > 0.2 || downReel > 0.2) finalJaw = Math.max(finalJaw, 0.65);
@@ -2120,7 +2555,7 @@
         const haId = side > 0 ? BONE.HAND_L : BONE.HAND_R;
 
         const armSwing = Math.sin(this.walkPhase + (side > 0 ? Math.PI : 0)) * 0.20 * sb;
-        const roarSpread = chargeArch * 0.22 + fireBrace * 0.28 + emberBellows * 0.36 + twRoar * 0.48 + flinchBack * 0.55;
+        const roarSpread = chargeArch * 0.22 + fireBrace * 0.28 + emberBellows * 0.36 + twRoar * 0.48 + flinchBack * 0.55 + roarPeak * 0.92;
         const clawGrapple = biteLunge * 0.55 - biteCoil * 0.35;
 
         const armFrantic = gl * 0.5 * Math.sin(this.time * 16.5 + side * 1.5);

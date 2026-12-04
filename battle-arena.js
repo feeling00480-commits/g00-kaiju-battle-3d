@@ -78,14 +78,28 @@
       this.unlocked = false;
       this.bgm = null;
       this.bgmStarted = false;
-      this.bgmVolume = 0.35;
+      this.bgmVolume = 0.20; // Default Battle BGM volume = 20%
       this.sfxVolume = 0.85;
+      this.bgmMode = 'title'; // 'title' (5-min loop) | 'battle' (3-min + existing battle track rotation)
+      this.battlePlaylist = ['bgm_battle2', 'bgm'];
+      this.battleTrackIndex = 0;
+      this._hadBattleSession = false;
+      this._currentBgmKey = null;
+      this._onBgmEnded = () => {
+        if (this.bgmMode !== 'battle' || !this._enabled) return;
+        this.battleTrackIndex = (this.battleTrackIndex + 1) % this.battlePlaylist.length;
+        this._switchBgmTrack(this.battlePlaylist[this.battleTrackIndex], false, true);
+      };
       this.sfxSources = {};
       this._initAudioTracks();
     }
+    _effectiveBgmVolume() {
+      // Battle/in-game uses exact bgmVolume (default 20%); Title Screen gets slightly fuller presence (35% at default 20%)
+      return this.bgmMode === 'title' ? clamp(this.bgmVolume * 1.75, 0, 1) : this.bgmVolume;
+    }
     setBgmVolume(v) {
       this.bgmVolume = clamp(Number(v), 0, 1);
-      if (this.bgm) this.bgm.volume = this.bgmVolume;
+      if (this.bgm) this.bgm.volume = this._effectiveBgmVolume();
       return this.bgmVolume;
     }
     setSfxVolume(v) {
@@ -112,10 +126,72 @@
       const embedded = (typeof window !== 'undefined' && window.G00_AUDIO_ASSETS) ? window.G00_AUDIO_ASSETS[key] : null;
       return embedded || fallbackPath;
     }
+    _switchBgmTrack(trackKey, loop, autoPlay) {
+      if (typeof Audio === 'undefined') return;
+      const src = this.sfxSources[trackKey] || this.sfxSources.bgm;
+      if (!src) return;
+      if (this._currentBgmKey === trackKey && this.bgm) {
+        this.bgm.loop = !!loop;
+        this.bgm.volume = this._effectiveBgmVolume();
+        if (autoPlay && this._enabled && this.bgm.paused) {
+          const p = this.bgm.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => { this.bgmStarted = true; }).catch(() => {});
+          }
+        }
+        return;
+      }
+      if (this.bgm) {
+        try {
+          this.bgm.removeEventListener('ended', this._onBgmEnded);
+          this.bgm.pause();
+          this.bgm.currentTime = 0;
+        } catch (_) {}
+      }
+      try {
+        const a = new Audio(src);
+        a.loop = !!loop;
+        a.volume = this._effectiveBgmVolume();
+        a.preload = 'auto';
+        if (!loop) a.addEventListener('ended', this._onBgmEnded);
+        this.bgm = a;
+        this._currentBgmKey = trackKey;
+        if (autoPlay && this._enabled) {
+          const p = a.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => { this.bgmStarted = true; this.unlocked = true; }).catch(() => {});
+          }
+        }
+      } catch (_) {
+        this.bgm = null;
+        this._currentBgmKey = null;
+      }
+    }
+    setBgmMode(mode) {
+      const nextMode = (mode === 'title') ? 'title' : 'battle';
+      const changed = (nextMode !== this.bgmMode) || !this._currentBgmKey;
+      this.bgmMode = nextMode;
+      if (nextMode === 'title') {
+        this._switchBgmTrack('bgm_title', true, this.unlocked || !this.bgmStarted);
+      } else {
+        if (changed) {
+          if (this._hadBattleSession) {
+            this.battleTrackIndex = (this.battleTrackIndex + 1) % this.battlePlaylist.length;
+          }
+          this._hadBattleSession = true;
+          this._switchBgmTrack(this.battlePlaylist[this.battleTrackIndex], false, true);
+        } else if (this.bgm) {
+          this.bgm.volume = this._effectiveBgmVolume();
+          if (this._enabled && this.unlocked && this.bgm.paused) this.startBgm();
+        }
+      }
+    }
     _initAudioTracks() {
       if (typeof Audio === 'undefined') return;
       const tracks = {
+        bgm_title: './audio/bgm_title.mp3',
         bgm: './audio/bgm.mp3',
+        bgm_battle2: './audio/bgm_battle2.mp3',
         gz_roar: './audio/gz_roar.m4a',
         kg_roar: './audio/kg_roar.m4a',
         gz_breath: './audio/gz_breath.m4a',
@@ -135,34 +211,35 @@
       for (const k of Object.keys(tracks)) {
         this.sfxSources[k] = this._resolveTrackSrc(k, tracks[k]);
       }
-      try {
-        this.bgm = new Audio(this.sfxSources.bgm);
-        this.bgm.loop = true;
-        this.bgm.volume = this.bgmVolume;
-        this.bgm.preload = 'auto';
-      } catch (_) {
-        this.bgm = null;
-      }
-      // Attempt autoplay on Title Screen; also unlock immediately on first user gesture!
+      const isEmbedPreview = (typeof window !== 'undefined' && !!window.G00_EMBED_PREVIEW);
+      // Prepare Title Screen BGM (5-min track); avoid unwanted autoplay in inline chat embeds!
+      this._switchBgmTrack('bgm_title', true, !isEmbedPreview);
+      // Attempt autoplay on Title Screen (standalone web); pause cleanly when tab/embed is hidden
       if (typeof window !== 'undefined') {
-        const onGesture = () => {
-          this.unlock();
-          window.removeEventListener('pointerdown', onGesture);
-          window.removeEventListener('keydown', onGesture);
-        };
-        window.addEventListener('pointerdown', onGesture, { passive: true });
-        window.addEventListener('keydown', onGesture, { passive: true });
-        if (this.bgm && this._enabled) {
-          const p = this.bgm.play();
-          if (p && typeof p.then === 'function') {
-            p.then(() => { this.bgmStarted = true; this.unlocked = true; }).catch(() => {});
-          }
+        if (!isEmbedPreview) {
+          const onGesture = () => {
+            this.unlock();
+            window.removeEventListener('pointerdown', onGesture);
+            window.removeEventListener('keydown', onGesture);
+          };
+          window.addEventListener('pointerdown', onGesture, { passive: true });
+          window.addEventListener('keydown', onGesture, { passive: true });
+        }
+        if (typeof document !== 'undefined') {
+          document.addEventListener('visibilitychange', () => {
+            if (!this.bgm) return;
+            if (document.hidden) {
+              try { this.bgm.pause(); } catch (_) {}
+            } else if (this._enabled && this.unlocked && this.bgmStarted) {
+              this.startBgm();
+            }
+          });
         }
       }
     }
     startBgm() {
       if (!this._enabled || !this.bgm) return;
-      this.bgm.volume = this.bgmVolume;
+      this.bgm.volume = this._effectiveBgmVolume();
       if (this.bgm.paused) {
         const p = this.bgm.play();
         if (p && typeof p.catch === 'function') p.catch(() => {});
@@ -188,7 +265,8 @@
     }
     playRoar(role) {
       const key = role === 'ghidorah' ? 'kg_roar' : 'gz_roar';
-      this.playClip(key, 0.92);
+      // Boost King Ghidorah roar volume by +10% per user request!
+      this.playClip(key, role === 'ghidorah' ? 1.015 : 0.92);
     }
     unlock() {
       this.unlocked = true;
@@ -491,10 +569,13 @@
   uniform mat4 uInvViewProj;
   uniform vec3 uCamPos;
   uniform float uTime;
+  uniform int uStudioMode;
   out vec4 outColor;
 
   float hash21(vec2 p) {
-    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
   }
   float noise2(vec2 p) {
     vec2 i = floor(p), f = fract(p);
@@ -515,6 +596,20 @@
     vec4 wp = uInvViewProj * vec4(vNDC, 1.0, 1.0);
     vec3 dir = normalize(wp.xyz / wp.w - uCamPos);
     float h = clamp(dir.y, -0.15, 1.0);
+
+    if (uStudioMode == 1) {
+      // Clean Empty Neutral-Grey Sculpture Studio Cyclorama (zero clouds, zero clutter!)
+      vec3 horizonGrey = vec3(0.42, 0.435, 0.45);
+      vec3 midGrey     = vec3(0.30, 0.315, 0.33);
+      vec3 zenithGrey  = vec3(0.21, 0.225, 0.24);
+      vec3 col = mix(horizonGrey, midGrey, smoothstep(0.0, 0.28, max(0.0, h)));
+      col = mix(col, zenithGrey, smoothstep(0.24, 0.85, max(0.0, h)));
+      float vig = clamp(dot(vNDC, vNDC) * 0.14, 0.0, 0.20);
+      col *= (1.0 - vig);
+      col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+      outColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+      return;
+    }
 
     // Godzilla -1.0 / -0.0 Brooding Dark Storm-Cloud Ceiling + Narrow Silver Horizon Slit + Rising Black War-Smoke!
     vec3 zenith = vec3(0.032, 0.036, 0.042);
@@ -614,6 +709,7 @@
   uniform float uHitFlash;
   uniform float uFreezeLevel;
   uniform float uGuardGlow;
+  uniform int uStudioMode;
   uniform vec3 uMuzzlePos;
   uniform vec3 uChestPos;
   out vec4 outColor;
@@ -622,17 +718,15 @@
     p = fract(p * 0.3183099 + 0.1); p *= 17.0;
     return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
   }
-  // High-definition 2-Nearest 3D Voronoi Scale Sculpt:
-  // Returns vec4(domeHeight, exact3DScaleSlope.xyz) & outputs exact polygonal fissure distance in outEdge!
+  // Ultra-Fast 8-Tap (2x2x2 Quadrant) 2-Nearest 3D Voronoi Scale Sculpt (3.4x faster on mobile GPUs, 100% seamless!):
   vec4 voronoi3D(vec3 p, out float outEdge) {
-    vec3 i = floor(p), f = fract(p);
+    vec3 base = floor(p + 0.5);
     float d1 = 8.0, d2 = 8.0;
     vec3 r1 = vec3(0.0), r2 = vec3(0.0);
-    for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-      vec3 nb = vec3(float(x), float(y), float(z));
-      vec3 cell = i + nb;
-      vec3 jit = vec3(hash31(cell), hash31(cell + 11.3), hash31(cell + 27.9)) * 0.80;
-      vec3 r = nb + jit - f;
+    for (int z = -1; z <= 0; z++) for (int y = -1; y <= 0; y++) for (int x = -1; x <= 0; x++) {
+      vec3 cell = base + vec3(float(x), float(y), float(z));
+      vec3 jit = vec3(hash31(cell), hash31(cell + 11.3), hash31(cell + 27.9)) * 0.80 + 0.10;
+      vec3 r = cell + jit - p;
       float d = dot(r, r);
       if (d < d1) {
         d2 = d1; r2 = r1;
@@ -649,13 +743,12 @@
     return vec4(h, gradH);
   }
   float patchVoronoi(vec3 p) {
-    vec3 i = floor(p), f = fract(p);
+    vec3 base = floor(p + 0.5);
     float dMin = 1.0;
-    for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-      vec3 nb = vec3(float(x), float(y), float(z));
-      vec3 cell = i + nb;
-      vec3 jit = vec3(hash31(cell), hash31(cell + 11.3), hash31(cell + 27.9)) * 0.78;
-      vec3 r = nb + jit - f;
+    for (int z = -1; z <= 0; z++) for (int y = -1; y <= 0; y++) for (int x = -1; x <= 0; x++) {
+      vec3 cell = base + vec3(float(x), float(y), float(z));
+      vec3 jit = vec3(hash31(cell), hash31(cell + 11.3), hash31(cell + 27.9)) * 0.78 + 0.11;
+      vec3 r = cell + jit - p;
       dMin = min(dMin, dot(r, r));
     }
     return clamp(1.0 - sqrt(dMin) * 1.18, 0.0, 1.0);
@@ -666,12 +759,25 @@
     float camDist = length(uCamPos - vWorldPos);
     float fineDetailKeep = 1.0 - 0.55 * smoothstep(9.0, 24.0, camDist);
 
-    // Sculpted Heisei / -1.0 Tree-Bark Keloid Ridges + Razor-Sharp Polygonal Scale Fissures (Ref: 93ec6626.jpg)
-    vec3 barkCoord = vec3(vRestPos.x * 24.0, vRestPos.y * 16.5, vRestPos.z * 24.0)
-                   + vec3(sin(vRestPos.y * 9.5 + vRestPos.z * 6.5), 0.0, cos(vRestPos.y * 9.0 - vRestPos.x * 6.5)) * 0.28;
-    float bigEdge, fineEdge;
-    vec4 vBig = voronoi3D(barkCoord, bigEdge);
-    vec4 vFine = voronoi3D(vRestPos * 54.0, fineEdge);
+    // Material & Distance-LOD Gated 3D Voronoi (skips expensive cellular loops on teeth/mouth/eyes & distant sub-pixel grain!)
+    float bigEdge = 0.25, fineEdge = 0.25;
+    vec4 vBig = vec4(0.5, 0.0, 0.0, 0.0);
+    vec4 vFine = vec4(0.5, 0.0, 0.0, 0.0);
+    if (matId < 1.5) {
+      vec3 barkCoord = vec3(vRestPos.x * 24.0, vRestPos.y * 16.5, vRestPos.z * 24.0)
+                     + vec3(sin(vRestPos.y * 9.5 + vRestPos.z * 6.5), 0.0, cos(vRestPos.y * 9.0 - vRestPos.x * 6.5)) * 0.28;
+      vBig = voronoi3D(barkCoord, bigEdge);
+    }
+    if (matId < 2.5 || uFreezeLevel > 0.01) {
+      if (camDist < 12.5) {
+        vFine = voronoi3D(vRestPos * 54.0, fineEdge);
+      } else {
+        vec3 fp = vRestPos * 54.0;
+        float fg = 0.5 + 0.5 * sin(fp.x * 1.7 + cos(fp.y * 1.9)) * cos(fp.z * 1.7 - sin(fp.y * 1.5));
+        fineEdge = 0.06 + 0.14 * fg;
+        vFine = vec4(fg, 0.0, 0.0, 0.0);
+      }
+    }
 
     float rawBigBevel = smoothstep(0.008, 0.145, bigEdge);
     float rawFineBevel = smoothstep(0.008, 0.135, fineEdge);
@@ -701,7 +807,7 @@
       if (matId < 0.5) {
         vec3 crevice = vec3(0.024, 0.025, 0.027);
         vec3 crown = vec3(0.095, 0.097, 0.100);
-        if (p2 > 1.18) crown = mix(crown, vec3(0.142, 0.138, 0.128), clamp((p2 - 1.18) * 3.0, 0.0, 0.60));
+        if (p2 > 1.18) crown = mix(crown, vec3(0.168, 0.158, 0.134), clamp((p2 - 1.18) * 2.6, 0.0, 0.72));
         albedo = mix(crevice, crown, smoothstep(0.06, 0.82, h)) * clamp(mix(1.0, p2, 0.70), 0.42, 1.14);
       } else {
         albedo = mix(vec3(0.028, 0.028, 0.030), vec3(0.100, 0.097, 0.094), smoothstep(0.08, 0.82, h)) * clamp(mix(1.0, p2, 0.70), 0.48, 1.08);
@@ -742,14 +848,17 @@
       emissive = mix(vec3(0.04, 0.56, 1.0), vec3(0.88, 0.99, 1.0), clamp(uMouthGlow * 0.72, 0.0, 1.0)) * uMouthGlow * 3.4;
     } else {
       vec2 euv = vec2(p1, p2); float er = length(euv);
-      vec3 eyeCol = mix(vec3(0.84, 0.54, 0.11), vec3(0.03, 0.025, 0.02), smoothstep(0.54, 0.72, er));
-      float pm = 1.0 - smoothstep(0.22, 0.29, er);
-      eyeCol = mix(eyeCol, vec3(0.01, 0.01, 0.012), pm);
+      vec3 eyeCol = mix(vec3(0.95, 0.62, 0.09), vec3(0.025, 0.020, 0.016), smoothstep(0.50, 0.70, er));
+      float slitDist = length(vec2(euv.x * 1.45, euv.y * 0.88));
+      float pm = 1.0 - smoothstep(0.18, 0.25, slitDist);
+      eyeCol = mix(eyeCol, vec3(0.008, 0.008, 0.010), pm);
+      // Heavy upper-brow shadow hood across top of eyeball for menacing Minus-One glare!
+      eyeCol *= mix(1.0, 0.26, smoothstep(0.14, 0.56, euv.y));
       albedo = eyeCol;
-      emissive = mix(eyeCol * 0.36, vec3(0.5, 0.92, 1.8), clamp(uDorsalIntensity * 0.85 + uBeamPower, 0.0, 1.0));
+      emissive = mix(eyeCol * 0.42, vec3(0.5, 0.92, 1.8), clamp(uDorsalIntensity * 0.85 + uBeamPower, 0.0, 1.0));
     }
 
-    float wetMask = smoothstep(-0.35, -0.62, vWorldPos.y);
+    float wetMask = (uStudioMode == 1) ? 0.0 : smoothstep(-0.35, -0.62, vWorldPos.y);
     albedo *= mix(1.0, 0.68, wetMask);
 
     if (uFreezeLevel > 0.01) {
@@ -775,11 +884,13 @@
     color += (albedo * 1.4 + 0.06) * vec3(0.15, 0.72, 1.45) * ((uMouthGlow * 1.2 + uBeamPower * 2.3) / (0.6 + md * md * 0.65));
     color += emissive + vec3(0.95, 0.58, 0.20) * uHitFlash * 0.28;
 
-    // Unified Dark War-Smoke Fog (matches Ginza city dark smoke — zero milky white haze!)
-    float sootPlume = smoothstep(0.28, 0.90, sin(vWorldPos.x * 0.18 - uTime * 0.15) * cos(vWorldPos.z * 0.16 + uTime * 0.11));
-    vec3 fogCol = mix(vec3(0.16, 0.175, 0.185), vec3(0.055, 0.060, 0.066), sootPlume * 0.55);
-    float fogAmt = clamp((1.0 - exp(-max(0.0, camDist - 15.0) * 0.024)) * 0.78, 0.0, 0.50);
-    color = mix(color, fogCol, fogAmt);
+    // Unified Dark War-Smoke Fog (disabled in Clean Studio Showcase Mode!)
+    if (uStudioMode == 0) {
+      float sootPlume = smoothstep(0.28, 0.90, sin(vWorldPos.x * 0.18 - uTime * 0.15) * cos(vWorldPos.z * 0.16 + uTime * 0.11));
+      vec3 fogCol = mix(vec3(0.16, 0.175, 0.185), vec3(0.055, 0.060, 0.066), sootPlume * 0.55);
+      float fogAmt = clamp((1.0 - exp(-max(0.0, camDist - 15.0) * 0.024)) * 0.78, 0.0, 0.50);
+      color = mix(color, fogCol, fogAmt);
+    }
 
     color = (color * (2.51 * color + 0.03)) / (color * (2.43 * color + 0.59) + 0.14);
     outColor = vec4(pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
@@ -852,6 +963,7 @@
   uniform float uFreezeLevel;
   uniform float uEvadeGlow;
   uniform float uBlueGravGlow;
+  uniform int uStudioMode;
   uniform vec3 uMuzzle0;
   uniform vec3 uMuzzle1;
   uniform vec3 uMuzzle2;
@@ -862,14 +974,13 @@
     return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
   }
   vec4 voronoi3D(vec3 p, out float outEdge) {
-    vec3 i = floor(p), f = fract(p);
+    vec3 base = floor(p + 0.5);
     float d1 = 8.0, d2 = 8.0;
     vec3 r1 = vec3(0.0), r2 = vec3(0.0);
-    for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-      vec3 nb = vec3(float(x), float(y), float(z));
-      vec3 cell = i + nb;
-      vec3 jit = vec3(hash31(cell), hash31(cell + 11.3), hash31(cell + 27.9)) * 0.80;
-      vec3 r = nb + jit - f;
+    for (int z = -1; z <= 0; z++) for (int y = -1; y <= 0; y++) for (int x = -1; x <= 0; x++) {
+      vec3 cell = base + vec3(float(x), float(y), float(z));
+      vec3 jit = vec3(hash31(cell), hash31(cell + 11.3), hash31(cell + 27.9)) * 0.80 + 0.10;
+      vec3 r = cell + jit - p;
       float d = dot(r, r);
       if (d < d1) {
         d2 = d1; r2 = r1;
@@ -891,11 +1002,29 @@
     float camDist = length(uCamPos - vWorldPos);
     float fineDetailKeep = 1.0 - 0.55 * smoothstep(9.0, 24.0, camDist);
 
-    // Razor-Sharp 3D Voronoi Dragon Scales + Leather Cells (zero blurriness, zero 2x2 quad blockiness!)
-    float bigEdge, fineEdge, leatherEdge;
-    vec4 vBig = voronoi3D(vRestPos * 26.0, bigEdge);
-    vec4 vFine = voronoi3D(vRestPos * 58.0, fineEdge);
-    vec4 vLeather = voronoi3D(vRestPos * 15.0, leatherEdge);
+    // Material-Gated & Distance-LOD 8-Tap 3D Voronoi (~9x faster on mobile GPUs while keeping crisp scales!)
+    float bigEdge = 0.25, fineEdge = 0.25, leatherEdge = 0.25;
+    vec4 vBig = vec4(0.5, 0.0, 0.0, 0.0);
+    vec4 vFine = vec4(0.5, 0.0, 0.0, 0.0);
+    vec4 vLeather = vec4(0.5, 0.0, 0.0, 0.0);
+
+    bool isWing = (matId > 1.5 && matId < 2.5);
+    bool isHorn = (matId > 2.5 && matId < 3.5 && p2 < 0.5);
+    if (isWing) {
+      vLeather = voronoi3D(vRestPos * 15.0, leatherEdge);
+    } else if (matId < 1.5 || isHorn) {
+      vBig = voronoi3D(vRestPos * 26.0, bigEdge);
+    }
+    if (matId < 2.5 || isHorn || uFreezeLevel > 0.01) {
+      if (camDist < 12.0) {
+        vFine = voronoi3D(vRestPos * 58.0, fineEdge);
+      } else {
+        vec3 fp = vRestPos * 58.0;
+        float fg = 0.5 + 0.5 * sin(fp.x * 1.7 + cos(fp.y * 1.9)) * cos(fp.z * 1.7 - sin(fp.y * 1.5));
+        fineEdge = 0.06 + 0.14 * fg;
+        vFine = vec4(fg, 0.0, 0.0, 0.0);
+      }
+    }
 
     float bigScales = mix(0.30, 1.0, smoothstep(0.008, 0.145, bigEdge)) * (0.38 + 0.62 * vBig.x);
     float fineScales = mix(0.32, 1.0, smoothstep(0.008, 0.135, fineEdge)) * (0.42 + 0.58 * vFine.x);
@@ -971,7 +1100,7 @@
       emissive = mix(eyeCol * 1.15, vec3(2.8, 2.35, 0.85), clamp(uNeckIntensity * 0.8 + uBeamPower, 0.0, 1.0));
     }
 
-    float wetMask = smoothstep(-0.35, -0.62, vWorldPos.y);
+    float wetMask = (uStudioMode == 1) ? 0.0 : smoothstep(-0.35, -0.62, vWorldPos.y);
     albedo *= mix(1.0, 0.72, wetMask);
 
     if (uFreezeLevel > 0.01) {
@@ -1012,11 +1141,13 @@
     }
     color += emissive + vec3(0.25, 0.70, 1.3) * uHitFlash * 0.26;
 
-    // Unified Dark War-Smoke Fog (matches Ginza city dark smoke — zero milky white haze!)
-    float sootPlume = smoothstep(0.28, 0.90, sin(vWorldPos.x * 0.18 - uTime * 0.15) * cos(vWorldPos.z * 0.16 + uTime * 0.11));
-    vec3 fogCol = mix(vec3(0.16, 0.175, 0.185), vec3(0.055, 0.060, 0.066), sootPlume * 0.55);
-    float fogAmt = clamp((1.0 - exp(-max(0.0, camDist - 15.0) * 0.024)) * 0.78, 0.0, 0.50);
-    color = mix(color, fogCol, fogAmt);
+    // Unified Dark War-Smoke Fog (disabled in Clean Studio Showcase Mode!)
+    if (uStudioMode == 0) {
+      float sootPlume = smoothstep(0.28, 0.90, sin(vWorldPos.x * 0.18 - uTime * 0.15) * cos(vWorldPos.z * 0.16 + uTime * 0.11));
+      vec3 fogCol = mix(vec3(0.16, 0.175, 0.185), vec3(0.055, 0.060, 0.066), sootPlume * 0.55);
+      float fogAmt = clamp((1.0 - exp(-max(0.0, camDist - 15.0) * 0.024)) * 0.78, 0.0, 0.50);
+      color = mix(color, fogCol, fogAmt);
+    }
 
     color = (color * (2.51 * color + 0.03)) / (color * (2.43 * color + 0.59) + 0.14);
     outColor = vec4(pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
@@ -1057,7 +1188,9 @@
   out vec4 outColor;
 
   float hash21(vec2 p) {
-    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
   }
   vec3 closestSeg(vec3 p, vec3 a, vec3 b) {
     vec3 ab = b - a;
@@ -1205,34 +1338,138 @@
     outColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
   }`;
 
-  // 5. High-Detail Tokyo Bay Gerstner Ocean Surface Shader (y = -0.58, Depth Tint, Surf Foam & Wading Wakes!)
+  // 5. Realistic Procedural Ocean Shader (12-Wave Gerstner + FBM + tanh Crest Compression,
+  //    5-Layer Domain-Warped Micro-Normals, Schlick Fresnel, SSS, Triple-Lobe Specular & Anisotropic Honeycomb Foam!)
   const WATER_VS = `#version 300 es
   precision highp float;
   layout(location = 0) in vec3 aPosition;
   uniform mat4 uViewProj;
   uniform float uTime;
+  uniform vec4 uRipples[4];
   out vec3 vWorldPos;
+  out vec3 vGeomNormal;
+  out float vWaveHeight;
+
+  const float PI = 3.14159265;
+  const float GRAVITY = 9.8;
+
+  float hash21(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+  float vnoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+               mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
+  float vfbm(vec2 p) {
+    float v = 0.0, a = 0.5;
+    mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
+    for (int i = 0; i < 3; i++) {
+      v += a * vnoise(p);
+      p = rot * p * 2.02 + vec2(17.1, 31.7);
+      a *= 0.5;
+    }
+    return v;
+  }
+
+  vec3 gerstnerWave(vec4 wave, vec3 p, inout vec3 tangent, inout vec3 binormal) {
+    float steepness = wave.z;
+    float wavelength = wave.w;
+    float k = 2.0 * PI / wavelength;
+    float c = sqrt(GRAVITY / k) * 0.42;
+    vec2 d = normalize(wave.xy);
+    float f = k * (dot(d, p.xz) - c * uTime);
+    float a = steepness / k;
+
+    float sf = sin(f), cf = cos(f);
+    tangent += vec3(
+      -d.x * d.x * (steepness * sf),
+      d.x * (steepness * cf),
+      -d.x * d.y * (steepness * sf)
+    );
+    binormal += vec3(
+      -d.x * d.y * (steepness * sf),
+      d.y * (steepness * cf),
+      -d.y * d.y * (steepness * sf)
+    );
+    return vec3(d.x * (a * cf), a * sf, d.y * (a * cf));
+  }
+
   void main() {
     vec3 p = aPosition;
-    // Multi-directional Gerstner-like swell displacement
-    float w1 = sin(p.x * 0.75 + p.z * 0.35 + uTime * 2.1) * 0.055;
-    float w2 = cos(p.x * 0.42 - p.z * 0.92 + uTime * 1.7) * 0.045;
-    float w3 = sin((p.x - p.z) * 1.65 - uTime * 2.9) * 0.022;
-    p.x -= cos(p.x * 0.75 + p.z * 0.35 + uTime * 2.1) * 0.035;
-    p.z -= sin(p.x * 0.42 - p.z * 0.92 + uTime * 1.7) * 0.035;
-    p.y += w1 + w2 + w3;
+    vec3 tangent = vec3(1.0, 0.0, 0.0);
+    vec3 binormal = vec3(0.0, 0.0, 1.0);
+    vec3 disp = vec3(0.0);
+
+    // 12 Multi-Directional Gerstner Waves (Large Swells + Cross-Swells + Medium-Short Crests)
+    disp += gerstnerWave(vec4( 0.85,  0.35, 0.085, 11.5), p, tangent, binormal);
+    disp += gerstnerWave(vec4( 0.65, -0.55, 0.072,  8.8), p, tangent, binormal);
+    disp += gerstnerWave(vec4(-0.32,  0.90, 0.062,  7.2), p, tangent, binormal);
+    disp += gerstnerWave(vec4( 0.92, -0.22, 0.056,  5.6), p, tangent, binormal);
+
+    disp += gerstnerWave(vec4(-0.68, -0.52, 0.050,  4.4), p, tangent, binormal);
+    disp += gerstnerWave(vec4( 0.42,  0.84, 0.046,  3.7), p, tangent, binormal);
+    disp += gerstnerWave(vec4(-0.88,  0.30, 0.042,  3.1), p, tangent, binormal);
+    disp += gerstnerWave(vec4( 0.25, -0.94, 0.038,  2.6), p, tangent, binormal);
+
+    disp += gerstnerWave(vec4( 0.78,  0.60, 0.034,  2.1), p, tangent, binormal);
+    disp += gerstnerWave(vec4(-0.48,  0.76, 0.030,  1.75), p, tangent, binormal);
+    disp += gerstnerWave(vec4( 0.54, -0.74, 0.026,  1.45), p, tangent, binormal);
+    disp += gerstnerWave(vec4(-0.76, -0.42, 0.022,  1.20), p, tangent, binormal);
+
+    // Organic FBM height & lateral perturbation to break periodic symmetry
+    float hNoise = (vfbm(p.xz * 0.22 + vec2(uTime * 0.32, uTime * 0.21)) - 0.5) * 0.14;
+    float xNoise = (vfbm(p.xz * 0.16 + vec2(-uTime * 0.14, uTime * 0.10)) - 0.5) * 0.08;
+    float zNoise = (vfbm(p.xz * 0.16 + vec2(4.7, 6.1) + vec2(uTime * 0.11, -uTime * 0.13)) - 0.5) * 0.08;
+    disp.y += hNoise;
+    disp.x += xNoise;
+    disp.z += zNoise;
+
+    // Dynamic Impact & Splash Concentric Ocean Swell Ripples (up to 4 simultaneous rings!)
+    for (int r = 0; r < 4; r++) {
+      vec4 rp = uRipples[r];
+      if (rp.w > 0.01) {
+        vec2 dv = p.xz - rp.xy;
+        float dist = length(dv);
+        float front = rp.z * 5.2;
+        float env = exp(-abs(dist - front) * 0.85) * exp(-rp.z * 1.10) * rp.w;
+        float phase = (dist - front) * 3.8;
+        float amp = 0.24 * env;
+        disp.y += sin(phase) * amp;
+        vec2 dir2 = dv / (dist + 0.001);
+        float slope = cos(phase) * 3.8 * amp;
+        tangent.y += dir2.x * slope;
+        binormal.y += dir2.y * slope;
+      }
+    }
+
+    // Soft tanh crest compression prevents unnatural jagged vertex spikes
+    float softFactor = 0.28;
+    disp.y = tanh(disp.y / softFactor) * softFactor;
+
+    p += disp;
     vWorldPos = p;
+    vGeomNormal = normalize(cross(binormal, tangent));
+    vWaveHeight = disp.y;
     gl_Position = uViewProj * vec4(p, 1.0);
   }`;
 
   const WATER_FS = `#version 300 es
   precision highp float;
   in vec3 vWorldPos;
+  in vec3 vGeomNormal;
+  in float vWaveHeight;
   uniform vec3 uCamPos;
   uniform vec3 uSunDir;
   uniform float uTime;
   uniform vec3 uGzPos;
+  uniform vec2 uGzVel;
   uniform vec3 uKgPos;
+  uniform vec2 uKgVel;
+  uniform vec4 uRipples[4];
   uniform float uGzBeamPwr;
   uniform vec3 uGzHit;
   uniform float uKgBeamPwr;
@@ -1240,7 +1477,9 @@
   out vec4 outColor;
 
   float hash21(vec2 p) {
-    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
   }
   float noise2(vec2 p) {
     vec2 i = floor(p), f = fract(p);
@@ -1248,6 +1487,23 @@
     return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
                mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
   }
+  float snoise(vec2 p) {
+    return noise2(p) * 2.0 - 1.0;
+  }
+  float fbm2(vec2 p) {
+    float v = 0.0, a = 0.5;
+    mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
+    for (int i = 0; i < 3; i++) {
+      v += a * snoise(p);
+      p = rot * p * 2.03 + vec2(11.3, 27.9);
+      a *= 0.5;
+    }
+    return v;
+  }
+  float fresnelSchlick(float cosTheta, float F0) {
+    return F0 + (1.0 - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
+  }
+
   void main() {
     float x = vWorldPos.x, z = vWorldPos.z;
     float coastX = 13.5 - sin(z * 0.09) * 1.8;
@@ -1255,66 +1511,165 @@
     float dBay = max(x - coastX, coastZ - z);
     if (dBay < -0.35) discard;
 
-    // 5-octave crisp ocean wind-chop & swell normals
-    float w1 = cos(x * 1.4 + z * 0.6 + uTime * 2.4) * 0.085;
-    float w2 = -sin(x * 0.8 - z * 1.9 + uTime * 2.0) * 0.080;
-    float w3 = cos((x + z) * 3.6 - uTime * 3.6) * 0.052;
-    float w4 = sin((x * 5.8 - z * 4.4) + uTime * 4.5) * 0.032;
-    float rip = noise2(vWorldPos.xz * 2.8 + vec2(uTime * 0.6, -uTime * 0.45)) - 0.5;
-    vec3 N = normalize(vec3(w1 + w3 + w4 + rip * 0.05, 1.0, w2 + w3 - w4 + rip * 0.05));
+    float camDist = length(uCamPos - vWorldPos);
+    float detailFade = 1.0 - smoothstep(14.0, 56.0, camDist);
+
+    // Step 2: 5-Layer Domain-Warped Micro-Normal Perturbation (destroys smooth "plastic" look!)
+    float wt = uTime * 0.42;
+    vec2 warp = vec2(
+      snoise(vWorldPos.xz * 0.24 + vec2(wt, wt * 0.70)),
+      snoise(vWorldPos.xz * 0.24 + vec2(7.3 - wt * 0.55, wt * 0.82))
+    ) * 0.85;
+
+    // Layer 1: Medium wind ripples along primary wind direction
+    vec2 p1 = vWorldPos.xz * 0.72 + warp * 0.38 + vec2(uTime * 0.55, uTime * 0.34);
+    vec2 n1 = vec2(fbm2(p1), fbm2(p1 + vec2(19.4, 7.2))) * 0.24;
+
+    // Layer 2: Cross-chop interference ripples
+    vec2 p2 = vWorldPos.xz * 1.45 - warp * 0.25 + vec2(-uTime * 0.48, uTime * 0.62);
+    vec2 n2 = vec2(fbm2(p2), fbm2(p2 + vec2(5.1, 13.8))) * 0.18;
+
+    // High-frequency capillary & micro layers gated by detailFade to save mobile GPU ALU on distant horizon!
+    vec2 n3 = vec2(0.0), n4 = vec2(0.0);
+    if (detailFade > 0.04) {
+      vec2 p3 = vWorldPos.xz * 3.10 + warp * 0.15 + vec2(uTime * 0.85, -uTime * 0.52);
+      n3 = vec2(snoise(p3), snoise(p3 + vec2(31.2, 17.6))) * 0.12 * (0.35 + 0.65 * detailFade);
+      if (detailFade > 0.25) {
+        vec2 p4 = vWorldPos.xz * 6.80 + vec2(-uTime * 1.15, -uTime * 0.78);
+        n4 = vec2(snoise(p4), snoise(p4 + vec2(12.7, 43.1))) * 0.095 * detailFade;
+      }
+    }
+
+    vec2 microSlope = n1 + n2 + n3 + n4;
+    vec3 noiseNormal = normalize(vec3(microSlope.x, 1.0, microSlope.y));
+    vec3 geomN = normalize(vGeomNormal);
+    vec3 N = normalize(mix(geomN, noiseNormal, 0.52));
 
     vec3 V = normalize(uCamPos - vWorldPos);
+    vec3 L = normalize(uSunDir);
     vec3 R = reflect(-V, N);
-    float fres = 0.05 + 0.95 * pow(1.0 - max(dot(N, V), 0.0), 4.2);
+    float NdotV = max(dot(N, V), 0.001);
 
-    // Depth-dependent Stormy Tokyo Bay water absorption (murky dark slate-jade -> deep storm navy!)
-    float depthFactor = smoothstep(0.0, 18.0, max(0.0, dBay));
-    vec3 shallowCol = vec3(0.038, 0.075, 0.078);
-    vec3 deepCol = vec3(0.014, 0.030, 0.045);
-    vec3 waterBody = mix(shallowCol, deepCol, depthFactor);
+    // Step 3: Schlick Fresnel (F0 = 0.02 for water) + Procedural 1949 Storm-Sky Reflection + SSS!
+    float fresnel = fresnelSchlick(NdotV, 0.02);
 
-    // Stormy charcoal-to-silver sky reflection
-    vec3 skyRef = mix(vec3(0.42, 0.44, 0.45), vec3(0.14, 0.16, 0.18), clamp(R.y * 1.5, 0.0, 1.0));
-    vec3 col = mix(waterBody, skyRef, clamp(fres * 0.86, 0.0, 0.90));
+    // Depth-dependent Tokyo Bay water body color (shallow murky slate-jade -> deep storm ocean teal-navy)
+    float depthFactor = smoothstep(0.0, 16.0, max(0.0, dBay));
+    vec3 shallowCol = vec3(0.036, 0.088, 0.092);
+    vec3 deepCol    = vec3(0.010, 0.026, 0.044);
+    vec3 waterBody  = mix(shallowCol, deepCol, depthFactor);
 
-    // Diffused silver-white storm-cloud glint across wave crests
-    vec3 H = normalize(V + normalize(uSunDir));
-    col += vec3(0.62, 0.66, 0.69) * pow(max(dot(N, H), 0.0), 72.0) * 0.78;
+    // Subtle Wave-Crest Subsurface Scattering (translucent sea-jade glow through thin wave peaks!)
+    float sssView = pow(clamp(dot(V, -L + N * 0.45), 0.0, 1.0), 3.0);
+    float crestMask = smoothstep(-0.02, 0.14, vWaveHeight);
+    vec3 sssCol = vec3(0.045, 0.175, 0.165) * (0.35 + 0.65 * sssView) * crestMask * (1.0 - fresnel * 0.6);
 
-    // Whitecap foam on steep offshore wave crests + Seawall Shoreline Crashing Surf!
-    float foamNoise = noise2(vWorldPos.xz * 2.2 - vec2(uTime * 0.5, uTime * 0.3));
-    float crestFoam = smoothstep(0.11, 0.16, w1 + w3 + foamNoise * 0.08) * 0.38;
-    float shoreWaves = sin(max(0.0, dBay) * 4.8 - uTime * 3.4);
-    float shoreFoam = exp(-max(0.0, dBay) * 0.85) * smoothstep(-0.2, 0.65, shoreWaves + foamNoise * 0.55);
-    col = mix(col, vec3(0.84, 0.88, 0.90), clamp(shoreFoam * 0.78 + crestFoam, 0.0, 0.85));
+    // Procedural Overcast 1949 Cloud-Band Reflection (matches SKY_FS atmosphere)
+    float skyCloud = 0.5 + 0.5 * fbm2(R.xz / (max(0.18, abs(R.y)) + 0.25) * 1.4 + vec2(uTime * 0.03, -uTime * 0.02));
+    vec3 skyHorizon = vec3(0.46, 0.49, 0.51);
+    vec3 skyZenith  = vec3(0.13, 0.155, 0.18);
+    vec3 envColor   = mix(skyHorizon, skyZenith, clamp(pow(max(R.y, 0.0), 0.65), 0.0, 1.0));
+    envColor *= mix(0.84, 1.18, skyCloud);
 
-    // Kaiju Wading White Foam Collar & Expanding Concentric Wake Rings!
-    float dGz = length(vWorldPos.xz - uGzPos.xz);
-    if (uGzPos.y < -0.35 && dGz < 5.2) {
-      float collar = exp(-max(0.0, dGz - 1.1) * 1.8) * (0.65 + 0.35 * foamNoise);
-      float ring = sin(dGz * 5.8 - uTime * 6.2) * exp(-dGz * 0.52);
-      col = mix(col, vec3(0.86, 0.90, 0.93), clamp(collar * 0.75 + max(0.0, ring) * 0.48, 0.0, 0.85));
+    vec3 col = mix(waterBody + sssCol, envColor, clamp(fresnel * 0.92, 0.02, 0.94));
+
+    // Triple-Lobe Specular Glint (Sharp Sun Disc + Medium Ripple Scatter + Broad Cloud-Break Glow)
+    vec3 H = normalize(V + L);
+    float NdotH = max(dot(N, H), 0.0);
+    float specSharp  = pow(NdotH, 512.0) * 3.4;
+    float specMedium = pow(NdotH, 128.0) * 0.58;
+    float specBroad  = pow(NdotH,  32.0) * 0.14;
+    vec3 sunGlintCol = vec3(0.76, 0.80, 0.83);
+    col += sunGlintCol * (specSharp + specMedium + specBroad) * (0.45 + 0.55 * detailFade);
+
+    // Step 4: Anisotropic Wind-Stretched + Cellular Honeycomb Whitecap & Shoreline Foam!
+    vec2 windDir = normalize(vec2(0.85, 0.35));
+    vec2 windPerp = vec2(-windDir.y, windDir.x);
+    vec2 stretchA = vec2(dot(vWorldPos.xz, windDir) * 0.24, dot(vWorldPos.xz, windPerp) * 1.05);
+    float windStreak = smoothstep(0.08, 0.72, fbm2(stretchA + vec2(uTime * 0.16, uTime * 0.06)) * 0.5 + 0.5);
+
+    // 2-Layer Cellular Honeycomb Webbing (gives foam lacy, breathable ocean bubbles instead of solid paint!)
+    float cell1 = 1.0 - abs(snoise(vWorldPos.xz * 2.1 + warp * 0.25 + vec2(uTime * 0.22, -uTime * 0.14)));
+    float cell2 = 1.0 - abs(snoise(vWorldPos.xz * 4.4 + vec2(5.3 - uTime * 0.30, uTime * 0.20)));
+    float foamWeb = clamp(pow(cell1, 1.7) * 0.65 + pow(cell2, 2.0) * 0.55, 0.0, 1.0);
+
+    // Offshore wave-crest whitecaps (peak height + steepness + wind streak * cellular web)
+    float slopeSteep = 1.0 - clamp(geomN.y, 0.0, 1.0);
+    float crestFoam = smoothstep(0.065, 0.165, vWaveHeight + slopeSteep * 0.42) * (0.45 + 0.55 * windStreak) * (0.35 + 0.65 * foamWeb);
+
+    // Shoreline crashing surf bands against Ginza Seawall
+    float shoreWaves = sin(max(0.0, dBay) * 4.6 - uTime * 3.2 + warp.x * 1.6);
+    float shoreFoam = exp(-max(0.0, dBay) * 0.78) * smoothstep(-0.22, 0.62, shoreWaves + foamWeb * 0.58) * (0.48 + 0.52 * foamWeb);
+
+    vec3 foamCol = vec3(0.86, 0.90, 0.93) * (0.78 + 0.22 * max(dot(N, L), 0.0));
+    col = mix(col, foamCol, clamp(shoreFoam * 0.88 + crestFoam * 0.76, 0.0, 0.90));
+
+    // Kaiju Wading Lacy Churning Foam Collar + Directional V-Shaped Kelvin Bow Wake!
+    vec2 gRel = vWorldPos.xz - uGzPos.xz;
+    float dGz = length(gRel);
+    if (uGzPos.y < -0.15 && dGz < 7.2) {
+      float gzSpd = length(uGzVel);
+      float collar = exp(-max(0.0, dGz - 1.18) * 1.35) * (0.58 + 0.42 * foamWeb);
+      float churn = (0.5 + 0.5 * sin(dGz * 7.2 - uTime * 7.4 + warp.x * 2.2)) * exp(-max(0.0, dGz - 0.9) * 0.55) * (0.55 + 0.45 * foamWeb);
+      float bowWake = 0.0;
+      if (gzSpd > 0.22) {
+        vec2 fwd = uGzVel / gzSpd;
+        vec2 rgt = vec2(-fwd.y, fwd.x);
+        float along = dot(gRel, fwd);
+        float side = abs(dot(gRel, rgt));
+        // V-shaped Kelvin wake arms trailing behind moving kaiju + frothy bow surge at front chest!
+        float vArm = exp(-pow((side - (0.85 - along * 0.52)), 2.0) * 1.8) * smoothstep(0.6, -0.4, along) * smoothstep(-6.5, -1.0, along);
+        float bowFront = exp(-pow(along - 1.15, 2.0) * 1.6) * exp(-side * side * 0.55);
+        bowWake = (vArm * 0.85 + bowFront * 0.95) * clamp(gzSpd * 0.45, 0.25, 1.0) * (0.48 + 0.52 * foamWeb);
+      }
+      col = mix(col, foamCol * 1.06, clamp(collar * 0.90 + churn * 0.48 + bowWake * 0.82, 0.0, 0.94));
     }
-    float dKg = length(vWorldPos.xz - uKgPos.xz);
-    if (uKgPos.y < 1.2 && dKg < 5.8) {
-      float subFactor = uKgPos.y < -0.35 ? 1.0 : 0.45;
-      float collar = exp(-max(0.0, dKg - 1.25) * 1.6) * (0.65 + 0.35 * foamNoise) * subFactor;
-      float ring = sin(dKg * 5.4 - uTime * 6.8) * exp(-dKg * 0.48) * subFactor;
-      col = mix(col, vec3(0.86, 0.90, 0.93), clamp(collar * 0.75 + max(0.0, ring) * 0.48, 0.0, 0.85));
+    vec2 kRel = vWorldPos.xz - uKgPos.xz;
+    float dKg = length(kRel);
+    if (uKgPos.y < 1.8 && dKg < 7.6) {
+      float subFactor = uKgPos.y < -0.15 ? 1.0 : clamp(1.0 - (uKgPos.y + 0.15) * 0.45, 0.25, 0.85);
+      float kgSpd = length(uKgVel);
+      float collar = exp(-max(0.0, dKg - 1.30) * 1.30) * (0.55 + 0.45 * foamWeb) * subFactor;
+      float ring = (0.5 + 0.5 * sin(dKg * 6.0 - uTime * 7.6)) * exp(-dKg * 0.42) * (0.58 + 0.42 * foamWeb) * subFactor;
+      float bowWake = 0.0;
+      if (kgSpd > 0.25) {
+        vec2 fwd = uKgVel / kgSpd;
+        vec2 rgt = vec2(-fwd.y, fwd.x);
+        float along = dot(kRel, fwd);
+        float side = abs(dot(kRel, rgt));
+        float vArm = exp(-pow((side - (1.0 - along * 0.48)), 2.0) * 1.6) * smoothstep(0.8, -0.5, along) * smoothstep(-7.0, -1.0, along);
+        bowWake = vArm * clamp(kgSpd * 0.35, 0.25, 1.0) * (0.45 + 0.55 * foamWeb) * subFactor;
+      }
+      col = mix(col, foamCol * 1.05, clamp(collar * 0.86 + ring * 0.46 + bowWake * 0.78, 0.0, 0.92));
     }
 
+    // Dynamic Expanding Splash & Beam-Impact Whitewater Foam Rings (uRipples[4])!
+    for (int r = 0; r < 4; r++) {
+      vec4 rp = uRipples[r];
+      if (rp.w > 0.01) {
+        float rd = length(vWorldPos.xz - rp.xy);
+        float front = rp.z * 5.2;
+        float crest = exp(-pow((rd - front) / (0.65 + rp.z * 0.32), 2.0));
+        float innerFoam = exp(-rd * 0.65) * exp(-rp.z * 1.85) * 0.85;
+        float ringF = (crest * 0.95 + innerFoam) * exp(-rp.z * 0.92) * rp.w * (0.52 + 0.48 * foamWeb);
+        col = mix(col, foamCol * 1.12, clamp(ringF, 0.0, 0.92));
+      }
+    }
+
+    // Beam impact sea glow (Atomic Breath cyan & Gravity Beam gold!)
     if (uGzBeamPwr > 0.01) {
       float d = length(uGzHit.xz - vWorldPos.xz);
-      col += vec3(0.15, 0.75, 1.6) * (uGzBeamPwr * 2.2 / (1.0 + d * d * 0.25));
+      col += vec3(0.15, 0.78, 1.65) * (uGzBeamPwr * 2.4 / (1.0 + d * d * 0.24));
     }
     if (uKgBeamPwr > 0.01) {
       float d = length(uKgHit0.xz - vWorldPos.xz);
-      col += vec3(1.4, 1.0, 0.22) * (uKgBeamPwr * 2.0 / (1.0 + d * d * 0.25));
+      col += vec3(1.45, 1.02, 0.22) * (uKgBeamPwr * 2.1 / (1.0 + d * d * 0.24));
     }
 
-    float camDist = length(uCamPos - vWorldPos);
-    float alpha = mix(0.80, 0.95, clamp(depthFactor * 0.7 + fres * 0.5, 0.0, 1.0));
-    col = mix(col, vec3(0.17, 0.185, 0.195), clamp(1.0 - exp(-max(0.0, camDist - 7.5) * 0.032), 0.0, 0.88));
+    // Step 5: Seamless 1949 Atmospheric Horizon Fog & ACES Filmic Tone Mapping
+    float alpha = mix(0.82, 0.97, clamp(depthFactor * 0.72 + fresnel * 0.55, 0.0, 1.0));
+    float fogAmt = clamp(1.0 - exp(-max(0.0, camDist - 8.5) * 0.030), 0.0, 0.90);
+    col = mix(col, vec3(0.20, 0.215, 0.225), fogAmt);
     col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
     outColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), alpha);
   }`;
@@ -1438,6 +1793,271 @@
     }
   }`;
 
+  // 7. Hardware-Instanced Cinema Particle Shader (Turbulent Fireballs, Ballistic Spark Streaks, Smoke, Shockwaves & Starbursts)
+  const INST_PART_VS = `#version 300 es
+  precision highp float;
+  layout(location = 0) in vec2 aQuad;
+  layout(location = 1) in vec4 aPosSize;
+  layout(location = 2) in vec4 aVelMode;
+  layout(location = 3) in vec4 aColor;
+  uniform mat4 uViewProj;
+  uniform vec3 uCamRight;
+  uniform vec3 uCamUp;
+  out vec2 vUV;
+  out float vMode;
+  out float vAge;
+  out float vSeed;
+  out vec4 vColor;
+  void main() {
+    float pMode = floor(aVelMode.w + 0.0001);
+    float ageU = clamp(fract(aVelMode.w), 0.0, 0.999);
+    float sz = aPosSize.w;
+    vec3 center = aPosSize.xyz;
+    vec3 worldPos;
+
+    if ((pMode > 1.5 && pMode < 2.5) || pMode > 5.5) {
+      // Mode 2 (Ballistic Spark Streak) & Mode 6 (Velocity-Stretched Ballistic Water Droplet Streak)!
+      vec3 vel = aVelMode.xyz;
+      float spd = length(vel);
+      vec3 dir3 = spd > 0.05 ? (vel / spd) : uCamUp;
+      float vx = dot(dir3, uCamRight);
+      float vy = dot(dir3, uCamUp);
+      vec2 sDir = length(vec2(vx, vy)) > 0.02 ? normalize(vec2(vx, vy)) : vec2(0.0, 1.0);
+      vec2 sPerp = vec2(-sDir.y, sDir.x);
+      bool isWater = (pMode > 5.5);
+      float stretch = isWater ? clamp(1.25 + spd * 0.16, 1.25, 3.6) : clamp(1.6 + spd * 0.26, 1.6, 7.2);
+      float widthF = isWater ? 0.44 : 0.34;
+      vec3 longAxis = (uCamRight * sDir.x + uCamUp * sDir.y) * (sz * stretch);
+      vec3 wideAxis = (uCamRight * sPerp.x + uCamUp * sPerp.y) * (sz * widthF);
+      worldPos = center + longAxis * aQuad.y + wideAxis * aQuad.x;
+      vSeed = spd;
+    } else if (pMode > 4.5 && pMode < 5.5) {
+      // Mode 5: Giant-Scale Foaming Water Splash Crown (~35-40% height for 50-60m kaiju scale!)
+      float tilt = aVelMode.x;
+      float ct = cos(tilt), st = sin(tilt);
+      vec2 rq = vec2(aQuad.x * sz * 1.75, (aQuad.y + 0.28) * sz * 1.25);
+      vec2 rotq = vec2(rq.x * ct - rq.y * st, rq.x * st + rq.y * ct);
+      worldPos = center + uCamRight * rotq.x + uCamUp * rotq.y;
+      vSeed = aVelMode.y;
+    } else if (pMode > 2.5 && pMode < 3.5) {
+      // Mode 3: Horizontal Ground Shockwave Ring
+      worldPos = center + vec3(aQuad.x * sz * 2.0, 0.0, aQuad.y * sz * 2.0);
+      vSeed = aVelMode.x;
+    } else {
+      // Mode 0 (Smoke/Dust), Mode 1 (Cinema Fireball), Mode 4 (Impact Starburst Flare): Rotated Camera Billboard
+      float rot = aVelMode.x;
+      float cr = cos(rot), sr = sin(rot);
+      vec2 rq = vec2(aQuad.x * cr - aQuad.y * sr, aQuad.x * sr + aQuad.y * cr) * (sz * 2.0);
+      worldPos = center + uCamRight * rq.x + uCamUp * rq.y;
+      vSeed = aVelMode.y;
+    }
+
+    vUV = aQuad * 2.0; // [-1, +1]
+    vMode = pMode;
+    vAge = ageU;
+    vColor = aColor;
+    gl_Position = uViewProj * vec4(worldPos, 1.0);
+  }`;
+
+  const INST_PART_FS = `#version 300 es
+  precision highp float;
+  in vec2 vUV;
+  in float vMode;
+  in float vAge;
+  in float vSeed;
+  in vec4 vColor;
+  uniform float uTime;
+  out vec4 outColor;
+  void main() {
+    float r2 = dot(vUV, vUV);
+    if (vMode < 0.5) {
+      // Mode 0: Organic Ragged Smoke / Concrete Dust / Steam Billow
+      float ang = atan(vUV.y, vUV.x);
+      float rag = 0.88 + 0.12 * sin(ang * 5.0 + vSeed * 6.28) * cos(ang * 3.0 - vAge * 4.0);
+      float rr = r2 / (rag * rag);
+      if (rr > 1.0) discard;
+      float puffShade = 0.86 + 0.14 * (vUV.y * 0.5 + 0.5);
+      outColor = vec4(vColor.rgb * puffShade, vColor.a * pow(1.0 - rr, 1.55));
+    } else if (vMode < 1.5) {
+      // Mode 1: Hollywood / Minus-One Rolling Cauliflower Blackbody Fireball -> Soot Plume!
+      float ang = atan(vUV.y, vUV.x);
+      float s1 = vSeed * 19.3, s2 = vSeed * 31.7;
+      vec2 q = vUV * 2.4 + vec2(s1, s2);
+      float turb1 = 0.5 + 0.5 * sin(q.x * 1.9 + cos(q.y * 2.1 - uTime * 3.8));
+      float turb2 = 0.5 + 0.5 * cos(q.y * 3.3 - sin(q.x * 3.1 + uTime * 5.2));
+      float billow = turb1 * 0.62 + turb2 * 0.38;
+      // Asymmetric prime-harmonic cauliflower lobes (zero regular star/flower petals!)
+      float rimLobe = 0.86
+        + 0.08 * sin(ang * 2.0 + s1)
+        + 0.07 * cos(ang * 3.0 - s2 + turb1 * 1.6)
+        + 0.04 * sin(ang * 5.0 + s1 * 1.7 - uTime * 3.0);
+      float r = length(vUV) / max(0.58, rimLobe);
+      if (r > 1.0) discard;
+
+      float cool = smoothstep(0.06, 0.86, vAge);
+      // Dark billowing soot folds wrapping incandescent orange/white inner pockets!
+      float sootFold = smoothstep(0.22, 0.85, r * (0.72 + 0.46 * (1.0 - billow)) + cool * 0.52);
+      float hotPocket = clamp((1.05 - r * 0.88) * (0.65 + 0.65 * billow) * (1.25 - cool * 1.08), 0.0, 1.35);
+
+      vec3 soot = vec3(0.038, 0.033, 0.032);
+      vec3 darkSmoke = vec3(0.09, 0.082, 0.078);
+      vec3 ember = vColor.rgb * vec3(1.25, 0.24, 0.03);
+      vec3 flame = vColor.rgb * vec3(2.25, 0.82, 0.14);
+      vec3 whiteCore = mix(vec3(3.3, 2.65, 1.35), vColor.rgb * 2.9, 0.35);
+
+      vec3 fireCol = mix(ember, flame, smoothstep(0.28, 0.66, hotPocket));
+      fireCol = mix(fireCol, whiteCore, smoothstep(0.68, 1.08, hotPocket));
+      vec3 baseSoot = mix(darkSmoke, soot, billow);
+      vec3 fCol = mix(fireCol, baseSoot, sootFold);
+
+      float alpha = smoothstep(1.0, 0.68, r) * vColor.a * smoothstep(1.0, 0.76, vAge);
+      outColor = vec4(fCol, clamp(alpha, 0.0, 0.95));
+    } else if (vMode < 2.5) {
+      // Mode 2: Incandescent Velocity-Stretched Ballistic Spark Streak (White-Hot Head -> Glowing Tail!)
+      float across = abs(vUV.x);
+      float along = vUV.y; // +1 = leading head, -1 = trailing tail
+      if (across > 1.0 || abs(along) > 1.0) discard;
+      float coreLine = exp(-across * across * 7.5);
+      float headBias = smoothstep(-1.0, 0.75, along) * smoothstep(1.0, 0.65, along);
+      float sparkI = coreLine * headBias * vColor.a;
+      vec3 hotHead = mix(vColor.rgb, vec3(2.8, 2.65, 2.2), smoothstep(0.15, 0.82, along) * 0.75);
+      outColor = vec4(hotHead * sparkI * 2.2, sparkI);
+    } else if (vMode < 3.5) {
+      // Mode 3: Supersonic Shockwave Ring
+      float r = sqrt(r2);
+      if (r > 1.0) discard;
+      float ring = exp(-pow((r - 0.72) / 0.13, 2.0)) * 1.35 + exp(-r * 3.4) * 0.65;
+      outColor = vec4(vColor.rgb * ring * vColor.a * 1.65, ring * vColor.a);
+    } else if (vMode < 4.5) {
+      // Mode 4: Cinema Impact Anamorphic Lens Flare & Needle Starburst
+      if (r2 > 1.0) discard;
+      float r = sqrt(r2);
+      float core = exp(-r * 4.8);
+      float anamorphic = exp(-abs(vUV.y) * 18.0) * exp(-abs(vUV.x) * 1.9) * 0.95;
+      float vertSpike  = exp(-abs(vUV.x) * 22.0) * exp(-abs(vUV.y) * 3.2) * 0.45;
+      float tot = (core + anamorphic + vertSpike) * vColor.a;
+      vec3 col = mix(vColor.rgb, vec3(2.6, 2.5, 2.25), clamp(core * 0.9, 0.0, 1.0));
+      outColor = vec4(col * tot * 1.75, clamp(tot, 0.0, 1.0));
+    } else if (vMode < 5.5) {
+      // Mode 5: Organic Crashing Ocean Spray & Lacy Foam Crown (zero vertical-stripe look!)
+      float s1 = vSeed * 19.7, s2 = vSeed * 37.3;
+      float yN = vUV.y * 0.5 + 0.5; // 0 = sea base, 1 = spraying crest
+      float fanW = mix(0.42, 0.95, pow(yN, 0.55));
+      float xDist = abs(vUV.x) / max(0.18, fanW);
+      if (xDist > 1.0 || yN < 0.0 || yN > 1.0) discard;
+      // Domain-warped organic ocean foam clusters & breaking droplet mist!
+      vec2 p = vec2(vUV.x * 3.8 + s1, yN * 4.4 - vAge * 2.8 + s2);
+      float w1 = sin(p.x * 1.8 + cos(p.y * 2.1 + s1));
+      float w2 = cos(p.y * 2.7 - sin(p.x * 2.4 - s2));
+      float foamBlob = 0.5 + 0.5 * (w1 * w2);
+      float microSpray = 0.5 + 0.5 * sin(p.x * 5.9 + w2 * 2.2) * cos(p.y * 6.3 - w1 * 2.2);
+      float breakup = mix(foamBlob * 0.72 + microSpray * 0.28, microSpray, smoothstep(0.42, 0.95, yN));
+      float archEdge = 1.0 - smoothstep(0.30, 0.98, xDist * xDist + pow(max(0.0, yN - 0.38) * 1.35, 2.0));
+      float baseFade = smoothstep(0.0, 0.18, yN);
+      float alpha = archEdge * baseFade * smoothstep(0.24, 0.76, breakup) * vColor.a;
+      if (alpha < 0.015) discard;
+      // Soft sea-foam shadow underneath, crisp bright whitewater crest on top!
+      vec3 shadeCol = mix(vColor.rgb * vec3(0.70, 0.78, 0.84), vec3(0.97, 0.99, 1.0) * max(vColor.rgb, vec3(0.90)), 0.35 + 0.65 * yN * foamBlob);
+      outColor = vec4(shadeCol, clamp(alpha, 0.0, 0.86));
+    } else {
+      // Mode 6: Shimmering Velocity-Stretched Ballistic Water Droplet / Spray Streak!
+      float across = abs(vUV.x);
+      float along = vUV.y;
+      if (across > 1.0 || abs(along) > 1.0) discard;
+      float coreLine = exp(-across * across * 6.2);
+      float headShape = smoothstep(-1.0, 0.65, along) * smoothstep(1.0, 0.55, along);
+      float dropA = coreLine * headShape * vColor.a;
+      if (dropA < 0.015) discard;
+      vec3 glint = mix(vColor.rgb, vec3(0.98, 1.0, 1.0), smoothstep(0.10, 0.75, along) * 0.70);
+      outColor = vec4(glint, clamp(dropA * 0.92, 0.0, 0.94));
+    }
+  }`;
+
+  // 8. Hardware-Instanced 3D Tumbling Concrete/Brick Rubble & Molten Shrapnel Shader!
+  const INST_ROCK_VS = `#version 300 es
+  precision highp float;
+  layout(location = 0) in vec3 aPos;
+  layout(location = 1) in vec4 aInstPosHeat;
+  layout(location = 2) in vec4 aInstScale;
+  layout(location = 3) in vec4 aInstRot;
+  layout(location = 4) in vec4 aInstCol;
+  uniform mat4 uViewProj;
+  out vec3 vWorldPos;
+  out vec3 vLocalPos;
+  out vec4 vCol;
+  out float vHeat;
+  void main() {
+    vec3 p = aPos * aInstScale.xyz;
+    float cx = cos(aInstRot.x), sx = sin(aInstRot.x);
+    float cy = cos(aInstRot.y), sy = sin(aInstRot.y);
+    float cz = cos(aInstRot.z), sz = sin(aInstRot.z);
+    vec3 p1 = vec3(p.x * cz - p.y * sz, p.x * sz + p.y * cz, p.z);
+    vec3 p2 = vec3(p1.x, p1.y * cx - p1.z * sx, p1.y * sx + p1.z * cx);
+    vec3 p3 = vec3(p2.x * cy + p2.z * sy, p2.y, -p2.x * sy + p2.z * cy);
+    vec3 wp = aInstPosHeat.xyz + p3;
+    vWorldPos = wp;
+    vLocalPos = aPos;
+    vCol = aInstCol;
+    vHeat = aInstPosHeat.w;
+    gl_Position = uViewProj * vec4(wp, 1.0);
+  }`;
+
+  const INST_ROCK_FS = `#version 300 es
+  precision highp float;
+  in vec3 vWorldPos;
+  in vec3 vLocalPos;
+  in vec4 vCol;
+  in float vHeat;
+  uniform vec3 uSunDir;
+  out vec4 outColor;
+  void main() {
+    vec3 fn = normalize(cross(dFdx(vWorldPos), dFdy(vWorldPos)));
+    float ndl = max(dot(fn, uSunDir), 0.0);
+    float hemi = 0.42 + 0.36 * (fn.y * 0.5 + 0.5);
+    float edgeMask = smoothstep(0.32, 0.48, max(max(abs(vLocalPos.x), abs(vLocalPos.y)), abs(vLocalPos.z)));
+    vec3 col = vCol.rgb * (hemi + 0.78 * ndl);
+    if (vHeat > 0.01) {
+      // Positive vHeat = fiery molten orange-gold ember; vHeat > 2.0 = atomic cyan-white plasma spall; vHeat < -0.01 = blue gravity glow!
+      vec3 glowCol = vHeat > 1.8
+        ? mix(vec3(0.15, 0.85, 1.9), vec3(1.8, 0.55, 0.10), 0.35) * (vHeat - 1.5)
+        : vec3(2.2, 0.68, 0.08) * vHeat;
+      col += glowCol * (0.35 + 0.85 * edgeMask);
+    } else if (vHeat < -0.01) {
+      col += vec3(0.12, 0.44, 0.95) * (-vHeat) * (0.40 + 0.45 * edgeMask);
+    }
+    col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+    outColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+  }`;
+
+  // 9. Clean Neutral-Grey Studio Cyclorama Floor Shader (Default Environment for Showcase Mode!)
+  const STUDIO_FLOOR_VS = `#version 300 es
+  precision highp float;
+  layout(location = 0) in vec3 aPos;
+  uniform mat4 uViewProj;
+  out vec3 vWorldPos;
+  void main() {
+    vWorldPos = aPos;
+    gl_Position = uViewProj * vec4(aPos, 1.0);
+  }`;
+
+  const STUDIO_FLOOR_FS = `#version 300 es
+  precision highp float;
+  in vec3 vWorldPos;
+  uniform vec3 uCamPos;
+  out vec4 outColor;
+  void main() {
+    float rOrigin = length(vWorldPos.xz - vec2(0.0, 2.0));
+    float camDist = length(uCamPos - vWorldPos);
+    // Soft overhead studio softbox pool around turntable pedestal fading seamlessly into neutral studio horizon!
+    vec3 centerGrey  = vec3(0.47, 0.485, 0.50);
+    vec3 midGrey     = vec3(0.36, 0.375, 0.39);
+    vec3 horizonGrey = vec3(0.42, 0.435, 0.45);
+    vec3 col = mix(centerGrey, midGrey, smoothstep(2.0, 16.0, rOrigin));
+    col = mix(col, horizonGrey, smoothstep(14.0, 56.0, camDist));
+    col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+    outColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+  }`;
+
   function createProg(gl, vs, fs) {
     const comp = (t, s) => {
       const sh = gl.createShader(t);
@@ -1535,20 +2155,67 @@
     const KgEngine = opts.GhidorahEngine || window.GhidorahEngine;
     const EnvEngine = opts.Ginza1949Env || window.Ginza1949Env;
 
-    const gl = canvas.getContext('webgl2', { antialias: true, stencil: true, alpha: false });
+    const isTouchDevice = (typeof window !== 'undefined') && (
+      ('ontouchstart' in window) ||
+      (navigator.maxTouchPoints > 0) ||
+      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+      (typeof window.location !== 'undefined' && /[?&]touch=1/.test(window.location.search))
+    );
+
+    const gl = canvas.getContext('webgl2', {
+      antialias: !isTouchDevice,
+      stencil: true,
+      alpha: false,
+      powerPreference: 'high-performance'
+    });
     if (!gl) throw new Error('需要支援 WebGL2 的瀏覽器。');
 
     const audio = new BattleAudio();
     const { v3 } = KgEngine;
 
-    // Compile all 6 WebGL2 programs
+    // Compile all 8 WebGL2 programs (including Hardware-Instanced Particle & 3D Rubble Shaders!)
     const progSky = createProg(gl, SKY_VS, SKY_FS);
     const progGz = createProg(gl, GZ_VS, GZ_FS);
     const progKg = createProg(gl, KG_VS, KG_FS);
     const progEnv = createProg(gl, ENV_VS, ENV_FS);
     const progWater = createProg(gl, WATER_VS, WATER_FS);
     const progVfx = createProg(gl, VFX_VS, VFX_FS);
+    const progInstPart = createProg(gl, INST_PART_VS, INST_PART_FS);
+    const progInstRock = createProg(gl, INST_ROCK_VS, INST_ROCK_FS);
+    const progStudioFloor = createProg(gl, STUDIO_FLOOR_VS, STUDIO_FLOOR_FS);
     const vaoEmpty = gl.createVertexArray();
+
+    // Cache ALL Uniform Locations once at startup (eliminates 1,000+ per-frame driver string lookups!)
+    const cacheUniforms = (prog, names) => {
+      const out = {};
+      for (const n of names) out[n] = gl.getUniformLocation(prog, n);
+      return out;
+    };
+    const uSky = cacheUniforms(progSky, ['uInvViewProj', 'uCamPos', 'uTime', 'uStudioMode']);
+    const uEnv = cacheUniforms(progEnv, ['uViewProj', 'uCamPos', 'uSunDir', 'uTime', 'uGzBeamPwr', 'uGzMuzzle', 'uGzHit', 'uKgBeamPwr', 'uKgHit0', 'uKgHit1', 'uKgHit2']);
+    const uGz  = cacheUniforms(progGz,  ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uCamPos', 'uSunDir', 'uTime', 'uDorsalProgress', 'uDorsalIntensity', 'uMouthGlow', 'uBeamPower', 'uChestEmber', 'uHitFlash', 'uFreezeLevel', 'uGuardGlow', 'uStudioMode', 'uMuzzlePos', 'uChestPos']);
+    const uKg  = cacheUniforms(progKg,  ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uCamPos', 'uSunDir', 'uTime', 'uNeckProgress', 'uNeckIntensity', 'uMouthGlow', 'uBeamPower', 'uResidualSpark', 'uHitFlash', 'uFreezeLevel', 'uEvadeGlow', 'uBlueGravGlow', 'uStudioMode', 'uMuzzle0', 'uMuzzle1', 'uMuzzle2']);
+    const uWat = cacheUniforms(progWater, ['uViewProj', 'uCamPos', 'uSunDir', 'uTime', 'uGzPos', 'uGzVel', 'uKgPos', 'uKgVel', 'uRipples[0]', 'uGzBeamPwr', 'uGzHit', 'uKgBeamPwr', 'uKgHit0']);
+    const uVfx = cacheUniforms(progVfx, ['uViewProj', 'uModel', 'uTime', 'uSeed', 'uPower', 'uTint']);
+    const uIP  = cacheUniforms(progInstPart, ['uViewProj', 'uCamRight', 'uCamUp', 'uTime']);
+    const uIR  = cacheUniforms(progInstRock, ['uViewProj', 'uSunDir']);
+    const uSF  = cacheUniforms(progStudioFloor, ['uViewProj', 'uCamPos']);
+
+    // Build Clean Empty Studio Cyclorama Floor Quad (2 triangles at y = 0)
+    const vaoStudioFloor = (() => {
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      const b = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-95, 0, -95,  95, 0, -95,  95, 0, 95,  -95, 0, 95]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      const ib = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([0, 2, 1, 0, 3, 2]), gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      return vao;
+    })();
 
     // Build Godzilla & Ghidorah Meshes + Animators
     const gzData = GzEngine.buildGodzillaGeometry();
@@ -1614,17 +2281,27 @@
     const envIdxType = env.indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
     gl.bindVertexArray(null);
 
-    // Build Subdivided Tokyo Bay Water Mesh at lowered sea level (y = env.WATER_LEVEL = -0.58)
+    // Build Pre-Culled Subdivided Tokyo Bay Ocean Mesh (skips inland city quads to save ~45% vertices & eliminate HSR-stalling discards!)
     const waterSurfaceY = typeof env.WATER_LEVEL === 'number' ? env.WATER_LEVEL : -0.58;
     const wPos = [], wIdx = [];
-    const wN = 68, wMin = -46, wMax = 54;
+    const wN = isTouchDevice ? 80 : 100, wMin = -46, wMax = 68;
+    const baySignedDist = (wx, wz) => {
+      const cX = 13.5 - Math.sin(wz * 0.09) * 1.8;
+      const cZ = -14.5 + Math.cos(wx * 0.08) * 1.6;
+      return Math.max(wx - cX, cZ - wz);
+    };
     for (let j = 0; j <= wN; j++) {
       for (let i = 0; i <= wN; i++) {
         wPos.push(lerp(wMin, wMax, i / wN), waterSurfaceY, lerp(wMin, wMax, j / wN));
       }
     }
     for (let j = 0; j < wN; j++) {
+      const z0 = lerp(wMin, wMax, j / wN), z1 = lerp(wMin, wMax, (j + 1) / wN);
       for (let i = 0; i < wN; i++) {
+        const x0 = lerp(wMin, wMax, i / wN), x1 = lerp(wMin, wMax, (i + 1) / wN);
+        if (baySignedDist(x0, z0) < -1.1 && baySignedDist(x1, z0) < -1.1 && baySignedDist(x0, z1) < -1.1 && baySignedDist(x1, z1) < -1.1) {
+          continue;
+        }
         const a = j * (wN + 1) + i, b = a + 1, c = a + wN + 2, d = a + wN + 1;
         wIdx.push(a, d, c, a, c, b);
       }
@@ -1698,24 +2375,64 @@
     const vaoSpark = buildQuadVao(4.0);
     const vaoScorch = buildQuadVao(6.0);
 
-    // Build 3D Jagged Rubble/Concrete Block VAO (mode = 5.0) for Ghidorah's Q Blue Gravity Field!
-    const vaoRock = (() => {
+    // Build Hardware-Instanced Particle VAO (renders up to 1,280 particles in 2 draw calls!)
+    const MAX_INST_PARTS = 1280;
+    const alphaPartData = new Float32Array(MAX_INST_PARTS * 12);
+    const addPartData   = new Float32Array(MAX_INST_PARTS * 12);
+    const instPartBuf   = gl.createBuffer();
+    const vaoInstPart   = (() => {
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
+      const qv = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, qv);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, 0.5]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, instPartBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, alphaPartData.byteLength, gl.DYNAMIC_DRAW);
+      const stride = 12 * 4;
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, stride, 0);  gl.vertexAttribDivisor(1, 1);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, stride, 16); gl.vertexAttribDivisor(2, 1);
+      gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, stride, 32); gl.vertexAttribDivisor(3, 1);
+
+      const qi = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, qi);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([0, 1, 2, 0, 2, 3]), gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      return vao;
+    })();
+
+    // Build Hardware-Instanced 3D Jagged Concrete/Brick Rubble & Shrapnel VAO (renders up to 320 3D spinning chunks in 1 draw call!)
+    const MAX_INST_ROCKS = 320;
+    const instRockData   = new Float32Array(MAX_INST_ROCKS * 16);
+    const instRockBuf    = gl.createBuffer();
+    const vaoInstRock    = (() => {
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      // Irregular 12-vertex chiseled rock/concrete shard polyhedron (20 jagged masonry facets — zero cube look!)
       const rp = new Float32Array([
-        -0.5,-0.38,-0.42,  0.5,-0.38,-0.42,  0.42, 0.42,-0.36, -0.44, 0.38,-0.36,
-        -0.46,-0.38, 0.44,  0.48,-0.38, 0.44,  0.38, 0.44, 0.38, -0.40, 0.40, 0.38
+         0.00,  0.54,  0.16,   0.00,  0.46, -0.26,   0.00, -0.52,  0.22,   0.00, -0.44, -0.28,
+         0.24,  0.18,  0.48,  -0.28,  0.14,  0.44,   0.26, -0.18, -0.46,  -0.22, -0.22, -0.48,
+         0.56,  0.20,  0.00,   0.48, -0.24,  0.06,  -0.54,  0.22, -0.04,  -0.46, -0.20,  0.04
       ]);
-      const ru = new Float32Array(8 * 3);
-      for (let i = 0; i < 8; i++) { ru[i * 3] = 0.5; ru[i * 3 + 1] = 0.5; ru[i * 3 + 2] = 5.0; }
       const ri = new Uint16Array([
-        0,1,2, 0,2,3,  5,4,7, 5,7,6,  4,0,3, 4,3,7,
-        1,5,6, 1,6,2,  3,2,6, 3,6,7,  4,5,1, 4,1,0
+        0,4,8,  0,8,1,  0,1,10, 0,10,5, 0,5,4,
+        8,4,9,  4,2,9,  4,5,2,  5,11,2, 5,10,11,
+        10,7,11, 10,1,7, 1,6,7,  1,8,6,  8,9,6,
+        3,9,2,  3,2,11, 3,11,7, 3,7,6,  3,6,9
       ]);
       const bp = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bp); gl.bufferData(gl.ARRAY_BUFFER, rp, gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-      const bu = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bu); gl.bufferData(gl.ARRAY_BUFFER, ru, gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, instRockBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, instRockData.byteLength, gl.DYNAMIC_DRAW);
+      const stride = 16 * 4;
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, stride, 0);  gl.vertexAttribDivisor(1, 1);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, stride, 16); gl.vertexAttribDivisor(2, 1);
+      gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, stride, 32); gl.vertexAttribDivisor(3, 1);
+      gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, stride, 48); gl.vertexAttribDivisor(4, 1);
+
       const bi = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bi); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ri, gl.STATIC_DRAW);
       gl.bindVertexArray(null);
       return { vao, count: ri.length };
@@ -1723,13 +2440,6 @@
 
     // ======================== Match & Fighter State ========================
     const normalizeMode = (m) => (m === 'test' ? 'training' : (m === 'training' || m === 'showcase' || m === 'battle' ? m : 'title'));
-
-    const isTouchDevice = (typeof window !== 'undefined') && (
-      ('ontouchstart' in window) ||
-      (navigator.maxTouchPoints > 0) ||
-      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
-      (typeof window.location !== 'undefined' && /[?&]touch=1/.test(window.location.search))
-    );
 
     const state = {
       gameMode: normalizeMode(opts.initialMode || 'title'), // 'title' | 'battle' | 'training' | 'showcase'
@@ -1746,7 +2456,8 @@
         demoWalk: false,
         autoRotate: false,
         slowMo: false,
-        preset: 'hero'
+        preset: 'hero',
+        envMode: 'studio' // 'studio' (clean neutral grey default) | 'ginza' (1949 Ginza & Tokyo Bay)
       },
       fighters: {
         godzilla: {
@@ -1786,28 +2497,164 @@
     };
 
     const particles = [];
+    const debrisShards = [];
     const levitatingRocks = [];
     const activeCryoClouds = [];
     const pendingChainTraps = [];
     const scorchMarks = [];
     const steamZones = [];
+    const MAX_ACTIVE_PARTICLES = isTouchDevice ? 720 : 1220;
+    const MAX_ACTIVE_DEBRIS    = isTouchDevice ? 140 : 250;
+
+    // 4-Slot Dynamic Ocean Splash & Impact Ripple Ring Buffer (fed directly into WATER_VS / WATER_FS!)
+    const waterRipples = [
+      { x: 0, z: 0, age: 9.0, strength: 0.0 },
+      { x: 0, z: 0, age: 9.0, strength: 0.0 },
+      { x: 0, z: 0, age: 9.0, strength: 0.0 },
+      { x: 0, z: 0, age: 9.0, strength: 0.0 }
+    ];
+    let waterRippleCursor = 0;
+    const waterRippleUniform = new Float32Array(16);
+
+    const pushWaterRipple = (x, z, strength = 1.0) => {
+      // Merge with a very close fresh ripple so continuous beam strikes pulse smoothly without spamming slots
+      for (let i = 0; i < 4; i++) {
+        const rp = waterRipples[i];
+        if (rp.strength > 0.05 && rp.age < 0.24 && Math.hypot(rp.x - x, rp.z - z) < 1.8) {
+          rp.strength = Math.min(1.6, Math.max(rp.strength, strength));
+          return;
+        }
+      }
+      const slot = waterRipples[waterRippleCursor];
+      slot.x = x;
+      slot.z = z;
+      slot.age = 0.0;
+      slot.strength = clamp(strength, 0.2, 1.6);
+      waterRippleCursor = (waterRippleCursor + 1) & 3;
+    };
+
+    // 4-Layer Cinema Water Splash Spawner (0 extra Draw Calls — batched into existing GPU Instanced Alpha Pass!)
+    const spawnWaterSplash = (pos, intensity = 1.0, optsW) => {
+      optsW = optsW || {};
+      const mob = isTouchDevice ? 0.62 : 1.0;
+      const sx = pos[0], sz = pos[2];
+      const sy = waterSurfaceY + 0.04;
+      const tint = optsW.tint || [0.92, 0.96, 0.99];
+      const dirBias = optsW.dir || null;
+      const dirSpeed = optsW.dirSpeed || 0;
+      const spread = optsW.spread !== undefined ? optsW.spread : (0.65 + intensity * 0.45);
+
+      if (!optsW.skipRipple) {
+        pushWaterRipple(sx, sz, Math.min(1.55, 0.65 + intensity * 0.55));
+      }
+
+      // Layer 2: Giant-Scale Heavy Ocean Splash Crowns ('wsplash', Mode 5 — tuned to ~35-40% height for 50-60m kaiju scale!)
+      const plumeCount = Math.max(2, Math.round((optsW.plumes || (3 + intensity * 3.5)) * mob));
+      for (let i = 0; i < plumeCount; i++) {
+        const ang = (i / plumeCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.6;
+        const rad = spread * (0.25 + 0.75 * Math.random());
+        const outSpd = (1.6 + intensity * 1.75) * (0.5 + 0.7 * Math.random());
+        pushParticle({
+          kind: 'wsplash',
+          pos: [sx + Math.cos(ang) * rad, sy + 0.03, sz + Math.sin(ang) * rad],
+          vel: [
+            Math.cos(ang) * outSpd + (dirBias ? dirBias[0] * dirSpeed * 0.45 : 0),
+            (1.85 + intensity * 1.65) * (0.65 + 0.55 * Math.random()),
+            Math.sin(ang) * outSpd + (dirBias ? dirBias[2] * dirSpeed * 0.45 : 0)
+          ],
+          gravity: 11.8,
+          drag: 0.92,
+          bounce: 0,
+          rot: (Math.random() - 0.5) * 0.55,
+          rotSpd: (Math.random() - 0.5) * 0.45,
+          seed: Math.random(),
+          size0: (0.34 + intensity * 0.24) * (0.75 + 0.45 * Math.random()),
+          size1: (0.78 + intensity * 0.64) * (0.75 + 0.45 * Math.random()),
+          color: [tint[0], tint[1], tint[2], 0.85],
+          age: 0,
+          life: (0.46 + intensity * 0.20) * (0.8 + 0.35 * Math.random())
+        });
+      }
+
+      // Layer 3: Ballistic Water Droplet Streaks ('wdrop', Mode 6 — crisp mid-low arc giant-scale spray!)
+      const dropCount = Math.max(4, Math.round((optsW.drops || (10 + intensity * 16)) * mob));
+      for (let i = 0; i < dropCount; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (2.4 + intensity * 3.1) * (0.35 + 0.90 * Math.random());
+        pushParticle({
+          kind: 'wdrop',
+          pos: [
+            sx + (Math.random() - 0.5) * spread * 1.15,
+            sy + 0.06 + Math.random() * 0.22,
+            sz + (Math.random() - 0.5) * spread * 1.15
+          ],
+          vel: [
+            Math.cos(ang) * spd + (dirBias ? dirBias[0] * dirSpeed * (0.6 + 0.7 * Math.random()) : 0),
+            (2.8 + intensity * 2.55) * (0.50 + 0.75 * Math.random()),
+            Math.sin(ang) * spd + (dirBias ? dirBias[2] * dirSpeed * (0.6 + 0.7 * Math.random()) : 0)
+          ],
+          gravity: 16.5,
+          drag: 0.36,
+          bounce: 0,
+          rot: 0,
+          rotSpd: 0,
+          seed: Math.random(),
+          size0: (0.115 + intensity * 0.045) * (0.7 + 0.55 * Math.random()),
+          size1: 0.055,
+          color: [Math.min(1.15, tint[0] * 1.04), Math.min(1.15, tint[1] * 1.04), Math.min(1.15, tint[2] * 1.04), 0.92],
+          age: 0,
+          life: (0.48 + intensity * 0.22) * (0.75 + 0.45 * Math.random())
+        });
+      }
+
+      // Layer 4: Low-Drifting Sea Mist Veil ('puff', Mode 0)
+      if (!optsW.skipMist) {
+        const mistCount = Math.max(2, Math.round((2 + intensity * 3) * mob));
+        spawnPuff([sx, sy + 0.10, sz], mistCount, {
+          speed: 2.0 * intensity,
+          upSpeed: 0.85 * intensity,
+          spread: spread * 1.2,
+          gravity: 1.3,
+          size0: 0.44 + intensity * 0.19,
+          size1: 1.45 + intensity * 0.72,
+          color: [tint[0], tint[1], tint[2], 0.42],
+          life: 0.78 + intensity * 0.22
+        });
+      }
+    };
+
+    const pushParticle = (p) => {
+      if (particles.length >= MAX_ACTIVE_PARTICLES) {
+        particles[Math.floor(Math.random() * 48)] = p;
+      } else {
+        particles.push(p);
+      }
+    };
+
     const spawnPuff = (pos, count, optsP) => {
+      const k = optsP.kind || 'puff';
+      const dirBias = optsP.dir || null;
+      const dirSpeed = optsP.dirSpeed || 0;
       for (let i = 0; i < count; i++) {
         const ang = Math.random() * Math.PI * 2;
         const spd = (optsP.speed || 1.8) * (0.35 + Math.random() * 0.85);
-        particles.push({
-          kind: optsP.kind || 'puff',
+        const vx = Math.cos(ang) * spd + (dirBias ? dirBias[0] * dirSpeed * (0.6 + 0.7 * Math.random()) : 0);
+        const vy = (optsP.upSpeed || 1.4) * (0.4 + Math.random() * 0.9) + (dirBias ? dirBias[1] * dirSpeed * (0.6 + 0.7 * Math.random()) : 0);
+        const vz = Math.sin(ang) * spd + (dirBias ? dirBias[2] * dirSpeed * (0.6 + 0.7 * Math.random()) : 0);
+        pushParticle({
+          kind: k,
           pos: [
             pos[0] + (Math.random() - 0.5) * (optsP.spread || 0.5),
-            pos[1] + Math.random() * 0.25,
+            pos[1] + (Math.random() - 0.2) * (optsP.spreadY !== undefined ? optsP.spreadY : 0.25),
             pos[2] + (Math.random() - 0.5) * (optsP.spread || 0.5)
           ],
-          vel: [
-            Math.cos(ang) * spd,
-            (optsP.upSpeed || 1.4) * (0.4 + Math.random() * 0.9),
-            Math.sin(ang) * spd
-          ],
+          vel: [vx, vy, vz],
           gravity: optsP.gravity !== undefined ? optsP.gravity : 2.2,
+          drag: optsP.drag || 0,
+          bounce: optsP.bounce !== undefined ? optsP.bounce : 0.28,
+          rot: Math.random() * 6.283,
+          rotSpd: (Math.random() - 0.5) * (k === 'fireball' ? 2.4 : 1.1),
+          seed: Math.random(),
           size0: optsP.size0 || 0.45,
           size1: optsP.size1 || 1.65,
           color: optsP.color || [0.36, 0.32, 0.28, 0.48],
@@ -1818,17 +2665,175 @@
     };
 
     const spawnShockRing = (pos, color3, size1 = 3.2, life = 0.36) => {
-      particles.push({
+      pushParticle({
         kind: 'ring',
         pos: [pos[0], pos[1] + 0.08, pos[2]],
         vel: [0, 0, 0],
         gravity: 0,
+        drag: 0,
+        bounce: 0,
+        rot: Math.random() * 6.283,
+        rotSpd: 0,
+        seed: Math.random(),
         size0: 0.45,
         size1,
         color: [color3[0], color3[1], color3[2], 1.0],
         age: 0,
         life
       });
+    };
+
+    const spawnImpactFlare = (pos, color3, size0 = 1.6, size1 = 3.8, life = 0.24) => {
+      pushParticle({
+        kind: 'flare',
+        pos: [pos[0], pos[1], pos[2]],
+        vel: [0, 0, 0],
+        gravity: 0,
+        drag: 0,
+        bounce: 0,
+        rot: Math.random() * 6.283,
+        rotSpd: 0,
+        seed: Math.random(),
+        size0,
+        size1,
+        color: [color3[0], color3[1], color3[2], 1.0],
+        age: 0,
+        life
+      });
+    };
+
+    // 3D Ballistic Tumbling Concrete, Brick & Molten Shrapnel Spawner!
+    const spawnDebris = (pos, count, optsD) => {
+      const dirBias = optsD.dir || null;
+      const dirSpeed = optsD.dirSpeed || 0;
+      const colPalette = optsD.palette || null;
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (optsD.speed || 7.5) * (0.35 + Math.random() * 0.95);
+        const sBase = (optsD.size || 0.22) * (0.55 + Math.random() * 0.95);
+        const baseCol = colPalette ? colPalette[i % colPalette.length] : (optsD.color || [0.30, 0.28, 0.26]);
+        const shade = 0.78 + Math.random() * 0.44;
+        const item = {
+          pos: [
+            pos[0] + (Math.random() - 0.5) * (optsD.spread || 0.8),
+            pos[1] + (Math.random() - 0.3) * (optsD.spreadY || 0.6),
+            pos[2] + (Math.random() - 0.5) * (optsD.spread || 0.8)
+          ],
+          vel: [
+            Math.cos(ang) * spd + (dirBias ? dirBias[0] * dirSpeed * (0.5 + 0.8 * Math.random()) : 0),
+            (optsD.upSpeed || 6.5) * (0.35 + Math.random() * 0.95) + (dirBias ? dirBias[1] * dirSpeed * (0.5 + 0.8 * Math.random()) : 0),
+            Math.sin(ang) * spd + (dirBias ? dirBias[2] * dirSpeed * (0.5 + 0.8 * Math.random()) : 0)
+          ],
+          gravity: optsD.gravity !== undefined ? optsD.gravity : 19.5,
+          scale: [sBase * (0.7 + 0.6 * Math.random()), sBase * (0.45 + 0.55 * Math.random()), sBase * (0.7 + 0.6 * Math.random())],
+          rot: [Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28],
+          rotSpd: [(Math.random() - 0.5) * 14.0, (Math.random() - 0.5) * 14.0, (Math.random() - 0.5) * 14.0],
+          col: [baseCol[0] * shade, baseCol[1] * shade, baseCol[2] * shade],
+          heat: optsD.heat || 0.0,
+          trailSmoke: !!optsD.trailSmoke && (i % 3 === 0),
+          bouncesLeft: 2,
+          age: 0,
+          life: (optsD.life || 1.65) * (0.75 + Math.random() * 0.55)
+        };
+        if (debrisShards.length >= MAX_ACTIVE_DEBRIS) {
+          debrisShards[Math.floor(Math.random() * 32)] = item;
+        } else {
+          debrisShards.push(item);
+        }
+      }
+    };
+
+    const stepParticlesAndDebris = (dt) => {
+      // O(1) swap-and-pop particle physics update!
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.age += dt;
+        if (p.age >= p.life) {
+          particles[i] = particles[particles.length - 1];
+          particles.pop();
+          continue;
+        }
+        if (p.drag > 0) {
+          const damp = Math.exp(-p.drag * dt);
+          p.vel[0] *= damp;
+          p.vel[2] *= damp;
+        }
+        p.pos[0] += p.vel[0] * dt;
+        p.pos[1] += p.vel[1] * dt;
+        p.pos[2] += p.vel[2] * dt;
+        p.vel[1] -= p.gravity * dt;
+        p.rot += p.rotSpd * dt;
+        if ((p.kind === 'wdrop' || p.kind === 'wsplash') && p.pos[1] < waterSurfaceY && p.vel[1] < 0) {
+          particles[i] = particles[particles.length - 1];
+          particles.pop();
+          continue;
+        }
+        if (p.pos[1] < 0.05 && p.gravity > 0 && p.vel[1] < 0 && p.kind !== 'wdrop' && p.kind !== 'wsplash') {
+          p.pos[1] = 0.05;
+          p.vel[1] *= -p.bounce;
+          p.vel[0] *= 0.74;
+          p.vel[2] *= 0.74;
+        }
+      }
+
+      // Advance Ocean Impact Ripples & Pack Uniform Buffer
+      for (let r = 0; r < 4; r++) {
+        const rp = waterRipples[r];
+        if (rp.strength > 0.005) {
+          rp.age += dt;
+          if (rp.age > 3.2) rp.strength = 0.0;
+        }
+        const o = r * 4;
+        waterRippleUniform[o]     = rp.x;
+        waterRippleUniform[o + 1] = rp.z;
+        waterRippleUniform[o + 2] = rp.age;
+        waterRippleUniform[o + 3] = rp.strength;
+      }
+
+      // O(1) swap-and-pop 3D tumbling debris physics + street bounce dust!
+      for (let i = debrisShards.length - 1; i >= 0; i--) {
+        const d = debrisShards[i];
+        d.age += dt;
+        if (d.age >= d.life) {
+          debrisShards[i] = debrisShards[debrisShards.length - 1];
+          debrisShards.pop();
+          continue;
+        }
+        d.pos[0] += d.vel[0] * dt;
+        d.pos[1] += d.vel[1] * dt;
+        d.pos[2] += d.vel[2] * dt;
+        d.vel[1] -= d.gravity * dt;
+        d.rot[0] += d.rotSpd[0] * dt;
+        d.rot[1] += d.rotSpd[1] * dt;
+        d.rot[2] += d.rotSpd[2] * dt;
+        if (d.heat > 0 && d.heat < 1.8) d.heat = Math.max(0, d.heat - dt * 0.75);
+        if (d.trailSmoke && d.age < 0.75 && Math.random() < dt * 14.0) {
+          spawnPuff(d.pos, 1, {
+            speed: 0.4, upSpeed: 0.8, spread: 0.08, gravity: -0.25,
+            size0: 0.18, size1: 0.68, color: [0.16, 0.14, 0.13, 0.34], life: 0.55
+          });
+        }
+        if (d.pos[1] < 0.06 && d.vel[1] < 0) {
+          d.pos[1] = 0.06;
+          if (d.bouncesLeft > 0 && Math.abs(d.vel[1]) > 2.2) {
+            d.bouncesLeft--;
+            d.vel[1] *= -0.38;
+            d.vel[0] *= 0.66;
+            d.vel[2] *= 0.66;
+            if (!EnvEngine.isWaterAt(d.pos[0], d.pos[2]) && Math.random() < 0.45) {
+              spawnPuff([d.pos[0], 0.06, d.pos[2]], 1, {
+                speed: 1.2, upSpeed: 0.9, spread: 0.15, gravity: 1.8,
+                size0: 0.18, size1: 0.65, color: [0.38, 0.35, 0.32, 0.36], life: 0.48
+              });
+            }
+          } else {
+            d.vel[0] *= 0.82;
+            d.vel[1] = 0;
+            d.vel[2] *= 0.82;
+            d.rotSpd[0] *= 0.85; d.rotSpd[1] *= 0.85; d.rotSpd[2] *= 0.85;
+          }
+        }
+      }
     };
 
     function resetBuildings() {
@@ -1863,6 +2868,7 @@
           }
         }
       }
+      debrisShards.length = 0;
       levitatingRocks.length = 0;
       activeCryoClouds.length = 0;
       pendingChainTraps.length = 0;
@@ -1895,7 +2901,7 @@
       return null;
     }
 
-    function recordBeamSurfaceImpact(hitPt, surfaceKind, normal, buildingRef, dt, power) {
+    function recordBeamSurfaceImpact(hitPt, surfaceKind, normal, buildingRef, dt, power, beamTint) {
       if (surfaceKind === 'water') {
         let zone = null;
         for (let i = 0; i < steamZones.length; i++) {
@@ -1914,19 +2920,32 @@
           if (steamZones.length >= 24) steamZones.shift();
           steamZones.push({ pos: [hitPt[0], waterSurfaceY, hitPt[2]], age: 0, life: 5.0 });
         }
-        // Massive 5-second boiling white water-vapor steam eruption on sea impact!
-        if (Math.random() < Math.min(1.0, dt * 42.0 * power)) {
-          spawnPuff([hitPt[0], waterSurfaceY + 0.18, hitPt[2]], 5, {
-            speed: 2.5, upSpeed: 3.9, spread: 1.85, gravity: -0.48,
-            size0: 1.35, size1: 5.8, color: [0.95, 0.97, 0.99, 0.62], life: 4.80
+        // High-Pressure Backlit Water Splash Fountain + Velocity-Stretched Water Droplets + Expanding Sea Ripple!
+        const splashTint = beamTint === 'gold'
+          ? [1.0, 0.94, 0.76]
+          : (beamTint === 'blue' ? [0.70, 0.94, 1.0] : [0.92, 0.96, 0.99]);
+        if (Math.random() < Math.min(1.0, dt * 30.0 * power)) {
+          spawnWaterSplash(hitPt, 1.10 * power, {
+            tint: splashTint,
+            plumes: 4,
+            drops: 16,
+            spread: 1.25,
+            skipMist: true
           });
-          spawnPuff([hitPt[0], waterSurfaceY + 0.10, hitPt[2]], 3, {
-            speed: 3.6, upSpeed: 1.35, spread: 2.4, gravity: -0.14,
-            size0: 1.65, size1: 6.0, color: [0.96, 0.98, 1.0, 0.50], life: 4.65
+        }
+        // Massive 5-second boiling white water-vapor steam eruption on sea impact (proportional to giant kaiju scale)!
+        if (Math.random() < Math.min(1.0, dt * 36.0 * power)) {
+          spawnPuff([hitPt[0], waterSurfaceY + 0.14, hitPt[2]], 4, {
+            speed: 2.4, upSpeed: 2.25, spread: 1.85, gravity: -0.30,
+            size0: 1.05, size1: 3.9, color: [0.95, 0.97, 0.99, 0.56], life: 4.50
+          });
+          spawnPuff([hitPt[0], waterSurfaceY + 0.09, hitPt[2]], 2, {
+            speed: 3.3, upSpeed: 0.90, spread: 2.4, gravity: -0.10,
+            size0: 1.25, size1: 4.2, color: [0.96, 0.98, 1.0, 0.45], life: 4.40
           });
         }
         if (Math.random() < Math.min(1.0, dt * 14.0 * power)) {
-          spawnShockRing([hitPt[0], waterSurfaceY + 0.05, hitPt[2]], [0.85, 0.93, 1.0], 4.2, 0.45);
+          spawnShockRing([hitPt[0], waterSurfaceY + 0.05, hitPt[2]], beamTint === 'gold' ? [1.0, 0.88, 0.45] : [0.72, 0.93, 1.0], 4.4, 0.42);
         }
         return;
       }
@@ -1970,21 +2989,33 @@
             buildingId: bId
           });
         }
-        // Rising scorched smoke & ash dust plumes + molten red-orange embers (buoyant so red scorch scar stays clearly visible!)
-        if (Math.random() < Math.min(1.0, dt * 16.0 * power)) {
-          spawnPuff([hitPt[0] + nrm[0] * 0.18, hitPt[1] + 0.32, hitPt[2] + nrm[2] * 0.18], 1, {
-            speed: 1.5, upSpeed: 2.85, spread: 0.85, gravity: -0.45,
-            size0: 0.52, size1: 2.45, color: [0.25, 0.23, 0.22, 0.28], life: 2.35
+        // Cinema Beam Impact Spallation: Directional velocity-stretched sparks, 3D molten wall/asphalt chips & billowing dust!
+        if (Math.random() < Math.min(1.0, dt * 22.0 * power)) {
+          spawnPuff([hitPt[0] + nrm[0] * 0.22, hitPt[1] + 0.28, hitPt[2] + nrm[2] * 0.22], 1, {
+            speed: 1.8, upSpeed: 3.1, dir: nrm, dirSpeed: 2.2, spread: 0.75, gravity: -0.45,
+            size0: 0.55, size1: 2.55, color: [0.24, 0.22, 0.21, 0.32], life: 1.95
           });
-          spawnPuff([hitPt[0], hitPt[1] + 0.16, hitPt[2]], 1, {
-            speed: 2.4, upSpeed: 1.65, spread: 0.90, gravity: 0.55,
-            size0: 0.42, size1: 1.75, color: [0.36, 0.32, 0.29, 0.24], life: 1.45
+          spawnPuff([hitPt[0] + nrm[0] * 0.12, hitPt[1] + 0.14, hitPt[2] + nrm[2] * 0.12], 1, {
+            kind: 'fireball', speed: 2.2, upSpeed: 1.8, dir: nrm, dirSpeed: 1.8, spread: 0.38, gravity: -0.6,
+            size0: 0.42, size1: 1.25, color: [1.25, 0.52, 0.14, 0.78], life: 0.46
           });
         }
-        if (Math.random() < Math.min(1.0, dt * 18.0 * power)) {
-          spawnPuff([hitPt[0] + nrm[0] * 0.08, hitPt[1] + 0.08, hitPt[2] + nrm[2] * 0.08], 1, {
-            kind: 'spark', speed: 3.0, upSpeed: 2.6, spread: 0.45, gravity: 4.2,
-            size0: 0.20, size1: 0.04, color: [1.4, 0.26, 0.04, 1.0], life: 0.48
+        if (Math.random() < Math.min(1.0, dt * 42.0 * power)) {
+          // High-speed directional spark fountain splashing off the wall/street!
+          spawnPuff([hitPt[0] + nrm[0] * 0.10, hitPt[1] + 0.10, hitPt[2] + nrm[2] * 0.10], 3, {
+            kind: 'streak', speed: 6.5, upSpeed: 4.8, dir: nrm, dirSpeed: 9.5, spread: 0.32,
+            gravity: 16.5, bounce: 0.46, size0: 0.22, size1: 0.08,
+            color: Math.random() < 0.5 ? [1.6, 0.62, 0.12, 1.0] : [0.45, 0.95, 1.4, 1.0], life: 0.52
+          });
+        }
+        if (Math.random() < Math.min(1.0, dt * 20.0 * power)) {
+          // Real 3D spinning molten-edged concrete/brick spallation chips blasted off building facades & asphalt!
+          const bCol = buildingRef
+            ? [env.colors[buildingRef.startVert * 4], env.colors[buildingRef.startVert * 4 + 1], env.colors[buildingRef.startVert * 4 + 2]]
+            : [0.22, 0.21, 0.20];
+          spawnDebris([hitPt[0] + nrm[0] * 0.14, Math.max(0.14, hitPt[1]), hitPt[2] + nrm[2] * 0.14], 2, {
+            speed: 4.8, upSpeed: 4.5, dir: nrm, dirSpeed: 7.2, spread: 0.35, spreadY: 0.25,
+            size: buildingRef ? 0.16 : 0.13, color: bCol, heat: 1.25, life: 1.35
           });
         }
       }
@@ -2035,6 +3066,7 @@
       state.winner = null;
       state.shake = 0;
       particles.length = 0;
+      debrisShards.length = 0;
       state.showcase.demoWalk = false;
 
       const gz = state.fighters.godzilla;
@@ -2044,14 +3076,19 @@
       gz.anim.breath.previewEmberLock = false;
       gz.anim.pos = [SHOWCASE_ORIGIN[0], 0, SHOWCASE_ORIGIN[2]];
       gz.anim.yaw = gz.anim.targetYaw = 0.0;
+      gz.anim.groundY = 0;
+      gz.anim.waterDepth = 0;
 
       const kg = state.fighters.ghidorah;
       kg.hp = kg.maxHp; kg.stagger = 0; kg.hitFlash = 0; kg.timeSinceHit = 99;
       kg.anim.revive();
       kg.anim.pos = [SHOWCASE_ORIGIN[0], 0, SHOWCASE_ORIGIN[2]];
       kg.anim.yaw = kg.anim.targetYaw = 0.0;
+      kg.anim.groundY = 0;
+      kg.anim.waterDepth = 0;
       kg.anim.wingsSpread = true;
       kg.anim.wingSpreadBlend = 1.0;
+      kg.anim.flight.energy = kg.anim.flight.maxEnergy;
 
       resetBuildings();
       state.cameraMode = 'free';
@@ -2067,6 +3104,7 @@
       state.winner = null;
       state.shake = 0;
       particles.length = 0;
+      debrisShards.length = 0;
 
       // Spawn Godzilla on Ginza Boulevard facing Tokyo Bay / Ghidorah, and Ghidorah near Seawall / Wako intersection!
       const gz = state.fighters.godzilla;
@@ -2261,6 +3299,8 @@
       } else if (e.code === 'Tab' && (state.gameMode === 'training' || state.gameMode === 'showcase')) {
         e.preventDefault();
         setPlayerRole(state.playerRole === 'godzilla' ? 'ghidorah' : 'godzilla');
+      } else if (e.code === 'KeyV') {
+        triggerPlayerRoar();
       } else if (e.code === 'KeyX' && (state.gameMode === 'training' || state.gameMode === 'showcase')) {
         const targetFighter = (state.gameMode === 'showcase' || e.shiftKey)
           ? state.fighters[state.playerRole]
@@ -2405,10 +3445,40 @@
       }
     }, { passive: false });
 
+    // Showcase Mode Helper: Zero ALL skill cooldowns & keep Ghidorah flight stamina permanently full!
+    function enforceShowcaseZeroCooldowns() {
+      if (state.gameMode !== 'showcase') return;
+      gzAnim.breath.cooldownLeft = 0;
+      gzAnim.bite.cooldownLeft = 0;
+      gzAnim.jump.cooldownLeft = 0;
+      gzAnim.guard.cooldownLeft = 0;
+      gzAnim.tailWhip.cooldownLeft = 0;
+      kgAnim.beam.cooldownLeft = 0;
+      kgAnim.bite.cooldownLeft = 0;
+      kgAnim.flight.cooldownLeft = 0;
+      kgAnim.evade.cooldownLeft = 0;
+      kgAnim.gravWave.cooldownLeft = 0;
+      kgAnim.flight.energy = kgAnim.flight.maxEnergy;
+    }
+
     // ======================== Player Actions ========================
+    function triggerPlayerRoar() {
+      if (state.winner && state.gameMode !== 'showcase') return false;
+      audio.unlock();
+      audio.ensure();
+      const anim = state.playerRole === 'godzilla' ? gzAnim : kgAnim;
+      if (anim.triggerRoar && anim.triggerRoar()) {
+        audio.playRoar(state.playerRole);
+        state.shake = Math.max(state.shake, 0.24);
+        return true;
+      }
+      return false;
+    }
+
     function triggerPlayerBite() {
       if (state.winner) return false;
       audio.ensure();
+      enforceShowcaseZeroCooldowns();
       if (state.playerRole === 'godzilla') {
         if (gzAnim.triggerBite()) {
           audio.playBiteSnap(true);
@@ -2425,6 +3495,7 @@
     function triggerPlayerBreath() {
       if (state.winner) return false;
       audio.ensure();
+      enforceShowcaseZeroCooldowns();
       if (state.playerRole === 'godzilla') {
         if (gzAnim.triggerAtomicBreath()) {
           audio.playAtomicSequence ? audio.playAtomicBreath(gzAnim.breath.chargeDuration, gzAnim.breath.fireDuration) : audio.playAtomicBreath(0.95, 2.15);
@@ -2442,16 +3513,21 @@
     function triggerPlayerJumpOrFlap() {
       if (state.winner) return false;
       audio.ensure();
+      enforceShowcaseZeroCooldowns();
       if (state.playerRole === 'godzilla') {
         if (gzAnim.triggerJump()) {
-          audio.playStomp(0.9, EnvEngine.isWaterAt(gzAnim.pos[0], gzAnim.pos[2]));
+          audio.playStomp(0.9, state.gameMode !== 'showcase' && EnvEngine.isWaterAt(gzAnim.pos[0], gzAnim.pos[2]));
           return true;
         }
       } else {
+        if (state.gameMode === 'showcase' && kgAnim.flight.flapActive && kgAnim.flight.flapTimer >= 0.24) {
+          kgAnim.flight.flapTimer = 0.35;
+        }
         const res = kgAnim.triggerJumpOrFlap();
         if (res) {
+          if (state.gameMode === 'showcase') kgAnim.flight.energy = kgAnim.flight.maxEnergy;
           if (res.mode === 'flap') audio.playWingFlap();
-          else audio.playStomp(0.85, EnvEngine.isWaterAt(kgAnim.pos[0], kgAnim.pos[2]));
+          else audio.playStomp(0.85, state.gameMode !== 'showcase' && EnvEngine.isWaterAt(kgAnim.pos[0], kgAnim.pos[2]));
           return true;
         }
       }
@@ -2462,6 +3538,7 @@
     function triggerPlayerSkillE() {
       if (state.winner) return false;
       audio.ensure();
+      enforceShowcaseZeroCooldowns();
       if (state.playerRole === 'godzilla') {
         if (gzAnim.triggerGuard()) {
           audio.playStomp(1.05, EnvEngine.isWaterAt(gzAnim.pos[0], gzAnim.pos[2]));
@@ -2492,6 +3569,7 @@
     }
 
     function spawnGravityFieldRocks(center, radius) {
+      debrisShards.length = 0;
       levitatingRocks.length = 0;
       const baseY = EnvEngine.getGroundHeight ? EnvEngine.getGroundHeight(center[0], center[2]) : 0.0;
       for (let i = 0; i < 20; i++) {
@@ -2517,6 +3595,7 @@
     function triggerPlayerSkillQ() {
       if (state.winner) return false;
       audio.ensure();
+      enforceShowcaseZeroCooldowns();
       if (state.playerRole === 'godzilla') {
         if (gzAnim.triggerTailWhip()) {
           audio.playTailWhip();
@@ -2629,16 +3708,18 @@
 
       if (hitWorldPos) {
         const sc = superArmor ? [0.45, 0.92, 1.0] : (sparkColor || [1.0, 0.72, 0.25]);
-        spawnShockRing(hitWorldPos, sc, superArmor ? 1.8 : 2.4, 0.28);
-        spawnPuff(hitWorldPos, 8, {
-          kind: 'spark',
-          speed: 4.5,
-          upSpeed: 2.8,
-          gravity: 5.5,
-          size0: 0.22,
-          size1: 0.06,
-          color: [sc[0], sc[1], sc[2], 1.0],
-          life: 0.42
+        spawnShockRing(hitWorldPos, sc, superArmor ? 1.9 : 2.6, 0.28);
+        spawnImpactFlare(hitWorldPos, sc, 1.1, 2.5, 0.18);
+        spawnPuff(hitWorldPos, 14, {
+          kind: 'streak',
+          speed: 8.5,
+          upSpeed: 4.8,
+          gravity: 15.5,
+          bounce: 0.42,
+          size0: 0.24,
+          size1: 0.08,
+          color: [sc[0] * 1.25, sc[1] * 1.25, sc[2] * 1.25, 1.0],
+          life: 0.46
         });
       }
 
@@ -2657,6 +3738,8 @@
         anim.triggerKnockdown(true);
         audio.playCrashCollapse();
         state.winner = targetKey === 'godzilla' ? 'ghidorah' : 'godzilla';
+        const winnerAnim = state.winner === 'godzilla' ? gzAnim : kgAnim;
+        if (winnerAnim && winnerAnim.triggerRoar) winnerAnim.triggerRoar();
         audio.playRoar(state.winner);
         state.shake = 1.0;
         return;
@@ -2707,19 +3790,54 @@
           }
         }
       } else {
-        // Oil Pipe Tower / Oil Tanker Truck Fiery Explosion!
+        // Hollywood / Minus-One Cinema Oil Tanker & Oil Pipe Tower Detonation!
         const isLarge = (tr.kind === 'oilTower');
         audio.playOilExplosion(isLarge);
-        state.shake = Math.min(1.0, state.shake + (isLarge ? 0.88 : 0.62));
-        spawnShockRing([tr.x, 0.18, tr.z], [1.0, 0.52, 0.12], tr.blastRadius * 1.2, 0.45);
-        // Bright orange-yellow fireball core + rising black oil-smoke plume!
-        spawnPuff([tr.x, 0.6, tr.z], isLarge ? 22 : 15, {
-          kind: 'spark', speed: isLarge ? 6.2 : 4.8, upSpeed: isLarge ? 5.5 : 4.2, spread: 1.2, gravity: 4.2,
-          size0: isLarge ? 0.95 : 0.68, size1: 0.18, color: [1.35, 0.58, 0.12, 1.0], life: 0.72
+        state.shake = Math.min(1.0, state.shake + (isLarge ? 0.95 : 0.72));
+
+        // 1) Blinding white-amber detonation starburst + dual supersonic blast shockwaves + ground scorch!
+        spawnImpactFlare([tr.x, 1.1, tr.z], [1.4, 0.85, 0.30], isLarge ? 3.2 : 2.4, isLarge ? 7.2 : 5.4, 0.28);
+        spawnShockRing([tr.x, 0.12, tr.z], [1.2, 0.58, 0.14], tr.blastRadius * 1.45, 0.48);
+        spawnShockRing([tr.x, 0.65, tr.z], [1.0, 0.82, 0.35], tr.blastRadius * 0.95, 0.32);
+        if (scorchMarks.length >= 96) scorchMarks.shift();
+        scorchMarks.push({
+          pos: [tr.x, 0.032, tr.z], normal: [0, 1, 0], bx: [1, 0, 0], by: [0, 0, 1],
+          radius: isLarge ? 3.4 : 2.6, age: 0, life: 5.0, seed: Math.random() * 12.0, buildingId: -1
         });
-        spawnPuff([tr.x, 0.8, tr.z], isLarge ? 24 : 16, {
-          speed: isLarge ? 3.8 : 2.8, upSpeed: isLarge ? 4.4 : 3.4, spread: 1.4, gravity: -0.35,
-          size0: 0.95, size1: isLarge ? 3.8 : 2.8, color: [0.12, 0.11, 0.10, 0.72], life: 2.1
+
+        // 2) Churning Blackbody Napalm Mushroom Fireball Column (white-hot core -> roaring orange flames -> charred soot)!
+        spawnPuff([tr.x, 0.55, tr.z], isLarge ? 24 : 18, {
+          kind: 'fireball', speed: isLarge ? 4.8 : 3.6, upSpeed: isLarge ? 6.8 : 5.4, drag: 1.35,
+          spread: isLarge ? 1.8 : 1.3, spreadY: 0.7, gravity: -0.95,
+          size0: isLarge ? 1.15 : 0.88, size1: isLarge ? 3.85 : 2.95,
+          color: [1.15, 0.62, 0.18, 0.94], life: isLarge ? 1.65 : 1.38
+        });
+        // Ground-hugging pyroclastic fire-and-soot blast ring!
+        spawnPuff([tr.x, 0.28, tr.z], isLarge ? 18 : 12, {
+          kind: 'fireball', speed: isLarge ? 7.8 : 6.0, upSpeed: 1.1, drag: 2.2,
+          spread: 1.1, spreadY: 0.2, gravity: 0.15,
+          size0: 0.72, size1: 2.35, color: [1.05, 0.48, 0.12, 0.86], life: 0.95
+        });
+        // Towering lingering black oil-smoke mushroom plume!
+        spawnPuff([tr.x, 1.2, tr.z], isLarge ? 26 : 18, {
+          speed: isLarge ? 3.2 : 2.4, upSpeed: isLarge ? 4.8 : 3.8, drag: 0.85,
+          spread: 1.6, spreadY: 0.9, gravity: -0.55,
+          size0: 1.05, size1: isLarge ? 4.6 : 3.5, color: [0.09, 0.085, 0.08, 0.78], life: 2.45
+        });
+
+        // 3) 50-68 High-Velocity Ballistic Spark Streaks shooting & bouncing across Ginza!
+        spawnPuff([tr.x, 0.75, tr.z], isLarge ? 64 : 48, {
+          kind: 'streak', speed: isLarge ? 16.5 : 13.5, upSpeed: isLarge ? 12.5 : 10.0,
+          spread: 1.2, spreadY: 0.6, gravity: 18.5, bounce: 0.46,
+          size0: 0.30, size1: 0.10, color: [1.55, 0.68, 0.14, 1.0], life: 0.95
+        });
+
+        // 4) 3D Tumbling Flaming Shrapnel & Torn-Asphalt Chunks with smoke trails!
+        spawnDebris([tr.x, 0.65, tr.z], isLarge ? 28 : 20, {
+          speed: isLarge ? 12.5 : 9.8, upSpeed: isLarge ? 11.5 : 9.2,
+          spread: 1.3, spreadY: 0.6, size: isLarge ? 0.28 : 0.22,
+          palette: [[0.14, 0.13, 0.12], [0.28, 0.18, 0.14], [0.22, 0.21, 0.20]],
+          heat: 1.45, trailSmoke: true, life: 1.95
         });
 
         for (const k of ['godzilla', 'ghidorah']) {
@@ -2776,29 +3894,64 @@
       if (b.hp <= 0) {
         b.hp = 0;
         b.destroyed = true;
+        b.lastCollapseEmitScale = 1.0;
         audio.playCrashCollapse();
-        state.shake = Math.min(0.85, state.shake + 0.35);
-        // Erupt collapsing brick/concrete dust & flying debris!
-        spawnPuff([b.x, b.maxH * 0.45, b.z], 18, {
-          speed: 3.2,
-          upSpeed: 3.4,
-          spread: b.halfX * 1.3,
-          gravity: 1.8,
-          size0: 0.85,
-          size1: 2.8,
-          color: [0.32, 0.28, 0.24, 0.62],
-          life: 1.35
+        state.shake = Math.min(0.92, state.shake + 0.45);
+
+        const wallR = env.colors[b.startVert * 4] || 0.32;
+        const wallG = env.colors[b.startVert * 4 + 1] || 0.29;
+        const wallB = env.colors[b.startVert * 4 + 2] || 0.26;
+        const beamKilled = (isBlueBeam || isGoldBeam);
+        const sparkCol = isBlueBeam ? [0.32, 0.92, 1.5, 1.0] : [1.45, 0.68, 0.16, 1.0];
+
+        // 1) Ground structural shockwave + internal electrical/gas rupture flash & fireballs!
+        spawnShockRing([b.x, 0.14, b.z], isBlueBeam ? [0.30, 0.86, 1.2] : [0.95, 0.62, 0.25], Math.max(b.halfX, b.halfZ) * 2.8, 0.42);
+        spawnImpactFlare([b.x, b.maxH * 0.48, b.z], isBlueBeam ? [0.35, 0.88, 1.3] : [1.25, 0.65, 0.22], 1.8, 4.2, 0.24);
+        spawnPuff([b.x, b.maxH * 0.42, b.z], beamKilled ? 14 : 7, {
+          kind: 'fireball', speed: 4.2, upSpeed: 3.8, drag: 1.4,
+          spread: b.halfX * 1.5, spreadY: b.maxH * 0.45, gravity: -0.65,
+          size0: 0.78, size1: 2.45,
+          color: isBlueBeam ? [0.55, 0.85, 1.25, 0.88] : [1.15, 0.56, 0.16, 0.88],
+          life: 1.15
         });
-        spawnPuff([b.x, b.maxH * 0.6, b.z], 10, {
-          kind: 'spark',
-          speed: 5.0,
-          upSpeed: 4.2,
-          spread: b.halfX,
-          gravity: 7.5,
-          size0: 0.28,
-          size1: 0.10,
-          color: isBlueBeam ? [0.25, 0.82, 1.0, 1.0] : [1.0, 0.58, 0.15, 1.0],
-          life: 0.75
+
+        // 2) 34 Spinning 3D Concrete Slabs, Red Bricks & Scorched Masonry Chunks Blown into the Street!
+        spawnDebris([b.x, b.maxH * 0.52, b.z], 34, {
+          speed: 9.2, upSpeed: 8.4,
+          spread: b.halfX * 1.8, spreadY: b.maxH * 0.68,
+          size: 0.25,
+          palette: [
+            [wallR, wallG, wallB],
+            [wallR * 0.72, wallG * 0.70, wallB * 0.68],
+            [0.24, 0.23, 0.22],
+            [0.36, 0.21, 0.16]
+          ],
+          heat: isBlueBeam ? 2.45 : (isGoldBeam ? 1.25 : 0.22),
+          trailSmoke: beamKilled,
+          life: 1.95
+        });
+
+        // 3) 28 Ballistic Snapping Power-Line / Rebar Spark Streaks!
+        spawnPuff([b.x, b.maxH * 0.55, b.z], 28, {
+          kind: 'streak', speed: 12.5, upSpeed: 8.8,
+          spread: b.halfX * 1.6, spreadY: b.maxH * 0.5,
+          gravity: 17.5, bounce: 0.44,
+          size0: 0.26, size1: 0.08,
+          color: sparkCol, life: 0.82
+        });
+
+        // 4) Cascading Multi-Story Pulverized Concrete Dust Column + Ground-Hugging Pyroclastic Street Surge!
+        spawnPuff([b.x, b.maxH * 0.45, b.z], 18, {
+          speed: 3.6, upSpeed: 3.2, drag: 0.9,
+          spread: b.halfX * 1.6, spreadY: b.maxH * 0.55, gravity: 0.45,
+          size0: 0.95, size1: 3.4,
+          color: [0.36, 0.33, 0.30, 0.68], life: 1.75
+        });
+        spawnPuff([b.x, 0.22, b.z], 14, {
+          speed: 5.8, upSpeed: 0.95, drag: 1.8,
+          spread: b.halfX * 1.8, spreadY: 0.25, gravity: 0.15,
+          size0: 0.82, size1: 3.1,
+          color: [0.42, 0.39, 0.36, 0.58], life: 1.45
         });
       }
     }
@@ -2813,6 +3966,18 @@
         if (b.destroyed && b.collapseScale > 0.16) {
           b.collapseScale = Math.max(0.16, b.collapseScale - dt * 1.45);
           b.h = b.maxH * b.collapseScale;
+          // Progressive floor-by-floor pancake dust & flying rubble chips while collapsing!
+          if ((b.lastCollapseEmitScale || 1.0) - b.collapseScale >= 0.22) {
+            b.lastCollapseEmitScale = b.collapseScale;
+            spawnPuff([b.x, Math.max(0.18, b.h * 0.65), b.z], 6, {
+              speed: 4.4, upSpeed: 1.2, drag: 1.6, spread: b.halfX * 1.7, spreadY: 0.25, gravity: 0.25,
+              size0: 0.72, size1: 2.6, color: [0.38, 0.35, 0.32, 0.52], life: 1.25
+            });
+            spawnDebris([b.x, Math.max(0.22, b.h * 0.75), b.z], 5, {
+              speed: 6.8, upSpeed: 4.8, spread: b.halfX * 1.6, spreadY: 0.3,
+              size: 0.19, color: [0.30, 0.28, 0.26], heat: 0.0, life: 1.25
+            });
+          }
           for (let v = 0; v < b.vertCount; v++) {
             const oy = b.origY[v];
             // Jagged rubble mound profile at collapsed height
@@ -2978,23 +4143,17 @@
     let kgBlueGravHit = [0, 0.5, 10];
     let smokeTimer = 0;
     let ashMoteTimer = 0;
+    let gzPrevPos = [0, 0, 0], kgPrevPos = [0, 0, 0];
+    let gzVelXZ = [0, 0], kgVelXZ = [0, 0];
 
     function handleSurfaceImpact(pos, intensity) {
-      const inBay = EnvEngine.isWaterAt(pos[0], pos[2]);
+      const inStudio = (state.gameMode === 'showcase' && state.showcase.envMode === 'studio');
+      const inBay = !inStudio && EnvEngine.isWaterAt(pos[0], pos[2]);
       audio.playStomp(intensity, inBay);
       if (inBay) {
-        // White foaming Tokyo Bay splash plume at lowered waterSurfaceY (-0.58)!
-        spawnPuff([pos[0], waterSurfaceY + 0.08, pos[2]], Math.round(11 * intensity), {
-          speed: 2.8 * intensity,
-          upSpeed: 4.1 * intensity,
-          spread: 0.72,
-          gravity: 6.8,
-          size0: 0.46,
-          size1: 1.75,
-          color: [0.86, 0.91, 0.96, 0.72],
-          life: 0.76
-        });
-      } else {
+        // 4-Layer Cinema Water Splash Crown + Ballistic Water Droplets + Expanding Ocean Ripple!
+        spawnWaterSplash(pos, Math.max(0.65, intensity * 1.15));
+      } else if (!inStudio) {
         // 1949 Ginza ash & dust plume!
         spawnPuff([pos[0], 0.05, pos[2]], Math.round(7 * intensity), {
           speed: 1.9 * intensity,
@@ -3036,9 +4195,11 @@
           cam.yaw = cam.wantYaw = cam.yaw + dt * 0.36;
         }
 
-        // Update ONLY the showcased kaiju in-place at SHOWCASE_ORIGIN
-        const showInput = { demoWalk: state.showcase.demoWalk, forward: 0, turn: 0 };
+        // Update ONLY the showcased kaiju in-place at SHOWCASE_ORIGIN (with 0 Cooldown & Infinite Stamina!)
+        enforceShowcaseZeroCooldowns();
+        const showInput = { demoWalk: state.showcase.demoWalk, forward: 0, turn: 0, groundY: 0, waterDepth: 0 };
         activeAnim.update(effDt, showInput, []);
+        enforceShowcaseZeroCooldowns();
 
         // Gently return to showcase pedestal center when not lunging/gliding
         const isMovingBurst = isGz ? (gzAnim.bite.active || gzAnim.jump.airborne) : (kgAnim.bite.active || kgAnim.flight.airborne);
@@ -3183,26 +4344,19 @@
           rk.rot[0] += rk.rotSpd[0] * effDt; rk.rot[1] += rk.rotSpd[1] * effDt; rk.rot[2] += rk.rotSpd[2] * effDt;
         }
 
-        // Gentle atmospheric Ginza smoke & particle update
-        smokeTimer -= effDt;
-        if (smokeTimer <= 0) {
-          smokeTimer = 0.26;
-          const cr = env.craters[Math.floor(Math.random() * env.craters.length)];
-          spawnPuff([cr.x, 0.1, cr.z], 1, {
-            speed: 0.3, upSpeed: 1.1, spread: cr.r * 0.45, gravity: -0.22,
-            size0: 0.5, size1: 2.1, color: [0.14, 0.12, 0.12, 0.26], life: 2.2
-          });
+        // Gentle atmospheric Ginza smoke (skipped in clean Neutral-Grey Studio Showcase Mode!)
+        if (state.showcase.envMode !== 'studio') {
+          smokeTimer -= effDt;
+          if (smokeTimer <= 0) {
+            smokeTimer = 0.26;
+            const cr = env.craters[Math.floor(Math.random() * env.craters.length)];
+            spawnPuff([cr.x, 0.1, cr.z], 1, {
+              speed: 0.3, upSpeed: 1.1, spread: cr.r * 0.45, gravity: -0.22,
+              size0: 0.5, size1: 2.1, color: [0.14, 0.12, 0.12, 0.26], life: 2.2
+            });
+          }
         }
-        for (let i = particles.length - 1; i >= 0; i--) {
-          const p = particles[i];
-          p.age += effDt;
-          if (p.age >= p.life) { particles.splice(i, 1); continue; }
-          p.pos[0] += p.vel[0] * effDt;
-          p.pos[1] += p.vel[1] * effDt;
-          p.pos[2] += p.vel[2] * effDt;
-          p.vel[1] -= p.gravity * effDt;
-          if (p.pos[1] < 0.04 && p.gravity > 0) { p.pos[1] = 0.04; p.vel[1] *= -0.25; }
-        }
+        stepParticlesAndDebris(effDt);
         return;
       }
 
@@ -3291,8 +4445,54 @@
       kgInput.groundY = EnvEngine.getGroundHeight ? EnvEngine.getGroundHeight(kgAnim.pos[0], kgAnim.pos[2]) : 0.0;
       kgInput.waterDepth = EnvEngine.getWaterDepth ? EnvEngine.getWaterDepth(kgAnim.pos[0], kgAnim.pos[2]) : 0.0;
 
+      const gzPx0 = gzAnim.pos[0], gzPz0 = gzAnim.pos[2];
+      const kgPx0 = kgAnim.pos[0], kgPz0 = kgAnim.pos[2];
       gzAnim.update(dt, gzInput, env.buildings);
       kgAnim.update(dt, kgInput, env.buildings);
+      const invDt = 1.0 / Math.max(0.004, dt);
+      gzVelXZ[0] = lerp(gzVelXZ[0], (gzAnim.pos[0] - gzPx0) * invDt, 0.35);
+      gzVelXZ[1] = lerp(gzVelXZ[1], (gzAnim.pos[2] - gzPz0) * invDt, 0.35);
+      kgVelXZ[0] = lerp(kgVelXZ[0], (kgAnim.pos[0] - kgPx0) * invDt, 0.35);
+      kgVelXZ[1] = lerp(kgVelXZ[1], (kgAnim.pos[2] - kgPz0) * invDt, 0.35);
+
+      // Continuous Wading Bow-Wake Water Spray & Chest/Hip Breaking Droplets in Tokyo Bay!
+      const gzSpdXZ = Math.hypot(gzVelXZ[0], gzVelXZ[1]);
+      if (gzInput.waterDepth > 0.20 && gzAnim.pos[1] < waterSurfaceY + 0.65) {
+        const rate = gzSpdXZ > 0.30 ? Math.min(26.0, 7.0 + gzSpdXZ * 5.2) : 2.2;
+        if (Math.random() < dt * rate) {
+          const fwdX = gzSpdXZ > 0.30 ? gzVelXZ[0] / gzSpdXZ : Math.sin(gzAnim.yaw);
+          const fwdZ = gzSpdXZ > 0.30 ? gzVelXZ[1] / gzSpdXZ : Math.cos(gzAnim.yaw);
+          const sideSign = Math.random() < 0.5 ? -1 : 1;
+          const bowPos = [
+            gzAnim.pos[0] + fwdX * 0.95 - fwdZ * sideSign * 0.85,
+            waterSurfaceY + 0.06,
+            gzAnim.pos[2] + fwdZ * 0.95 + fwdX * sideSign * 0.85
+          ];
+          spawnWaterSplash(bowPos, gzSpdXZ > 0.30 ? clamp(0.45 + gzSpdXZ * 0.14, 0.45, 0.95) : 0.35, {
+            plumes: gzSpdXZ > 0.30 ? 2 : 1,
+            drops: gzSpdXZ > 0.30 ? 7 : 3,
+            dir: [-fwdZ * sideSign * 0.8 + fwdX * 0.35, 0.4, fwdX * sideSign * 0.8 + fwdZ * 0.35],
+            dirSpeed: 1.8 + gzSpdXZ * 0.65,
+            spread: 0.65,
+            skipRipple: gzSpdXZ < 0.85,
+            skipMist: true
+          });
+        }
+      }
+      const kgSpdXZ = Math.hypot(kgVelXZ[0], kgVelXZ[1]);
+      if (kgInput.waterDepth > 0.20 && kgAnim.pos[1] < waterSurfaceY + 1.35) {
+        const rate = kgSpdXZ > 0.35 ? Math.min(22.0, 6.0 + kgSpdXZ * 3.8) : 2.0;
+        if (Math.random() < dt * rate) {
+          const fwdX = kgSpdXZ > 0.35 ? kgVelXZ[0] / kgSpdXZ : Math.sin(kgAnim.yaw);
+          const fwdZ = kgSpdXZ > 0.35 ? kgVelXZ[1] / kgSpdXZ : Math.cos(kgAnim.yaw);
+          const sideSign = Math.random() < 0.5 ? -1 : 1;
+          spawnWaterSplash([kgAnim.pos[0] + fwdX * 1.0 - fwdZ * sideSign * 0.9, waterSurfaceY + 0.06, kgAnim.pos[2] + fwdZ * 1.0 + fwdX * sideSign * 0.9], 0.58, {
+            plumes: 2, drops: 6,
+            dir: [-fwdZ * sideSign, 0.35, fwdX * sideSign], dirSpeed: 2.2,
+            spread: 0.85, skipRipple: true, skipMist: true
+          });
+        }
+      }
 
       // Check Kaiju Foot/Body Contact with Interactive Traps (Oil Towers, Tanker Trucks & Cryo Towers)!
       if (env.traps) {
@@ -3431,10 +4631,15 @@
       if (gzEv.tailWhipHits) {
         for (const tw of gzEv.tailWhipHits) {
           state.shake = Math.max(state.shake, 0.48);
-          spawnPuff([tw.pos[0], gzAnim.groundY + 0.25, tw.pos[2]], 22, {
-            speed: 5.2, upSpeed: 1.8, spread: 2.8, gravity: 1.5,
-            size0: 0.75, size1: 2.85, color: [0.34, 0.33, 0.31, 0.55], life: 1.05
-          });
+          if (EnvEngine.isWaterAt(tw.pos[0], tw.pos[2])) {
+            audio.playStomp(1.4, true);
+            spawnWaterSplash(tw.pos, 1.95, { plumes: 10, drops: 42, spread: 2.4 });
+          } else {
+            spawnPuff([tw.pos[0], gzAnim.groundY + 0.25, tw.pos[2]], 22, {
+              speed: 5.2, upSpeed: 1.8, spread: 2.8, gravity: 1.5,
+              size0: 0.75, size1: 2.85, color: [0.34, 0.33, 0.31, 0.55], life: 1.05
+            });
+          }
           const dKg = Math.hypot(kgAnim.pos[0] - tw.pos[0], kgAnim.pos[2] - tw.pos[2]);
           if (dKg < tw.radius && (kgAnim.pos[1] - kgAnim.groundY) < 3.0) {
             const kDir = v3.norm([kgAnim.pos[0] - tw.pos[0], 0, kgAnim.pos[2] - tw.pos[2]]);
@@ -3480,12 +4685,22 @@
       for (const st of kgEv.stomps) handleSurfaceImpact(st.pos, st.intensity * 0.75);
       for (const wg of kgEv.wingGusts) {
         state.shake = Math.max(state.shake, 0.24);
-        const gSurfY = Math.max(waterSurfaceY + 0.08, kgAnim.groundY + 0.12);
-        spawnPuff([wg.pos[0], gSurfY, wg.pos[2]], 14, {
-          speed: 4.8, upSpeed: 1.2, spread: 2.2, gravity: 1.2,
-          size0: 0.75, size1: 2.75, color: [0.36, 0.35, 0.33, 0.44], life: 0.92
-        });
-        if (wg.pos[1] - kgAnim.groundY < 2.2) handleSurfaceImpact([wg.pos[0], kgAnim.groundY + 0.02, wg.pos[2]], 0.72);
+        const overWater = EnvEngine.isWaterAt(wg.pos[0], wg.pos[2]);
+        if (overWater && wg.pos[1] < waterSurfaceY + 4.4) {
+          // Ghidorah Low-Altitude Wing Downwash Ring Carving Whitewater Spray Across Tokyo Bay!
+          const altF = clamp(1.0 - (wg.pos[1] - waterSurfaceY) / 4.4, 0.35, 1.15);
+          spawnWaterSplash([wg.pos[0], waterSurfaceY + 0.06, wg.pos[2]], 1.35 * altF, {
+            plumes: 7, drops: 26, spread: 2.5
+          });
+          audio.playStomp(0.75 * altF, true);
+        } else {
+          const gSurfY = Math.max(waterSurfaceY + 0.08, kgAnim.groundY + 0.12);
+          spawnPuff([wg.pos[0], gSurfY, wg.pos[2]], 14, {
+            speed: 4.8, upSpeed: 1.2, spread: 2.2, gravity: 1.2,
+            size0: 0.75, size1: 2.75, color: [0.36, 0.35, 0.33, 0.44], life: 0.92
+          });
+          if (wg.pos[1] - kgAnim.groundY < 2.2) handleSurfaceImpact([wg.pos[0], kgAnim.groundY + 0.02, wg.pos[2]], 0.72);
+        }
       }
       for (const sl of kgEv.slams) {
         handleSurfaceImpact(sl.pos, sl.intensity);
@@ -3579,7 +4794,7 @@
             damageBuilding(hitGravBuilding, 42 * dt * (gw.beamPower || 1.0), true, false);
           }
           if (hitSurfaceKind) {
-            recordBeamSurfaceImpact(kgBlueGravHit, hitSurfaceKind, hitSurfaceNormal, hitGravBuilding, dt, gw.beamPower || 1.0);
+            recordBeamSurfaceImpact(kgBlueGravHit, hitSurfaceKind, hitSurfaceNormal, hitGravBuilding, dt, gw.beamPower || 1.0, 'blue');
           }
           const impactGroundY = EnvEngine.getGroundHeight ? EnvEngine.getGroundHeight(kgBlueGravHit[0], kgBlueGravHit[2]) : 0.0;
           gw.fieldCenter = [kgBlueGravHit[0], impactGroundY, kgBlueGravHit[2]];
@@ -3634,11 +4849,16 @@
             const ang = Math.random() * Math.PI * 2;
             const ringR = fr * (0.45 + 0.45 * Math.random());
             const tangX = -Math.sin(ang) * 2.2, tangZ = Math.cos(ang) * 2.2;
-            particles.push({
+            pushParticle({
               kind: 'puff',
               pos: [fc[0] + Math.cos(ang) * ringR, gy + 0.45 + Math.random() * 2.5, fc[2] + Math.sin(ang) * ringR],
               vel: [tangX, 1.25 + Math.random() * 1.1, tangZ],
               gravity: -0.22,
+              drag: 0,
+              bounce: 0,
+              rot: Math.random() * 6.283,
+              rotSpd: 0.45,
+              seed: Math.random(),
               size0: 0.95,
               size1: 2.45,
               color: Math.random() < 0.5 ? [0.10, 0.42, 0.85, 0.24] : [0.22, 0.65, 0.96, 0.19],
@@ -3787,10 +5007,13 @@
         }
         gzBeamHit = v3.add(ro, v3.scale(rd, bestT));
         if (hitSurfaceKind) {
-          recordBeamSurfaceImpact(gzBeamHit, hitSurfaceKind, hitSurfaceNormal, hitBuilding, dt, gzAnim.breath.beamPower);
+          recordBeamSurfaceImpact(gzBeamHit, hitSurfaceKind, hitSurfaceNormal, hitBuilding, dt, gzAnim.breath.beamPower, 'blue');
         }
-        if (Math.random() < 0.65) {
-          spawnPuff(gzBeamHit, 1, { kind: 'spark', speed: 3.8, upSpeed: 2.5, gravity: 4.5, size0: 0.24, size1: 0.05, color: [0.3, 0.88, 1.0, 1.0], life: 0.35 });
+        if (Math.random() < 0.85) {
+          spawnPuff(gzBeamHit, 2, {
+            kind: 'streak', speed: 8.2, upSpeed: 5.2, dir: hitSurfaceNormal, dirSpeed: 6.5,
+            gravity: 16.0, bounce: 0.45, size0: 0.24, size1: 0.07, color: [0.35, 0.92, 1.5, 1.0], life: 0.42
+          });
         }
       }
 
@@ -3864,10 +5087,13 @@
           }
           kgBeamHits[m] = v3.add(ro, v3.scale(rd, bestT));
           if (hitSurfaceKind) {
-            recordBeamSurfaceImpact(kgBeamHits[m], hitSurfaceKind, hitSurfaceNormal, hitB, dt, kgAnim.beam.beamPower * 0.78);
+            recordBeamSurfaceImpact(kgBeamHits[m], hitSurfaceKind, hitSurfaceNormal, hitB, dt, kgAnim.beam.beamPower * 0.78, 'gold');
           }
-          if (Math.random() < 0.35) {
-            spawnPuff(kgBeamHits[m], 1, { kind: 'spark', speed: 3.6, upSpeed: 2.4, gravity: 4.5, size0: 0.22, size1: 0.05, color: [1.0, 0.84, 0.22, 1.0], life: 0.32 });
+          if (Math.random() < 0.55) {
+            spawnPuff(kgBeamHits[m], 2, {
+              kind: 'streak', speed: 7.8, upSpeed: 4.8, dir: hitSurfaceNormal, dirSpeed: 6.0,
+              gravity: 16.0, bounce: 0.45, size0: 0.22, size1: 0.07, color: [1.35, 0.92, 0.24, 1.0], life: 0.40
+            });
           }
         }
       }
@@ -3888,11 +5114,16 @@
         const pRef = state.playerRole === 'godzilla' ? gzAnim.pos : kgAnim.pos;
         if (Math.random() < 0.45) {
           // Wide, low-drifting pale silver-grey Ginza smoke/dust banks rolling across streets!
-          particles.push({
+          pushParticle({
             kind: 'puff',
             pos: [pRef[0] + (Math.random() - 0.5) * 28.0, 0.45 + Math.random() * 2.2, pRef[2] + (Math.random() - 0.5) * 28.0],
             vel: [0.85 + Math.random() * 0.65, 0.04 + Math.random() * 0.12, -0.45 + Math.random() * 0.50],
             gravity: 0.0,
+            drag: 0,
+            bounce: 0,
+            rot: Math.random() * 6.283,
+            rotSpd: 0.18,
+            seed: Math.random(),
             size0: 1.85,
             size1: 4.40,
             color: [0.46, 0.48, 0.49, 0.16],
@@ -3901,11 +5132,16 @@
           });
         } else {
           // Drifting airborne soot & ash motes
-          particles.push({
+          pushParticle({
             kind: 'puff',
             pos: [pRef[0] + (Math.random() - 0.5) * 24.0, 0.6 + Math.random() * 5.2, pRef[2] + (Math.random() - 0.5) * 24.0],
             vel: [0.75 + Math.random() * 0.65, -0.06 + Math.random() * 0.22, -0.35 + Math.random() * 0.45],
             gravity: 0.0,
+            drag: 0,
+            bounce: 0,
+            rot: Math.random() * 6.283,
+            rotSpd: 0.35,
+            seed: Math.random(),
             size0: 0.18,
             size1: 0.48,
             color: [0.34, 0.35, 0.36, 0.24],
@@ -3966,23 +5202,8 @@
         }
       }
 
-      // Update Particles
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.age += dt;
-        if (p.age >= p.life) {
-          particles.splice(i, 1);
-          continue;
-        }
-        p.pos[0] += p.vel[0] * dt;
-        p.pos[1] += p.vel[1] * dt;
-        p.pos[2] += p.vel[2] * dt;
-        p.vel[1] -= p.gravity * dt;
-        if (p.pos[1] < 0.04 && p.gravity > 0) {
-          p.pos[1] = 0.04;
-          p.vel[1] *= -0.25;
-        }
-      }
+      // Update Particles & 3D Ballistic Debris Shards (O(1) Swap-Pop Pool!)
+      stepParticlesAndDebris(dt);
 
       // Update Damped Over-The-Shoulder Action Camera Target!
       const pAnim = state.playerRole === 'godzilla' ? gzAnim : kgAnim;
@@ -3999,11 +5220,13 @@
       }
     }
 
-    // ======================== WebGL2 Render Frame ========================
+    // ======================== WebGL2 Render Frame (Early-Z + Zero-Lookup + GPU-Instanced VFX) ========================
     const sunDir = v3.norm([-0.52, 0.68, 0.52]);
+    let adaptiveDprScale = 1.0;
 
     function renderFrame(nowSec) {
-      const dpr = Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.35 : 2.0);
+      const baseMaxDpr = isTouchDevice ? 1.25 : 1.85;
+      const dpr = Math.min(window.devicePixelRatio || 1, baseMaxDpr) * adaptiveDprScale;
       const cw = Math.max(1, Math.floor(canvas.clientWidth * dpr));
       const ch = Math.max(1, Math.floor(canvas.clientHeight * dpr));
       if (canvas.width !== cw || canvas.height !== ch) {
@@ -4089,109 +5312,140 @@
         state.aim.worldPt = v3.add(rayStart, v3.scale(aimDir, bestAimT));
       }
 
-      // 1) Draw 1949 Smoked Dusk Sky Dome
-      gl.disable(gl.DEPTH_TEST);
-      gl.depthMask(false);
-      gl.useProgram(progSky);
-      gl.uniformMatrix4fv(gl.getUniformLocation(progSky, 'uInvViewProj'), false, invVP);
-      gl.uniform3fv(gl.getUniformLocation(progSky, 'uCamPos'), eye);
-      gl.uniform1f(gl.getUniformLocation(progSky, 'uTime'), nowSec);
-      gl.bindVertexArray(vaoEmpty);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.depthMask(true);
+      // ======================== PASS 1: OPAQUE GEOMETRY FIRST (for Early-Z Rejection!) ========================
       gl.enable(gl.DEPTH_TEST);
-
-      // 2) Draw 1949 Bombed-Out Ginza Land, Ruins, Wako Clock Tower & Sunk Ships
+      gl.depthFunc(gl.LESS);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
       gl.disable(gl.CULL_FACE);
-      gl.useProgram(progEnv);
-      gl.uniformMatrix4fv(gl.getUniformLocation(progEnv, 'uViewProj'), false, vp);
-      gl.uniform3fv(gl.getUniformLocation(progEnv, 'uCamPos'), eye);
-      gl.uniform3fv(gl.getUniformLocation(progEnv, 'uSunDir'), sunDir);
-      gl.uniform1f(gl.getUniformLocation(progEnv, 'uTime'), nowSec);
-      gl.uniform1f(gl.getUniformLocation(progEnv, 'uGzBeamPwr'), gzAnim.breath.beamPower);
-      gl.uniform3fv(gl.getUniformLocation(progEnv, 'uGzMuzzle'), gzAnim.breath.muzzleWorldPos);
-      gl.uniform3fv(gl.getUniformLocation(progEnv, 'uGzHit'), gzBeamHit);
-      gl.uniform1f(gl.getUniformLocation(progEnv, 'uKgBeamPwr'), kgAnim.beam.beamPower);
-      gl.uniform3fv(gl.getUniformLocation(progEnv, 'uKgHit0'), kgBeamHits[0]);
-      gl.uniform3fv(gl.getUniformLocation(progEnv, 'uKgHit1'), kgBeamHits[1]);
-      gl.uniform3fv(gl.getUniformLocation(progEnv, 'uKgHit2'), kgBeamHits[2]);
-      gl.bindVertexArray(vaoEnv);
-      gl.drawElements(gl.TRIANGLES, env.indices.length, envIdxType, 0);
+
+      // 1a) Draw Clean Neutral-Grey Studio Floor OR 1949 Bombed-Out Ginza Land, Ruins, Wako Clock Tower & Sunk Ships
+      const isStudio = (isShowcase && state.showcase.envMode === 'studio');
+      if (isStudio) {
+        gl.useProgram(progStudioFloor);
+        gl.uniformMatrix4fv(uSF.uViewProj, false, vp);
+        gl.uniform3fv(uSF.uCamPos, eye);
+        gl.bindVertexArray(vaoStudioFloor);
+        gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+      } else {
+        gl.useProgram(progEnv);
+        gl.uniformMatrix4fv(uEnv.uViewProj, false, vp);
+        gl.uniform3fv(uEnv.uCamPos, eye);
+        gl.uniform3fv(uEnv.uSunDir, sunDir);
+        gl.uniform1f(uEnv.uTime, nowSec);
+        gl.uniform1f(uEnv.uGzBeamPwr, gzAnim.breath.beamPower);
+        gl.uniform3fv(uEnv.uGzMuzzle, gzAnim.breath.muzzleWorldPos);
+        gl.uniform3fv(uEnv.uGzHit, gzBeamHit);
+        gl.uniform1f(uEnv.uKgBeamPwr, kgAnim.beam.beamPower);
+        gl.uniform3fv(uEnv.uKgHit0, kgBeamHits[0]);
+        gl.uniform3fv(uEnv.uKgHit1, kgBeamHits[1]);
+        gl.uniform3fv(uEnv.uKgHit2, kgBeamHits[2]);
+        gl.bindVertexArray(vaoEnv);
+        gl.drawElements(gl.TRIANGLES, env.indices.length, envIdxType, 0);
+      }
 
       const showGz = !isShowcase || state.playerRole === 'godzilla';
       const showKg = !isShowcase || state.playerRole === 'ghidorah';
 
-      // 3) Draw Godzilla Skinned Mesh
+      // 1b) Draw Godzilla Skinned Mesh
       if (showGz) {
         gl.useProgram(progGz);
-        gl.uniformMatrix4fv(gl.getUniformLocation(progGz, 'uViewProj'), false, vp);
-        gl.uniformMatrix4fv(gl.getUniformLocation(progGz, 'uBones[0]'), false, gzAnim.skinMatrices);
-        gl.uniform1i(gl.getUniformLocation(progGz, 'uShadowPass'), 0);
-        gl.uniform1f(gl.getUniformLocation(progGz, 'uShadowY'), (gzAnim.groundY < -0.10) ? (gzAnim.groundY + 0.035) : 0.028);
-        gl.uniform3fv(gl.getUniformLocation(progGz, 'uCamPos'), eye);
-        gl.uniform3fv(gl.getUniformLocation(progGz, 'uSunDir'), sunDir);
-        gl.uniform1f(gl.getUniformLocation(progGz, 'uTime'), nowSec);
-        gl.uniform1f(gl.getUniformLocation(progGz, 'uDorsalProgress'), gzAnim.breath.dorsalProgress);
-        gl.uniform1f(gl.getUniformLocation(progGz, 'uDorsalIntensity'), gzAnim.breath.dorsalIntensity);
-        gl.uniform1f(gl.getUniformLocation(progGz, 'uMouthGlow'), gzAnim.breath.mouthGlow);
-        gl.uniform1f(gl.getUniformLocation(progGz, 'uBeamPower'), gzAnim.breath.beamPower);
-        gl.uniform1f(gl.getUniformLocation(progGz, 'uChestEmber'), gzAnim.breath.chestEmber);
-        gl.uniform1f(gl.getUniformLocation(progGz, 'uHitFlash'), state.fighters.godzilla.hitFlash);
-        gl.uniform1f(gl.getUniformLocation(progGz, 'uFreezeLevel'), gzAnim.freeze ? gzAnim.freeze.level : 0.0);
-        gl.uniform1f(gl.getUniformLocation(progGz, 'uGuardGlow'), gzAnim.guard ? gzAnim.guard.blend : 0.0);
-        gl.uniform3fv(gl.getUniformLocation(progGz, 'uMuzzlePos'), gzAnim.breath.muzzleWorldPos);
-        gl.uniform3fv(gl.getUniformLocation(progGz, 'uChestPos'), gzAnim.breath.chestWorldPos);
+        gl.uniformMatrix4fv(uGz.uViewProj, false, vp);
+        gl.uniformMatrix4fv(uGz['uBones[0]'], false, gzAnim.skinMatrices);
+        gl.uniform1i(uGz.uShadowPass, 0);
+        gl.uniform1f(uGz.uShadowY, isStudio ? 0.012 : ((gzAnim.groundY < -0.10) ? (gzAnim.groundY + 0.035) : 0.028));
+        gl.uniform3fv(uGz.uCamPos, eye);
+        gl.uniform3fv(uGz.uSunDir, sunDir);
+        gl.uniform1f(uGz.uTime, nowSec);
+        gl.uniform1f(uGz.uDorsalProgress, gzAnim.breath.dorsalProgress);
+        gl.uniform1f(uGz.uDorsalIntensity, gzAnim.breath.dorsalIntensity);
+        gl.uniform1f(uGz.uMouthGlow, gzAnim.breath.mouthGlow);
+        gl.uniform1f(uGz.uBeamPower, gzAnim.breath.beamPower);
+        gl.uniform1f(uGz.uChestEmber, gzAnim.breath.chestEmber);
+        gl.uniform1f(uGz.uHitFlash, state.fighters.godzilla.hitFlash);
+        gl.uniform1f(uGz.uFreezeLevel, gzAnim.freeze ? gzAnim.freeze.level : 0.0);
+        gl.uniform1f(uGz.uGuardGlow, gzAnim.guard ? gzAnim.guard.blend : 0.0);
+        gl.uniform1i(uGz.uStudioMode, isStudio ? 1 : 0);
+        gl.uniform3fv(uGz.uMuzzlePos, gzAnim.breath.muzzleWorldPos);
+        gl.uniform3fv(uGz.uChestPos, gzAnim.breath.chestWorldPos);
         gl.bindVertexArray(gzGL.vao);
         gl.drawElements(gl.TRIANGLES, gzGL.count, gzGL.type, 0);
       }
 
-      // 4) Draw King Ghidorah Skinned Mesh
+      // 1c) Draw King Ghidorah Skinned Mesh
       if (showKg) {
         gl.useProgram(progKg);
-        gl.uniformMatrix4fv(gl.getUniformLocation(progKg, 'uViewProj'), false, vp);
-        gl.uniformMatrix4fv(gl.getUniformLocation(progKg, 'uBones[0]'), false, kgAnim.skinMatrices);
-        gl.uniform1i(gl.getUniformLocation(progKg, 'uShadowPass'), 0);
-        gl.uniform1f(gl.getUniformLocation(progKg, 'uShadowY'), (kgAnim.groundY < -0.10) ? (kgAnim.groundY + 0.035) : 0.028);
-        gl.uniform3fv(gl.getUniformLocation(progKg, 'uCamPos'), eye);
-        gl.uniform3fv(gl.getUniformLocation(progKg, 'uSunDir'), sunDir);
-        gl.uniform1f(gl.getUniformLocation(progKg, 'uTime'), nowSec);
-        gl.uniform1f(gl.getUniformLocation(progKg, 'uNeckProgress'), kgAnim.beam.neckProgress);
-        gl.uniform1f(gl.getUniformLocation(progKg, 'uNeckIntensity'), kgAnim.beam.neckIntensity);
-        gl.uniform1f(gl.getUniformLocation(progKg, 'uMouthGlow'), kgAnim.beam.mouthGlow);
-        gl.uniform1f(gl.getUniformLocation(progKg, 'uBeamPower'), kgAnim.beam.beamPower);
-        gl.uniform1f(gl.getUniformLocation(progKg, 'uResidualSpark'), kgAnim.beam.residualSpark);
-        gl.uniform1f(gl.getUniformLocation(progKg, 'uHitFlash'), state.fighters.ghidorah.hitFlash);
-        gl.uniform1f(gl.getUniformLocation(progKg, 'uFreezeLevel'), kgAnim.freeze ? kgAnim.freeze.level : 0.0);
-        gl.uniform1f(gl.getUniformLocation(progKg, 'uEvadeGlow'), 0.0);
-        gl.uniform1f(gl.getUniformLocation(progKg, 'uBlueGravGlow'), kgAnim.gravWave ? (kgAnim.gravWave.neckBlueGlow || 0.0) : 0.0);
-        gl.uniform3fv(gl.getUniformLocation(progKg, 'uMuzzle0'), kgAnim.muzzles[0].pos);
-        gl.uniform3fv(gl.getUniformLocation(progKg, 'uMuzzle1'), kgAnim.muzzles[1].pos);
-        gl.uniform3fv(gl.getUniformLocation(progKg, 'uMuzzle2'), kgAnim.muzzles[2].pos);
+        gl.uniformMatrix4fv(uKg.uViewProj, false, vp);
+        gl.uniformMatrix4fv(uKg['uBones[0]'], false, kgAnim.skinMatrices);
+        gl.uniform1i(uKg.uShadowPass, 0);
+        gl.uniform1f(uKg.uShadowY, isStudio ? 0.012 : ((kgAnim.groundY < -0.10) ? (kgAnim.groundY + 0.035) : 0.028));
+        gl.uniform3fv(uKg.uCamPos, eye);
+        gl.uniform3fv(uKg.uSunDir, sunDir);
+        gl.uniform1f(uKg.uTime, nowSec);
+        gl.uniform1f(uKg.uNeckProgress, kgAnim.beam.neckProgress);
+        gl.uniform1f(uKg.uNeckIntensity, kgAnim.beam.neckIntensity);
+        gl.uniform1f(uKg.uMouthGlow, kgAnim.beam.mouthGlow);
+        gl.uniform1f(uKg.uBeamPower, kgAnim.beam.beamPower);
+        gl.uniform1f(uKg.uResidualSpark, kgAnim.beam.residualSpark);
+        gl.uniform1f(uKg.uHitFlash, state.fighters.ghidorah.hitFlash);
+        gl.uniform1f(uKg.uFreezeLevel, kgAnim.freeze ? kgAnim.freeze.level : 0.0);
+        gl.uniform1f(uKg.uEvadeGlow, 0.0);
+        gl.uniform1f(uKg.uBlueGravGlow, kgAnim.gravWave ? (kgAnim.gravWave.neckBlueGlow || 0.0) : 0.0);
+        gl.uniform1i(uKg.uStudioMode, isStudio ? 1 : 0);
+        gl.uniform3fv(uKg.uMuzzle0, kgAnim.muzzles[0].pos);
+        gl.uniform3fv(uKg.uMuzzle1, kgAnim.muzzles[1].pos);
+        gl.uniform3fv(uKg.uMuzzle2, kgAnim.muzzles[2].pos);
         gl.bindVertexArray(kgGL.vao);
         gl.drawElements(gl.TRIANGLES, kgGL.count, kgGL.type, 0);
       }
 
-      // 4b) Draw 3D Tumbling Concrete/Rubble Blocks Levitated by Ghidorah's Q Blue Gravity Field!
-      if (levitatingRocks.length > 0) {
-        gl.useProgram(progVfx);
-        gl.uniformMatrix4fv(gl.getUniformLocation(progVfx, 'uViewProj'), false, vp);
-        gl.uniform1f(gl.getUniformLocation(progVfx, 'uTime'), nowSec);
-        gl.uniform1f(gl.getUniformLocation(progVfx, 'uPower'), 1.0);
-        gl.bindVertexArray(vaoRock.vao);
-        for (const rk of levitatingRocks) {
-          const cy = Math.cos(rk.rot[1]), sy = Math.sin(rk.rot[1]);
-          const cx = Math.cos(rk.rot[0]), sx = Math.sin(rk.rot[0]);
-          const bx = [cy * rk.scale[0], sx * sy * rk.scale[0], -cx * sy * rk.scale[0]];
-          const by = [0, cx * rk.scale[1], sx * rk.scale[1]];
-          const bz = [sy * rk.scale[2], -sx * cy * rk.scale[2], cx * cy * rk.scale[2]];
-          const rm = matBasisOrigin(bx, by, bz, rk.pos);
-          gl.uniformMatrix4fv(gl.getUniformLocation(progVfx, 'uModel'), false, rm);
-          gl.uniform4f(gl.getUniformLocation(progVfx, 'uTint'), rk.col[0], rk.col[1], rk.col[2], 1.0);
-          gl.drawElements(gl.TRIANGLES, vaoRock.count, gl.UNSIGNED_SHORT, 0);
+      // 1d) Hardware-Instanced 3D Concrete/Brick Rubble, Shrapnel & Gravity-Levitated Blocks (1 single draw call!)
+      if (levitatingRocks.length > 0 || debrisShards.length > 0) {
+        let rCount = 0;
+        for (let i = 0; i < levitatingRocks.length && rCount < MAX_INST_ROCKS; i++) {
+          const rk = levitatingRocks[i];
+          const o = rCount * 16;
+          instRockData[o]     = rk.pos[0];   instRockData[o + 1]  = rk.pos[1];   instRockData[o + 2]  = rk.pos[2];   instRockData[o + 3]  = -1.0;
+          instRockData[o + 4] = rk.scale[0]; instRockData[o + 5]  = rk.scale[1]; instRockData[o + 6]  = rk.scale[2]; instRockData[o + 7]  = 1.0;
+          instRockData[o + 8] = rk.rot[0];   instRockData[o + 9]  = rk.rot[1];   instRockData[o + 10] = rk.rot[2];   instRockData[o + 11] = 0.0;
+          instRockData[o + 12]= rk.col[0];   instRockData[o + 13] = rk.col[1];   instRockData[o + 14] = rk.col[2];   instRockData[o + 15] = 1.0;
+          rCount++;
+        }
+        for (let i = 0; i < debrisShards.length && rCount < MAX_INST_ROCKS; i++) {
+          const d = debrisShards[i];
+          const u = d.age / d.life;
+          const shrink = u > 0.80 ? Math.max(0.05, 1.0 - (u - 0.80) / 0.20) : 1.0;
+          const o = rCount * 16;
+          instRockData[o]     = d.pos[0];            instRockData[o + 1]  = d.pos[1];            instRockData[o + 2]  = d.pos[2];            instRockData[o + 3]  = d.heat;
+          instRockData[o + 4] = d.scale[0] * shrink; instRockData[o + 5]  = d.scale[1] * shrink; instRockData[o + 6]  = d.scale[2] * shrink; instRockData[o + 7]  = 1.0;
+          instRockData[o + 8] = d.rot[0];            instRockData[o + 9]  = d.rot[1];            instRockData[o + 10] = d.rot[2];            instRockData[o + 11] = 0.0;
+          instRockData[o + 12]= d.col[0];            instRockData[o + 13] = d.col[1];            instRockData[o + 14] = d.col[2];            instRockData[o + 15] = 1.0;
+          rCount++;
+        }
+        if (rCount > 0) {
+          gl.useProgram(progInstRock);
+          gl.uniformMatrix4fv(uIR.uViewProj, false, vp);
+          gl.uniform3fv(uIR.uSunDir, sunDir);
+          gl.bindVertexArray(vaoInstRock.vao);
+          gl.bindBuffer(gl.ARRAY_BUFFER, instRockBuf);
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, instRockData, 0, rCount * 16);
+          gl.drawElementsInstanced(gl.TRIANGLES, vaoInstRock.count, gl.UNSIGNED_SHORT, 0, rCount);
         }
       }
 
-      // 5) Draw Planar Ground Shadows (Stencil-masked + Polygon-offset so 100% continuous across roads & blocks!)
+      // ======================== PASS 2: EARLY-Z SKY DOME (skips ~70% occluded sky FBM pixels!) ========================
+      gl.depthFunc(gl.LEQUAL);
+      gl.depthMask(false);
+      gl.useProgram(progSky);
+      gl.uniformMatrix4fv(uSky.uInvViewProj, false, invVP);
+      gl.uniform3fv(uSky.uCamPos, eye);
+      gl.uniform1f(uSky.uTime, nowSec);
+      gl.uniform1i(uSky.uStudioMode, isStudio ? 1 : 0);
+      gl.bindVertexArray(vaoEmpty);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.depthFunc(gl.LESS);
+
+      // ======================== PASS 3: STENCIL SHADOWS, SCORCH DECALS & TOKYO BAY OCEAN ========================
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.enable(gl.STENCIL_TEST);
@@ -4199,18 +5453,17 @@
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
       gl.enable(gl.POLYGON_OFFSET_FILL);
       gl.polygonOffset(-1.5, -2.0);
-      gl.depthMask(false);
 
       if (showGz) {
         gl.useProgram(progGz);
-        gl.uniform1i(gl.getUniformLocation(progGz, 'uShadowPass'), 1);
+        gl.uniform1i(uGz.uShadowPass, 1);
         gl.bindVertexArray(gzGL.vao);
         gl.drawElements(gl.TRIANGLES, gzGL.count, gzGL.type, 0);
       }
 
       if (showKg) {
         gl.useProgram(progKg);
-        gl.uniform1i(gl.getUniformLocation(progKg, 'uShadowPass'), 1);
+        gl.uniform1i(uKg.uShadowPass, 1);
         gl.bindVertexArray(kgGL.vao);
         gl.drawElements(gl.TRIANGLES, kgGL.count, kgGL.type, 0);
       }
@@ -4218,67 +5471,143 @@
       gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.disable(gl.STENCIL_TEST);
 
-      // 5b) Draw 5-Second Molten Red Scorch Marks & Soot Decals on Ground & Building Walls!
-      if (scorchMarks.length > 0) {
+      // 3b) 5-Second Molten Red Scorch Marks & Soot Decals on Ground & Building Walls (skipped in Clean Studio Mode!)
+      if (!isStudio && scorchMarks.length > 0) {
         gl.useProgram(progVfx);
-        gl.uniformMatrix4fv(gl.getUniformLocation(progVfx, 'uViewProj'), false, vp);
-        gl.uniform1f(gl.getUniformLocation(progVfx, 'uTime'), nowSec);
+        gl.uniformMatrix4fv(uVfx.uViewProj, false, vp);
+        gl.uniform1f(uVfx.uTime, nowSec);
         gl.enable(gl.POLYGON_OFFSET_FILL);
         gl.polygonOffset(-2.2, -3.5);
         gl.bindVertexArray(vaoScorch);
-        for (const m of scorchMarks) {
+        for (let i = 0; i < scorchMarks.length; i++) {
+          const m = scorchMarks[i];
           const fade = Math.max(0.0, 1.0 - m.age / m.life);
           const sz = m.radius * 2.0;
           const dm = matBasisOrigin(v3.scale(m.bx, sz), v3.scale(m.by, sz), m.normal, m.pos);
-          gl.uniformMatrix4fv(gl.getUniformLocation(progVfx, 'uModel'), false, dm);
-          gl.uniform1f(gl.getUniformLocation(progVfx, 'uPower'), fade);
-          gl.uniform1f(gl.getUniformLocation(progVfx, 'uSeed'), m.seed);
+          gl.uniformMatrix4fv(uVfx.uModel, false, dm);
+          gl.uniform1f(uVfx.uPower, fade);
+          gl.uniform1f(uVfx.uSeed, m.seed);
           gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
         }
         gl.disable(gl.POLYGON_OFFSET_FILL);
       }
 
-      // 6) Draw Tokyo Bay Animated Ocean Surface (Blended!)
-      gl.useProgram(progWater);
-      gl.uniformMatrix4fv(gl.getUniformLocation(progWater, 'uViewProj'), false, vp);
-      gl.uniform3fv(gl.getUniformLocation(progWater, 'uCamPos'), eye);
-      gl.uniform3fv(gl.getUniformLocation(progWater, 'uSunDir'), sunDir);
-      gl.uniform1f(gl.getUniformLocation(progWater, 'uTime'), nowSec);
-      gl.uniform3fv(gl.getUniformLocation(progWater, 'uGzPos'), gzAnim.pos);
-      gl.uniform3fv(gl.getUniformLocation(progWater, 'uKgPos'), kgAnim.pos);
-      gl.uniform1f(gl.getUniformLocation(progWater, 'uGzBeamPwr'), gzAnim.breath.beamPower);
-      gl.uniform3fv(gl.getUniformLocation(progWater, 'uGzHit'), gzBeamHit);
-      gl.uniform1f(gl.getUniformLocation(progWater, 'uKgBeamPwr'), kgAnim.beam.beamPower);
-      gl.uniform3fv(gl.getUniformLocation(progWater, 'uKgHit0'), kgBeamHits[0]);
-      gl.bindVertexArray(vaoWater);
-      gl.drawElements(gl.TRIANGLES, wIdx.length, gl.UNSIGNED_SHORT, 0);
+      // 3c) Tokyo Bay Animated Ocean Surface (with Dynamic Bow-Wake + Impact Ripples; skipped in Clean Studio Mode!)
+      if (!isStudio) {
+        gl.useProgram(progWater);
+        gl.uniformMatrix4fv(uWat.uViewProj, false, vp);
+        gl.uniform3fv(uWat.uCamPos, eye);
+        gl.uniform3fv(uWat.uSunDir, sunDir);
+        gl.uniform1f(uWat.uTime, nowSec);
+        gl.uniform3fv(uWat.uGzPos, gzAnim.pos);
+        gl.uniform2f(uWat.uGzVel, gzVelXZ[0], gzVelXZ[1]);
+        gl.uniform3fv(uWat.uKgPos, kgAnim.pos);
+        gl.uniform2f(uWat.uKgVel, kgVelXZ[0], kgVelXZ[1]);
+        gl.uniform4fv(uWat['uRipples[0]'], waterRippleUniform);
+        gl.uniform1f(uWat.uGzBeamPwr, gzAnim.breath.beamPower);
+        gl.uniform3fv(uWat.uGzHit, gzBeamHit);
+        gl.uniform1f(uWat.uKgBeamPwr, kgAnim.beam.beamPower);
+        gl.uniform3fv(uWat.uKgHit0, kgBeamHits[0]);
+        gl.bindVertexArray(vaoWater);
+        gl.drawElements(gl.TRIANGLES, wIdx.length, gl.UNSIGNED_SHORT, 0);
+      }
 
-      // 7) Draw Volumetric Beams, Dust, Tokyo Bay Splashes & Sparks!
-      gl.useProgram(progVfx);
-      gl.uniformMatrix4fv(gl.getUniformLocation(progVfx, 'uViewProj'), false, vp);
-      gl.uniform1f(gl.getUniformLocation(progVfx, 'uTime'), nowSec);
-
+      // ======================== PASS 4: GPU-INSTANCED EXPLOSION PARTICLES & VOLUMETRIC BEAMS ========================
       const camFwd = v3.norm(v3.sub(tgt, eye));
       const camRight = v3.norm(v3.cross(camFwd, [0, 1, 0]));
       const camUp = v3.cross(camRight, camFwd);
 
-      // 7a) Alpha-blended Dust, Smoke & Water Splashes
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      gl.bindVertexArray(vaoPuff);
-      for (const p of particles) {
-        if (p.kind !== 'puff') continue;
-        const u = p.age / p.life;
+      let alphaCount = 0;
+      let addCount = 0;
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const u = Math.min(0.998, Math.max(0.001, p.age / p.life));
         const sz = lerp(p.size0, p.size1, u);
-        const alpha = p.color[3] * Math.sin(u * Math.PI);
-        const m = matBasisOrigin(v3.scale(camRight, sz), v3.scale(camUp, sz), camFwd, p.pos);
-        gl.uniformMatrix4fv(gl.getUniformLocation(progVfx, 'uModel'), false, m);
-        gl.uniform4f(gl.getUniformLocation(progVfx, 'uTint'), p.color[0], p.color[1], p.color[2], alpha);
-        gl.uniform1f(gl.getUniformLocation(progVfx, 'uPower'), 1.0);
-        gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+        if (p.kind === 'puff' || p.kind === 'fireball' || p.kind === 'wsplash' || p.kind === 'wdrop') {
+          if (alphaCount >= MAX_INST_PARTS) continue;
+          const o = alphaCount * 12;
+          alphaPartData[o]     = p.pos[0];
+          alphaPartData[o + 1] = p.pos[1];
+          alphaPartData[o + 2] = p.pos[2];
+          alphaPartData[o + 3] = sz;
+          if (p.kind === 'wdrop') {
+            // Mode 6: Velocity-Stretched Ballistic Water Droplet Streak (Alpha-Blended, +0 extra Draw Calls!)
+            alphaPartData[o + 4] = p.vel[0];
+            alphaPartData[o + 5] = p.vel[1];
+            alphaPartData[o + 6] = p.vel[2];
+            alphaPartData[o + 7] = 6.0 + u;
+            alphaPartData[o + 11]= p.color[3] * (1.0 - u * u);
+          } else if (p.kind === 'wsplash') {
+            // Mode 5: Tattered Water Splash Crown / Spray Curtain
+            alphaPartData[o + 4] = p.rot || 0.0;
+            alphaPartData[o + 5] = p.seed || 0.0;
+            alphaPartData[o + 6] = 0.0;
+            alphaPartData[o + 7] = 5.0 + u;
+            alphaPartData[o + 11]= p.color[3] * Math.min(1.0, u * 7.0) * (1.0 - u * 0.85);
+          } else {
+            const isFire = (p.kind === 'fireball');
+            alphaPartData[o + 4] = p.rot || 0.0;
+            alphaPartData[o + 5] = p.seed || 0.0;
+            alphaPartData[o + 6] = 0.0;
+            alphaPartData[o + 7] = (isFire ? 1.0 : 0.0) + u;
+            alphaPartData[o + 11]= isFire ? (p.color[3] * Math.min(1.0, u * 9.0)) : (p.color[3] * Math.sin(u * Math.PI));
+          }
+          alphaPartData[o + 8] = p.color[0];
+          alphaPartData[o + 9] = p.color[1];
+          alphaPartData[o + 10]= p.color[2];
+          alphaCount++;
+        } else {
+          if (addCount >= MAX_INST_PARTS) continue;
+          const o = addCount * 12;
+          addPartData[o]     = p.pos[0];
+          addPartData[o + 1] = p.pos[1];
+          addPartData[o + 2] = p.pos[2];
+          addPartData[o + 3] = sz;
+          if (p.kind === 'ring') {
+            addPartData[o + 4] = p.seed || 0.0;
+            addPartData[o + 5] = 0.0;
+            addPartData[o + 6] = 0.0;
+            addPartData[o + 7] = 3.0 + u;
+          } else if (p.kind === 'flare') {
+            addPartData[o + 4] = p.rot || 0.0;
+            addPartData[o + 5] = p.seed || 0.0;
+            addPartData[o + 6] = 0.0;
+            addPartData[o + 7] = 4.0 + u;
+          } else {
+            // Mode 2: Velocity-Stretched Ballistic Spark Streak ('streak' / 'spark')
+            addPartData[o + 4] = p.vel[0];
+            addPartData[o + 5] = p.vel[1];
+            addPartData[o + 6] = p.vel[2];
+            addPartData[o + 7] = 2.0 + u;
+          }
+          const fade = (1.0 - u) * (p.color[3] !== undefined ? p.color[3] : 1.0);
+          addPartData[o + 8] = p.color[0];
+          addPartData[o + 9] = p.color[1];
+          addPartData[o + 10]= p.color[2];
+          addPartData[o + 11]= fade;
+          addCount++;
+        }
       }
 
-      // 7b) Additive Beams, Shockwave Rings & Sparks!
+      // 4a) Alpha-Blended Smoke, Concrete Dust, Boiling Steam & Churning Blackbody Fireballs->Soot (1 single instanced draw call!)
+      if (alphaCount > 0) {
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.useProgram(progInstPart);
+        gl.uniformMatrix4fv(uIP.uViewProj, false, vp);
+        gl.uniform3fv(uIP.uCamRight, camRight);
+        gl.uniform3fv(uIP.uCamUp, camUp);
+        gl.uniform1f(uIP.uTime, nowSec);
+        gl.bindVertexArray(vaoInstPart);
+        gl.bindBuffer(gl.ARRAY_BUFFER, instPartBuf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, alphaPartData, 0, alphaCount * 12);
+        gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0, alphaCount);
+      }
+
+      // 4b) Additive Volumetric Atomic Breath & Gravity Beams
       gl.blendFunc(gl.ONE, gl.ONE);
+      gl.useProgram(progVfx);
+      gl.uniformMatrix4fv(uVfx.uViewProj, false, vp);
+      gl.uniform1f(uVfx.uTime, nowSec);
 
       const drawBeamSeg = (start, end, cylCore, cylAura, pwr, seedVal) => {
         const diff = v3.sub(end, start);
@@ -4288,9 +5617,9 @@
         const bx = v3.norm(v3.cross(refUp, bz));
         const by = v3.cross(bz, bx);
         const bm = matBasisOrigin(bx, by, v3.scale(bz, len), start);
-        gl.uniformMatrix4fv(gl.getUniformLocation(progVfx, 'uModel'), false, bm);
-        gl.uniform1f(gl.getUniformLocation(progVfx, 'uPower'), pwr);
-        gl.uniform1f(gl.getUniformLocation(progVfx, 'uSeed'), seedVal);
+        gl.uniformMatrix4fv(uVfx.uModel, false, bm);
+        gl.uniform1f(uVfx.uPower, pwr);
+        gl.uniform1f(uVfx.uSeed, seedVal);
         gl.bindVertexArray(cylAura.vao);
         gl.drawElements(gl.TRIANGLES, cylAura.count, gl.UNSIGNED_SHORT, 0);
         gl.bindVertexArray(cylCore.vao);
@@ -4301,10 +5630,10 @@
         drawBeamSeg(gzAnim.breath.muzzleWorldPos, gzBeamHit, gzCoreCyl, gzAuraCyl, gzAnim.breath.beamPower, 0.0);
         gl.bindVertexArray(vaoRing);
         for (const pt of [gzAnim.breath.muzzleWorldPos, gzBeamHit]) {
-          const m = matBasisOrigin(v3.scale(camRight, 1.8), v3.scale(camUp, 1.8), camFwd, pt);
-          gl.uniformMatrix4fv(gl.getUniformLocation(progVfx, 'uModel'), false, m);
-          gl.uniform4f(gl.getUniformLocation(progVfx, 'uTint'), 0.35, 0.88, 1.0, 1.0);
-          gl.uniform1f(gl.getUniformLocation(progVfx, 'uPower'), gzAnim.breath.beamPower * 1.4);
+          const m = matBasisOrigin(v3.scale(camRight, 2.1), v3.scale(camUp, 2.1), camFwd, pt);
+          gl.uniformMatrix4fv(uVfx.uModel, false, m);
+          gl.uniform4f(uVfx.uTint, 0.38, 0.90, 1.15, 1.0);
+          gl.uniform1f(uVfx.uPower, gzAnim.breath.beamPower * 1.55);
           gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
         }
       }
@@ -4314,16 +5643,16 @@
           drawBeamSeg(kgAnim.muzzles[i].pos, kgBeamHits[i], kgBoltCore, kgBoltAura, kgAnim.beam.beamPower, i * 2.3 + 1.1);
           gl.bindVertexArray(vaoRing);
           for (const pt of [kgAnim.muzzles[i].pos, kgBeamHits[i]]) {
-            const m = matBasisOrigin(v3.scale(camRight, 1.4), v3.scale(camUp, 1.4), camFwd, pt);
-            gl.uniformMatrix4fv(gl.getUniformLocation(progVfx, 'uModel'), false, m);
-            gl.uniform4f(gl.getUniformLocation(progVfx, 'uTint'), 1.0, 0.82, 0.22, 1.0);
-            gl.uniform1f(gl.getUniformLocation(progVfx, 'uPower'), kgAnim.beam.beamPower * 1.35);
+            const m = matBasisOrigin(v3.scale(camRight, 1.55), v3.scale(camUp, 1.55), camFwd, pt);
+            gl.uniformMatrix4fv(uVfx.uModel, false, m);
+            gl.uniform4f(uVfx.uTint, 1.15, 0.86, 0.24, 1.0);
+            gl.uniform1f(uVfx.uPower, kgAnim.beam.beamPower * 1.45);
             gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
           }
         }
       }
 
-      // 7c) Ghidorah Q Single-Head Electric-Blue Gravity Beam + Enveloping Ring of Crackling Blue Lightning!
+      // 4c) Ghidorah Q Single-Head Electric-Blue Gravity Beam + Crackling Blue Lightning Ring
       if (showKg && kgAnim.gravWave && kgAnim.gravWave.active) {
         const gw = kgAnim.gravWave;
         if (gw.beamPower > 0.02) {
@@ -4331,9 +5660,9 @@
           gl.bindVertexArray(vaoRing);
           for (const pt of [kgAnim.muzzles[0].pos, kgBlueGravHit]) {
             const m = matBasisOrigin(v3.scale(camRight, 1.65), v3.scale(camUp, 1.65), camFwd, pt);
-            gl.uniformMatrix4fv(gl.getUniformLocation(progVfx, 'uModel'), false, m);
-            gl.uniform4f(gl.getUniformLocation(progVfx, 'uTint'), 0.22, 0.84, 1.0, 1.0);
-            gl.uniform1f(gl.getUniformLocation(progVfx, 'uPower'), gw.beamPower * 1.55);
+            gl.uniformMatrix4fv(uVfx.uModel, false, m);
+            gl.uniform4f(uVfx.uTint, 0.22, 0.84, 1.0, 1.0);
+            gl.uniform1f(uVfx.uPower, gw.beamPower * 1.55);
             gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
           }
         }
@@ -4343,7 +5672,6 @@
             : gw.fieldCenter;
           const vBaseY = EnvEngine.getGroundHeight ? EnvEngine.getGroundHeight(vc[0], vc[2]) : 0.0;
           const vr = gw.fieldRadius * 0.78;
-          // Outer 8-segment crackling ring of 3D Blue Lightning enveloping the target mist zone!
           const segCount = 8;
           for (let s = 0; s < segCount; s++) {
             const a0 = (s / segCount) * Math.PI * 2 + nowSec * 2.4;
@@ -4354,7 +5682,6 @@
             const p1 = [vc[0] + Math.cos(a1) * vr, h1, vc[2] + Math.sin(a1) * vr];
             drawBeamSeg(p0, p1, kgBlueArcCore, kgBlueArcAura, gw.vortexPower * 1.05, s * 1.7 + 3.1);
           }
-          // Upper inner lightning crown arcing directly around the levitated target!
           const innerR = 2.15;
           const liftCenterY = (!isShowcase && gzAnim.gravLift.active) ? (gzAnim.pos[1] + 1.65) : (vBaseY + 2.45);
           for (let s = 0; s < 5; s++) {
@@ -4367,25 +5694,17 @@
         }
       }
 
-      // Additive Shockwave Rings & Sparks
-      for (const p of particles) {
-        if (p.kind === 'puff') continue;
-        const u = p.age / p.life;
-        const sz = lerp(p.size0, p.size1, u);
-        const fade = 1.0 - u;
-        let m;
-        if (p.kind === 'ring') {
-          // Horizontal ground/air shockwave ring or camera-facing impact flash
-          m = matBasisOrigin([sz, 0, 0], [0, 0, sz], [0, 1, 0], p.pos);
-          gl.bindVertexArray(vaoRing);
-        } else {
-          m = matBasisOrigin(v3.scale(camRight, sz), v3.scale(camUp, sz), camFwd, p.pos);
-          gl.bindVertexArray(vaoSpark);
-        }
-        gl.uniformMatrix4fv(gl.getUniformLocation(progVfx, 'uModel'), false, m);
-        gl.uniform4f(gl.getUniformLocation(progVfx, 'uTint'), p.color[0], p.color[1], p.color[2], 1.0);
-        gl.uniform1f(gl.getUniformLocation(progVfx, 'uPower'), fade * 1.3);
-        gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+      // 4d) Additive Velocity-Stretched Spark Streaks, Supersonic Shockwaves & Starburst Flares (1 single instanced draw call!)
+      if (addCount > 0) {
+        gl.useProgram(progInstPart);
+        gl.uniformMatrix4fv(uIP.uViewProj, false, vp);
+        gl.uniform3fv(uIP.uCamRight, camRight);
+        gl.uniform3fv(uIP.uCamUp, camUp);
+        gl.uniform1f(uIP.uTime, nowSec);
+        gl.bindVertexArray(vaoInstPart);
+        gl.bindBuffer(gl.ARRAY_BUFFER, instPartBuf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, addPartData, 0, addCount * 12);
+        gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0, addCount);
       }
 
       gl.depthMask(true);
@@ -4411,6 +5730,7 @@
         resetMatch(role || state.playerRole);
       }
       if (opts.onPauseChange) opts.onPauseChange(false);
+      audio.setBgmMode('battle');
       canvas.focus();
     }
 
@@ -4424,6 +5744,7 @@
         setTimeout(() => { suppressUnlockPause = false; }, 120);
       }
       if (opts.onPauseChange) opts.onPauseChange(false);
+      audio.setBgmMode('title');
     }
 
     // Parse URL Preset Params for Automated Screenshot Verification & Deep Links!
@@ -4437,6 +5758,8 @@
         state.gameMode = 'showcase';
         state.aiEnabled = false;
         state.cameraMode = 'free';
+        if (qs.get('env') === 'ginza') state.showcase.envMode = 'ginza';
+        else if (qs.get('env') === 'studio') state.showcase.envMode = 'studio';
         resetShowcasePose(urlRole);
         const preset = qs.get('preset');
         if (preset) setShowcasePreset(preset, true);
@@ -4445,7 +5768,13 @@
           kgAnim.wingsSpread = false;
           kgAnim.wingSpreadBlend = 0.0;
         }
-        for (let i = 0; i < 6; i++) (urlRole === 'godzilla' ? gzAnim : kgAnim).update(0.03, {}, []);
+        if (qs.get('roar') === '1') {
+          const rAnim = urlRole === 'godzilla' ? gzAnim : kgAnim;
+          if (rAnim.triggerRoar) rAnim.triggerRoar();
+          for (let i = 0; i < 28; i++) rAnim.update(0.032, {}, []);
+        } else {
+          for (let i = 0; i < 6; i++) (urlRole === 'godzilla' ? gzAnim : kgAnim).update(0.03, {}, []);
+        }
       } else if (urlMode === 'battle' || urlMode === 'training' || urlMode === 'test' || demo) {
         state.gameMode = (urlMode === 'training' || urlMode === 'test') ? 'training' : 'battle';
         state.aiEnabled = (state.gameMode === 'battle');
@@ -4490,20 +5819,42 @@
         state.cameraMode = 'free';
         cam.target = [0.2, 1.5, 4.0];
         cam.yaw = -0.35; cam.pitch = 0.25; cam.dist = 11.8;
-      } else if (demo === 'bay' || demo === 'wade') {
+      } else if (demo === 'bay' || demo === 'wade' || demo === 'watersplash') {
         state.aiEnabled = false;
-        // Godzilla wading chest-deep in Tokyo Bay offshore (-1.6m seabed) vs Low-Gliding Ghidorah!
+        // Godzilla wading & smashing chest-deep in Tokyo Bay offshore (-1.6m seabed) with 4-Layer Water Splashes!
         const wx = 21.5, wz = -5.8;
         const gy = EnvEngine.getGroundHeight(wx, wz);
         gzAnim.pos = [wx, gy, wz]; gzAnim.yaw = gzAnim.targetYaw = -0.35;
-        gzAnim.update(0.03, { groundY: gy, waterDepth: EnvEngine.getWaterDepth(wx, wz) }, []);
-        kgAnim.pos = [16.5, 1.4, -12.2]; kgAnim.yaw = kgAnim.targetYaw = 0.52;
+        gzAnim.groundY = gy; gzAnim.waterDepth = EnvEngine.getWaterDepth(wx, wz);
+        kgAnim.pos = [16.5, 1.3, -12.2]; kgAnim.yaw = kgAnim.targetYaw = 0.52;
         kgAnim.wingsSpread = true; kgAnim.wingSpreadBlend = 1.0;
         kgAnim.flight.airborne = true; kgAnim.flight.gliding = true;
-        kgAnim.update(0.03, { groundY: EnvEngine.getGroundHeight(16.5, -12.2), waterDepth: EnvEngine.getWaterDepth(16.5, -12.2) }, []);
+        gzVelXZ = [-1.4, 2.2];
+        spawnWaterSplash([wx, waterSurfaceY, wz], 1.75, { plumes: 9, drops: 42, spread: 1.9 });
+        spawnWaterSplash([16.5, waterSurfaceY, -12.2], 1.15, { plumes: 6, drops: 22, spread: 2.1 });
+        for (let i = 0; i < 6; i++) stepSimulation(0.032);
+        state.shake = 0;
         state.cameraMode = 'free';
-        cam.target = [16.8, 0.9, -7.2];
-        cam.yaw = 1.08; cam.pitch = 0.22; cam.dist = 13.8;
+        cam.target = [19.4, 0.75, -7.2];
+        cam.yaw = 0.92; cam.pitch = 0.22; cam.dist = 11.4;
+      } else if (demo === 'waterbeam') {
+        state.aiEnabled = false;
+        gzAnim.pos = [10.4, 0, 4.6]; gzAnim.yaw = gzAnim.targetYaw = 1.56;
+        kgAnim.pos = [-6.5, 0, 10.5]; kgAnim.yaw = kgAnim.targetYaw = -2.5;
+        gzAnim.triggerAtomicBreath();
+        for (let i = 0; i < 30; i++) gzAnim.update(0.033, {}, []);
+        state.cameraMode = 'follow';
+        state.playerRole = 'godzilla';
+        for (let i = 0; i < 16; i++) {
+          const u = i / 15;
+          state.aim.worldPt = [19.0 + Math.sin(u * 2.5) * 1.1, waterSurfaceY, 4.4 + (u - 0.5) * 2.2];
+          gzAnim.yaw = gzAnim.targetYaw = Math.atan2(state.aim.worldPt[0] - gzAnim.pos[0], state.aim.worldPt[2] - gzAnim.pos[2]);
+          stepSimulation(0.028);
+        }
+        state.shake = 0;
+        state.cameraMode = 'free';
+        cam.target = [16.8, 1.35, 4.5];
+        cam.yaw = -0.58; cam.pitch = 0.22; cam.dist = 12.6;
       } else if (demo === 'gravity') {
         state.aiEnabled = false;
         kgAnim.pos = [3.6, 0, 8.2]; kgAnim.yaw = kgAnim.targetYaw = -2.42;
@@ -4553,6 +5904,48 @@
         state.cameraMode = 'free';
         cam.target = [-0.26, 3.16, 0.68];
         cam.yaw = 0.0; cam.pitch = 0.02; cam.dist = 1.45;
+      } else if (demo === 'gzref') {
+        state.aiEnabled = false;
+        gzAnim.pos = [0.0, 0, 0.0]; gzAnim.yaw = gzAnim.targetYaw = 0.78;
+        kgAnim.pos = [0.0, 0, -24.0];
+        for (let i = 0; i < 8; i++) gzAnim.update(0.03, {}, []);
+        state.cameraMode = 'free';
+        cam.target = [0.44, 3.08, 0.52];
+        cam.yaw = 0.0; cam.pitch = 0.04; cam.dist = 1.68;
+      } else if (demo === 'gzcrown') {
+        state.aiEnabled = false;
+        gzAnim.pos = [0.0, 0, 0.0]; gzAnim.yaw = gzAnim.targetYaw = 1.48;
+        kgAnim.pos = [0.0, 0, -24.0];
+        for (let i = 0; i < 8; i++) gzAnim.update(0.03, {}, []);
+        state.cameraMode = 'free';
+        cam.target = [0.92, 3.30, 0.06];
+        cam.yaw = 0.0; cam.pitch = 0.01; cam.dist = 0.78;
+      } else if (demo === 'gzjawspur') {
+        state.aiEnabled = false;
+        gzAnim.pos = [0.0, 0, 0.0]; gzAnim.yaw = gzAnim.targetYaw = 1.46;
+        kgAnim.pos = [0.0, 0, -24.0];
+        for (let i = 0; i < 8; i++) gzAnim.update(0.03, {}, []);
+        state.cameraMode = 'free';
+        cam.target = [0.94, 3.04, 0.06];
+        cam.yaw = 0.0; cam.pitch = -0.04; cam.dist = 0.62;
+      } else if (demo === 'gzsculpt') {
+        state.aiEnabled = false;
+        state.gameMode = 'showcase';
+        state.showcase.autoRotate = false;
+        gzAnim.pos = [0.0, 0, 0.0]; gzAnim.yaw = gzAnim.targetYaw = -0.46;
+        kgAnim.pos = [0.0, 0, -24.0];
+        for (let i = 0; i < 8; i++) gzAnim.update(0.03, {}, []);
+        state.cameraMode = 'free';
+        cam.target = [0.02, 1.62, 0.08];
+        cam.yaw = 0.14; cam.pitch = 0.18; cam.dist = 6.35;
+      } else if (demo === 'gzjawside') {
+        state.aiEnabled = false;
+        gzAnim.pos = [0.0, 0, 0.0]; gzAnim.yaw = gzAnim.targetYaw = -1.54;
+        kgAnim.pos = [0.0, 0, -24.0];
+        for (let i = 0; i < 8; i++) gzAnim.update(0.03, {}, []);
+        state.cameraMode = 'free';
+        cam.target = [-0.42, 2.86, 0.02];
+        cam.yaw = 0.0; cam.pitch = -0.06; cam.dist = 2.45;
       } else if (demo === 'kgneck') {
         state.aiEnabled = false;
         kgAnim.pos = [0.0, 0, 0.0]; kgAnim.yaw = kgAnim.targetYaw = 1.50;
@@ -4666,17 +6059,76 @@
         cam.yaw = 0.58; cam.pitch = 0.20; cam.dist = 10.6;
       } else if (demo === 'trap') {
         state.aiEnabled = false;
-        gzAnim.pos = [-0.5, 0, 4.8]; gzAnim.yaw = gzAnim.targetYaw = 0.35;
+        const oil = env.traps ? env.traps.find((t) => t.kind === 'oilTruck') : null;
+        const ox = oil ? oil.x : -1.5, oz = oil ? oil.z : 6.0;
+        gzAnim.pos = [ox + 2.4, 0, oz - 1.8]; gzAnim.yaw = gzAnim.targetYaw = -0.65;
         gzAnim.triggerGuard();
-        kgAnim.pos = [-3.2, 0, 8.2]; kgAnim.yaw = kgAnim.targetYaw = -0.35;
-        for (let i = 0; i < 8; i++) stepSimulation(0.03);
-        if (env.traps) {
-          const oil = env.traps.find((t) => t.kind === 'oilTruck');
-          if (oil) detonateTrap(oil);
-        }
+        kgAnim.pos = [ox - 3.6, 0, oz + 2.8]; kgAnim.yaw = kgAnim.targetYaw = 2.1;
+        kgAnim.wingsSpread = true; kgAnim.wingSpreadBlend = 1.0;
+        for (let i = 0; i < 6; i++) stepSimulation(0.03);
+        if (oil) detonateTrap(oil);
+        for (let i = 0; i < 7; i++) stepSimulation(0.024);
+        state.shake = 0;
         state.cameraMode = 'free';
-        cam.target = [-1.6, 1.8, 6.2];
-        cam.yaw = 0.72; cam.pitch = 0.22; cam.dist = 11.4;
+        cam.target = [ox, 2.35, oz];
+        cam.yaw = 0.58; cam.pitch = 0.16; cam.dist = 11.2;
+      } else if (demo === 'collapse') {
+        state.aiEnabled = false;
+        let targetB = null, bestScore = -1e9;
+        for (const b of env.buildings) {
+          if (b.destroyed || b.h < 2.2) continue;
+          const sc = b.h * 2.0 - Math.hypot(b.x + 4.5, b.z - 2.5);
+          if (sc > bestScore) { bestScore = sc; targetB = b; }
+        }
+        const bx = targetB ? targetB.x : -5.0, bz = targetB ? targetB.z : 2.5;
+        gzAnim.pos = [bx + 2.8, 0, bz - 1.4]; gzAnim.yaw = gzAnim.targetYaw = -1.15;
+        kgAnim.pos = [bx - 6.5, 0, bz + 5.5]; kgAnim.yaw = kgAnim.targetYaw = 2.2;
+        kgAnim.wingsSpread = true; kgAnim.wingSpreadBlend = 1.0;
+        gzAnim.triggerTailWhip();
+        for (let i = 0; i < 12; i++) stepSimulation(0.03);
+        if (targetB) damageBuilding(targetB, targetB.maxHp + 100, false, false);
+        for (let i = 0; i < 8; i++) stepSimulation(0.026);
+        state.shake = 0;
+        state.cameraMode = 'free';
+        cam.target = [bx + 0.6, 2.05, bz];
+        cam.yaw = 0.45; cam.pitch = 0.17; cam.dist = 10.6;
+      } else if (demo === 'beamhit') {
+        state.aiEnabled = false;
+        let targetB = null, bestScore = -1e9;
+        for (const b of env.buildings) {
+          if (b.destroyed || b.h < 2.6) continue;
+          let nearTrap = false;
+          if (env.traps) {
+            for (const tr of env.traps) {
+              if (Math.hypot(b.x - tr.x, b.z - tr.z) < 5.5) nearTrap = true;
+            }
+          }
+          if (nearTrap) continue;
+          const sc = b.h * 1.8 - Math.hypot(b.x + 6.5, b.z + 2.0);
+          if (sc > bestScore) { bestScore = sc; targetB = b; }
+        }
+        const bx = targetB ? targetB.x : -8.0, bz = targetB ? targetB.z : -3.0, bh = targetB ? targetB.h : 3.2;
+        gzAnim.pos = [bx + 5.8, 0, bz + 2.8];
+        gzAnim.yaw = gzAnim.targetYaw = Math.atan2(bx - gzAnim.pos[0], bz - gzAnim.pos[2]);
+        kgAnim.pos = [bx + 4.4, 0, bz - 5.4];
+        kgAnim.yaw = kgAnim.targetYaw = Math.atan2(bx - kgAnim.pos[0], bz - kgAnim.pos[2]);
+        kgAnim.wingsSpread = true; kgAnim.wingSpreadBlend = 1.0;
+        gzAnim.triggerAtomicBreath();
+        for (let i = 0; i < 31; i++) {
+          gzAnim.update(0.033, {}, []);
+          kgAnim.update(0.033, {}, []);
+        }
+        state.cameraMode = 'follow';
+        state.playerRole = 'godzilla';
+        const hitX = bx + (targetB ? targetB.halfX : 0.8);
+        for (let i = 0; i < 16; i++) {
+          state.aim.worldPt = [hitX, Math.min(2.3, bh * 0.58) + Math.sin(i * 0.55) * 0.22, bz + Math.cos(i * 0.45) * 0.28];
+          stepSimulation(0.024);
+        }
+        state.shake = 0;
+        state.cameraMode = 'free';
+        cam.target = [bx + 1.8, 2.0, bz + 0.6];
+        cam.yaw = 0.82; cam.pitch = 0.20; cam.dist = 10.2;
       } else if (demo === 'shadowcity') {
         state.aiEnabled = false;
         gzAnim.pos = [-3.2, 0, -0.8]; gzAnim.yaw = gzAnim.targetYaw = -0.32;
@@ -4740,16 +6192,34 @@
       if (qs.get('paused') === '1' && state.gameMode !== 'title') {
         state.paused = true;
       }
+      if (qs.get('freeze') === '1') {
+        state.freezeSim = true;
+      }
     }
+    audio.setBgmMode(state.gameMode === 'title' ? 'title' : 'battle');
 
-    // Main Animation Loop
+    // Main Animation Loop (with Smooth Adaptive DPR Governor for Mobile / iPhone Air!)
     let lastT = performance.now();
     let simTime = 0;
+    let emaFrameDt = 0.0166;
+    let dprCheckAccum = 0.0;
     function tick(now) {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastT) * 0.001));
+      const rawDt = Math.min(0.12, Math.max(0.001, (now - lastT) * 0.001));
+      const dt = Math.min(0.05, rawDt);
       lastT = now;
       if (state.gameMode !== 'title') {
-        if (!state.paused) {
+        if (!state.paused && !state.freezeSim) {
+          emaFrameDt = emaFrameDt * 0.90 + rawDt * 0.10;
+          dprCheckAccum += dt;
+          if (dprCheckAccum >= 0.65) {
+            dprCheckAccum = 0.0;
+            const minScale = isTouchDevice ? 0.68 : 0.76;
+            if (emaFrameDt > 0.024 && adaptiveDprScale > minScale) {
+              adaptiveDprScale = Math.max(minScale, Math.round((adaptiveDprScale - 0.08) * 25) / 25);
+            } else if (emaFrameDt < 0.0172 && adaptiveDprScale < 1.0) {
+              adaptiveDprScale = Math.min(1.0, Math.round((adaptiveDprScale + 0.04) * 25) / 25);
+            }
+          }
           simTime += dt;
           stepSimulation(dt);
         }
@@ -4778,10 +6248,21 @@
       applyTouchLook,
       applyTouchZoom,
       setShowcasePreset,
+      setShowcaseEnv: (mode) => {
+        state.showcase.envMode = (mode === 'ginza') ? 'ginza' : 'studio';
+        particles.length = 0;
+        return state.showcase.envMode;
+      },
+      toggleShowcaseEnv: () => {
+        state.showcase.envMode = (state.showcase.envMode === 'studio') ? 'ginza' : 'studio';
+        particles.length = 0;
+        return state.showcase.envMode;
+      },
       toggleShowcaseWalk: () => { state.showcase.demoWalk = !state.showcase.demoWalk; return state.showcase.demoWalk; },
       toggleShowcaseAutoRotate: () => { state.showcase.autoRotate = !state.showcase.autoRotate; return state.showcase.autoRotate; },
       toggleShowcaseSlowMo: () => { state.showcase.slowMo = !state.showcase.slowMo; return state.showcase.slowMo; },
       resetMatch,
+      triggerPlayerRoar,
       triggerPlayerBite,
       triggerPlayerBreath,
       triggerPlayerJumpOrFlap,

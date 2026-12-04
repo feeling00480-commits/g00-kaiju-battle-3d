@@ -1585,6 +1585,7 @@
         cooldown: 14.0
       };
       this.freeze = { active: false, timer: 0, duration: 2.0, immuneTimer: 0, dmgAccum: 0, level: 0 };
+      this.roar = { active: false, timer: 0, duration: 2.65 };
 
 
       this.arenaLimit = 36;
@@ -1596,6 +1597,21 @@
       this.wingsSpread = !this.wingsSpread;
       if (!this.wingsSpread) this.flight.gliding = false;
       return this.wingsSpread;
+    }
+
+    triggerRoar() {
+      if (this.down.active || this.freeze.active) return false;
+      this.bite.active = false;
+      this.evade.active = false;
+      this.gravWave.active = false;
+      this.gravWave.phase = 'idle';
+      if (this.beam.state === 'charging' || this.beam.state === 'cooling') {
+        this.beam.state = 'idle';
+        this.beam.timer = 0;
+      }
+      this.roar.active = true;
+      this.roar.timer = 0;
+      return true;
     }
 
     triggerGravityBeams() {
@@ -2212,10 +2228,24 @@
       const beamWingFlare = this.beam.state === 'charging'
         ? smoothstep(0.05, 0.85, this.beam.timer / this.beam.chargeDuration)
         : this.beam.state === 'firing' ? 1.0 : this.beam.state === 'cooling' ? (1.0 - this.beam.timer / this.beam.coolDuration) * 0.7 : 0.0;
+      // Update Skyward Alpha Roar state (2.65s: Colossal wing flare + 3 necks arching skyward in Triad Alpha Call!)
+      let roarPrep = 0, roarPeak = 0;
+      if (this.roar.active) {
+        this.roar.timer += dt;
+        const rt = this.roar.timer;
+        if (rt >= this.roar.duration || this.down.active || this.freeze.active) {
+          this.roar.active = false;
+          this.roar.timer = 0;
+        } else {
+          roarPrep = smoothstep(0.0, 0.24, rt) * (1.0 - smoothstep(0.22, 0.44, rt));
+          roarPeak = smoothstep(0.16, 0.46, rt) * (1.0 - smoothstep(1.98, this.roar.duration, rt));
+        }
+      }
+
       const evadeWingFlare = this.evade.active
         ? smoothstep(0.0, 0.13, this.evade.timer) * (this.wingsSpread ? 1.0 : (1.0 - smoothstep(0.84, 1.16, this.evade.timer)))
         : 0.0;
-      const wantSpread = Math.max(this.wingsSpread ? 1.0 : 0.0, beamWingFlare, evadeWingFlare, db * 0.92);
+      const wantSpread = Math.max(this.wingsSpread ? 1.0 : 0.0, beamWingFlare, evadeWingFlare, roarPeak, db * 0.92);
       this.wingSpreadBlend = lerp(this.wingSpreadBlend, wantSpread, 1.0 - Math.exp(-(this.evade.active ? 15.0 : 6.5) * dt));
 
       const ws = this.wingSpreadBlend;
@@ -2251,6 +2281,8 @@
       const pelvisBob = -0.060 * Math.cos(dbl) * sb
                       + 0.018 * breathIdle * (1 - sb * 0.5)
                       + 0.16 * ws * (1.0 - db)
+                      + 0.14 * roarPeak * (1.0 - db)
+                      - 0.08 * roarPrep * (1.0 - db)
                       + flapBodyBob
                       - 0.20 * evCrouch
                       + 0.22 * evEnv * (fl.airborne ? 0.4 : 1.0)
@@ -2270,7 +2302,7 @@
         this.worldMatrices[BONE.ROOT],
         m4.fromTRS(
           [pelvRest[0] + latSway, pelvRest[1] + pelvisBob, pelvRest[2] + 0.16 * ws * (1.0 - db) + biteBodyZ - 0.12 * evEnv],
-          (-0.22 * ws + biteBodyPitch + flapBodyPitch + 0.08 * evEnv + 0.04 * sb + glidePitch - flinchBack * 0.5) * (1.0 - db) + 0.34 * db,
+          (-0.22 * ws - 0.16 * roarPeak + 0.06 * roarPrep + biteBodyPitch + flapBodyPitch + 0.08 * evEnv + 0.04 * sb + glidePitch - flinchBack * 0.5) * (1.0 - db) + 0.34 * db,
           -0.05 * Math.sin(this.walkPhase) * sb + evadeBodyYaw,
           -0.04 * Math.sin(this.walkPhase) * sb - clamp(this.turnRate * 0.04, -0.08, 0.08) + evadeBodyRoll - 0.16 * db
         ),
@@ -2286,7 +2318,7 @@
       const turnTwist = clamp(this.turnRate * 0.09, -0.18, 0.18) * (1.0 - db);
       setLocalChain(
         BONE.CHEST,
-        (0.025 * breathIdle - 0.10 * ws + biteBodyPitch * 0.7 + flapBodyPitch * 0.6 + 0.08 * this.beam.beamPower - flinchBack * 0.4) * (1.0 - db) + 0.12 * db,
+        (0.025 * breathIdle - 0.10 * ws - 0.14 * roarPeak + biteBodyPitch * 0.7 + flapBodyPitch * 0.6 + 0.08 * this.beam.beamPower - flinchBack * 0.4) * (1.0 - db) + 0.12 * db,
         turnTwist * 0.5 + 0.04 * Math.sin(this.walkPhase) * sb - evLocalSide * 0.18 * evEnv,
         0.02 * Math.sin(this.walkPhase) * sb - evLocalSide * 0.10 * evEnv
       );
@@ -2352,20 +2384,24 @@
           const downPitch = (seg < 2 ? 0.26 : -0.18) * db - flinchBack * 0.14 * (1.0 - db);
           const downYaw = (hs.sideSign === 0 ? 0.10 : hs.sideSign * 0.18) * (seg < 3 ? 1.0 : 0.4) * db;
           const downRoll = (hs.sideSign === 0 ? 0.08 : hs.sideSign * 0.12) * db;
+          // Iconic Alpha Triad Skyward Roar arch (center head tallest skyward, outer heads fan outward & skyward!)
+          const roarNeckPitch = ((seg < 2 ? -0.13 : -0.11) + (hs.sideSign === 0 ? -0.02 : 0.01)) * roarPeak;
+          const roarFanYaw = hs.sideSign * (seg < 3 ? 0.13 : 0.05) * roarPeak;
 
           setLocalChain(
             hs.neck0 + seg,
-            (snakePitch + coilPitch + lungePitch + beamChargeArch + beamFireLock + gwNeckPitch + 0.04 * ws) * (1.0 - db) + downPitch,
-            snakeYaw + spreadFanYaw + turnTwist * 0.32 * beamSteady + lungeInwardYaw + evLocalSide * 0.13 * evEnv + downYaw,
+            (snakePitch + coilPitch + lungePitch + beamChargeArch + beamFireLock + gwNeckPitch + roarNeckPitch + 0.04 * ws) * (1.0 - db) + downPitch,
+            snakeYaw + spreadFanYaw + roarFanYaw + turnTwist * 0.32 * beamSteady + lungeInwardYaw + evLocalSide * 0.13 * evEnv + downYaw,
             ripTwist * u * 0.45 + evLocalSide * 0.06 * evEnv + downRoll,
             lungeStretchZ > 0.001 ? [0, 0, lungeStretchZ] : null
           );
         }
 
         const ap = (this.aimPitch || 0) * (1.0 - db);
-        const headTremor = (this.beam.beamPower + gwFire * 0.8) * Math.sin(this.time * 54.0 + hIdx * 2.0) * 0.014;
-        const headLookYaw = hs.sideSign * (0.10 * beamSteady + (gwSide ? 0.22 : 0)) + Math.sin(ph * 0.7 + 0.9) * 0.09 * beamSteady - hs.sideSign * 0.14 * this.beam.beamPower + ripTwist * 0.75 + evLocalSide * 0.22 * evEnv;
-        const headPitch = (0.08 + 0.08 * ws + headTremor - 0.18 * coilAmt + 0.08 * lungeAmt - 0.06 * this.beam.beamPower - 0.12 * gwCharge + 0.04 * gwFire + 0.30 * gwSlam + ap * (gwCenter ? 0.82 : 0.65)) * (1.0 - db) - 0.20 * db;
+        const roarTremor = roarPeak * Math.sin(this.time * 48.0 + hIdx * 1.9) * 0.024;
+        const headTremor = (this.beam.beamPower + gwFire * 0.8) * Math.sin(this.time * 54.0 + hIdx * 2.0) * 0.014 + roarTremor;
+        const headLookYaw = hs.sideSign * (0.10 * beamSteady + (gwSide ? 0.22 : 0) + 0.16 * roarPeak) + Math.sin(ph * 0.7 + 0.9) * 0.09 * beamSteady - hs.sideSign * 0.14 * this.beam.beamPower + ripTwist * 0.75 + evLocalSide * 0.22 * evEnv;
+        const headPitch = (0.08 + 0.08 * ws + headTremor - 0.18 * coilAmt + 0.08 * lungeAmt - 0.06 * this.beam.beamPower - 0.12 * gwCharge + 0.04 * gwFire + 0.30 * gwSlam - 0.42 * roarPeak + ap * (gwCenter ? 0.82 : 0.65)) * (1.0 - db) - 0.20 * db;
         const headRoll = Math.sin(ph * 0.6) * 0.05 * beamSteady + ripTwist * 0.95 + (hs.sideSign === 0 ? 0.24 : hs.sideSign * 0.32) * db;
 
         setLocalChain(hs.head, headPitch, headLookYaw, headRoll);
@@ -2387,6 +2423,8 @@
           jawAngle = 0.76 + 0.03 * Math.sin(this.time * 42.0 + hIdx);
         } else if (this.bite.active) {
           jawAngle = clamp(0.18 + biteJaw, 0.02, 0.92);
+        } else if (roarPeak > 0.02) {
+          jawAngle = Math.max(jawAngle, (0.88 + 0.04 * Math.sin(this.time * 46.0 + hIdx)) * roarPeak);
         } else if (this.flinch > 0.2 || downReel > 0.2) {
           jawAngle = 0.72;
         } else if (db > 0.5) {
