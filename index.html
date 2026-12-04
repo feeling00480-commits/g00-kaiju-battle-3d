@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#0a0c10" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
-  <link rel="manifest" href="./manifest.json?v=20261204-2" />
+  <link rel="manifest" href="./manifest.json?v=20261204-4" />
   <title>G -0.0 ｜ 1949 焦土銀座與東京灣 怪獸大決戰</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -269,43 +269,91 @@
 
     /* Right-Bottom Semi-Transparent Circular SVG Skill Icon Cluster */
     #skillCluster {
-      position: fixed; right: max(18px, env(safe-area-inset-right, 18px)); bottom: max(20px, env(safe-area-inset-bottom, 20px));
-      width: 214px; height: 196px; pointer-events: none;
+      position: fixed; right: max(16px, env(safe-area-inset-right, 16px)); bottom: max(16px, env(safe-area-inset-bottom, 16px));
+      width: 224px; height: 170px; pointer-events: none;
     }
     .tbtn {
-      position: absolute; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.34);
-      background: radial-gradient(circle at 32% 28%, rgba(255,255,255,0.18), rgba(14,18,26,0.46));
+      position: absolute; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.46);
+      background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.14) 0%, rgba(14, 18, 26, 0.38) 65%, rgba(8, 10, 14, 0.48) 100%);
       backdrop-filter: blur(5px);
-      color: rgba(255,255,255,0.92);
+      color: #ffffff;
       display: flex; align-items: center; justify-content: center;
       pointer-events: auto; touch-action: none; cursor: pointer;
-      box-shadow: 0 4px 14px rgba(0,0,0,0.38), inset 0 0 10px rgba(255,255,255,0.08);
+      box-shadow: inset 0 1px 2px rgba(255,255,255,0.22), 0 4px 14px rgba(0,0,0,0.35);
       transition: transform 0.08s ease, border-color 0.15s ease, opacity 0.15s ease;
     }
-    .tbtn svg { width: 56%; height: 56%; pointer-events: none; filter: drop-shadow(0 1px 4px rgba(0,0,0,0.65)); }
-    .tbtn:active, .tbtn.pressed { transform: scale(0.91); border-color: rgba(255,255,255,0.85); background: rgba(255,255,255,0.26); }
-    .tbtn.on-cd { opacity: 0.42; border-color: rgba(255,255,255,0.16); }
+    .tbtn::after {
+      content: ''; position: absolute; inset: 3.5px; border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.16); pointer-events: none;
+    }
+    .tbtn svg { width: 64%; height: 64%; opacity: 0.92; pointer-events: none; filter: drop-shadow(0 1.5px 4px rgba(0,0,0,0.65)); }
+    .tbtn:active, .tbtn.pressed { transform: scale(0.91); border-color: #ffffff; background: rgba(255,255,255,0.28); }
+    .tbtn.on-cd { opacity: 0.38; border-color: rgba(255,255,255,0.16); }
     .tbtn .cd-num {
       position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
       font-size: 14px; font-weight: 700; color: #ffffff; text-shadow: 0 1px 6px #000;
-      background: rgba(8,10,14,0.45); border-radius: 50%; pointer-events: none;
+      background: rgba(8,10,14,0.42); border-radius: 50%; pointer-events: none;
     }
     .tbtn.on-cd .cd-num { display: flex; }
 
-    /* Fan Positions for Ergonomic Right-Thumb Arc */
-    #tbtnBite   { width: 70px; height: 70px; right: 4px;   bottom: 6px;   border-color: rgba(255,235,190,0.52); }
-    #tbtnBreath { width: 64px; height: 64px; right: 86px;  bottom: 10px;  border-color: rgba(110,224,255,0.62); }
-    #tbtnBreath.role-kg { border-color: rgba(255,214,88,0.68); }
-    #tbtnSkillE { width: 54px; height: 54px; right: 148px; bottom: 56px; }
-    #tbtnSkillQ { width: 54px; height: 54px; right: 102px; bottom: 96px; }
-    #tbtnJump   { width: 52px; height: 52px; right: 36px;  bottom: 92px; }
-    #tbtnForm   { width: 44px; height: 44px; right: 2px;   bottom: 146px; }
-    #tbtnForm.active-form { border-color: rgba(255, 130, 60, 0.88); box-shadow: 0 0 14px rgba(255, 110, 40, 0.45); }
+    /* Ergonomic Layout: Equal-Sized Bite & Breath Side-by-Side at Bottom, 4 Skills Arcing Above (F-Form in Translucent Red!) */
+    #tbtnBite   { width: 64px; height: 64px; right: 14px;  bottom: 8px;   border-color: rgba(255,255,255,0.68); }
+    #tbtnBreath { width: 64px; height: 64px; right: 92px;  bottom: 8px;   border-color: rgba(255,255,255,0.78); box-shadow: inset 0 1px 2px rgba(255,255,255,0.28), 0 0 12px rgba(255,255,255,0.16), 0 4px 14px rgba(0,0,0,0.38); }
+    #tbtnBreath.role-kg { border-color: rgba(255,255,255,0.78); }
+    #tbtnSkillE { width: 50px; height: 50px; right: 162px; bottom: 54px; }
+    #tbtnSkillQ { width: 50px; height: 50px; right: 120px; bottom: 98px; }
+    #tbtnJump   { width: 50px; height: 50px; right: 60px;  bottom: 106px; }
+    #tbtnForm   {
+      width: 48px; height: 48px; right: 2px; bottom: 86px;
+      border-color: rgba(255, 98, 82, 0.80);
+      background: radial-gradient(circle at 35% 28%, rgba(255, 96, 78, 0.30) 0%, rgba(140, 22, 18, 0.42) 65%, rgba(76, 10, 10, 0.52) 100%);
+      box-shadow: inset 0 1px 2px rgba(255, 185, 170, 0.28), 0 0 12px rgba(255, 68, 48, 0.24), 0 4px 12px rgba(0,0,0,0.38);
+    }
+    #tbtnForm.active-form {
+      border-color: rgba(255, 140, 118, 0.96);
+      background: radial-gradient(circle at 35% 28%, rgba(255, 112, 88, 0.48) 0%, rgba(195, 32, 24, 0.56) 100%);
+      box-shadow: inset 0 1px 3px rgba(255, 210, 195, 0.42), 0 0 16px rgba(255, 72, 48, 0.52), 0 4px 14px rgba(0,0,0,0.42);
+    }
 
     /* Upper-Right Soft Lock-On & Fullscreen Icon Pills */
     #touchTopRight {
       position: fixed; right: max(16px, env(safe-area-inset-right, 16px)); top: 82px;
       display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+    }
+    /* Mobile Showcase Mode: hide joystick & lock-on, keep right SVG skill cluster + translucent bottom-left pure-white emblem pills */
+    #touchControls.showcase-touch #joyZone,
+    #touchControls.showcase-touch #touchTopRight { display: none !important; }
+    #mobileShowcasePills {
+      display: none;
+      position: fixed; left: max(14px, env(safe-area-inset-left, 14px)); bottom: max(16px, env(safe-area-inset-bottom, 16px));
+      flex-wrap: wrap; gap: 7px; max-width: 56vw; pointer-events: auto; z-index: 26;
+    }
+    #touchControls.showcase-touch #mobileShowcasePills { display: flex; }
+    .mshow-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 12px 5px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em;
+      background: rgba(12, 15, 22, 0.36);
+      border: 1.2px solid rgba(255, 255, 255, 0.34);
+      box-shadow: inset 0 1px 1px rgba(255,255,255,0.16), 0 3px 10px rgba(0,0,0,0.32);
+      color: rgba(255, 255, 255, 0.94); backdrop-filter: blur(5px); font-family: inherit;
+      cursor: pointer; touch-action: manipulation;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.75);
+    }
+    .mshow-pill .ico-badge {
+      width: 22px; height: 22px; border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.22);
+      flex-shrink: 0;
+    }
+    .mshow-pill svg { width: 15px; height: 15px; display: block; fill: currentColor; }
+    .mshow-pill.active {
+      background: rgba(255, 255, 255, 0.26);
+      border-color: rgba(255, 255, 255, 0.88);
+      box-shadow: inset 0 1px 2px rgba(255,255,255,0.30), 0 0 12px rgba(255,255,255,0.20);
+      color: #ffffff;
+    }
+    .mshow-pill.active .ico-badge {
+      background: rgba(255,255,255,0.22); border-color: rgba(255,255,255,0.52);
     }
     .tbtn-mini {
       position: relative; width: 42px; height: 42px;
@@ -573,6 +621,29 @@
         <button id="tbtnJump" class="tbtn" aria-label="跳躍或拍翼"></button>
         <button id="tbtnForm" class="tbtn" aria-label="切換型態"></button>
       </div>
+      <!-- Compact Monochrome Pure-White Emblem Mobile Showcase Pills (Visible ONLY in Mobile Showcase Mode) -->
+      <div id="mobileShowcasePills">
+        <button id="mShowRole" class="mshow-pill" type="button">
+          <span class="ico-badge"><svg viewBox="0 0 32 32"><path d="M5 25L9 16L7 14L12 11L13.5 6L17 10L21.5 8.5L19.5 13.5L24.5 15.5L21 20L25 25H5Z"/><path d="M21 5H27.5L25 2.5M27.5 5L25 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span class="pill-txt">換：基多拉</span>
+        </button>
+        <button id="mShowEnv" class="mshow-pill active" type="button">
+          <span class="ico-badge"><svg viewBox="0 0 32 32"><rect x="12" y="3" width="8" height="3.5" rx="1.2"/><path d="M16 7.5L8 21H24L16 7.5Z" opacity="0.28"/><circle cx="16" cy="17.5" r="3.2"/><ellipse cx="16" cy="24.5" rx="11.5" ry="3" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></span>
+          <span class="pill-txt">純灰棚</span>
+        </button>
+        <button id="mShowRoar" class="mshow-pill" type="button">
+          <span class="ico-badge"><svg viewBox="0 0 32 32"><path d="M5 27L9.5 16L7.5 13.5L13 11L19.5 5.5L23.5 8L17.5 13L24.5 12.5L22 16.5L15.5 17.5L14 27H5Z"/><path d="M23.5 5.5C26.2 7 28 9.6 28.5 12.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M26 2.5C29.5 4.8 31.2 8.2 31.5 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity="0.65"/></svg></span>
+          <span class="pill-txt">仰天咆嘯</span>
+        </button>
+        <button id="mShowWalk" class="mshow-pill" type="button">
+          <span class="ico-badge"><svg viewBox="0 0 32 32"><path d="M10.5 19C10.5 14.5 12.8 11.5 16 11.5C19.2 11.5 21.5 14.5 21.5 19C21.5 22.8 19.2 25 16 25C12.8 25 10.5 22.8 10.5 19Z"/><path d="M10.5 12.5L7.5 5.5L12.5 10.5Z M15 11L16 3.5L17.8 11Z M21.5 12.5L24.5 5.5L19.5 10.5Z"/><path d="M4.5 28H27.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>
+          <span class="pill-txt">踏步</span>
+        </button>
+        <button id="mShowRot" class="mshow-pill" type="button">
+          <span class="ico-badge"><svg viewBox="0 0 32 32" fill="none"><path d="M26 17.5C26 21.5 21.5 24.5 16 24.5C10.5 24.5 6 21.5 6 17.5C6 14.5 8.8 12 12.8 11" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M22.5 22L27.5 17L22 15.2Z" fill="currentColor"/><path d="M16 5L20 9L16 13L12 9Z" fill="currentColor"/></svg></span>
+          <span class="pill-txt">旋轉</span>
+        </button>
+      </div>
     </div>
 
     <!-- Bottom Showcase Studio Dock (Desktop PC Showcase ONLY — Hidden in Training Mode & Hidden on Mobile!) -->
@@ -612,12 +683,12 @@
     </div>
   </div>
 
-  <script src="./title-asset.js?v=20261204-2"></script>
-  <script src="./title-screen.js?v=20261204-2"></script>
-  <script src="./godzilla-model.js?v=20261204-2"></script>
-  <script src="./ghidorah-model.js?v=20261204-2"></script>
-  <script src="./ginza-1949-env.js?v=20261204-2"></script>
-  <script src="./battle-arena.js?v=20261204-2"></script>
+  <script src="./title-asset.js?v=20261204-4"></script>
+  <script src="./title-screen.js?v=20261204-4"></script>
+  <script src="./godzilla-model.js?v=20261204-4"></script>
+  <script src="./ghidorah-model.js?v=20261204-4"></script>
+  <script src="./ginza-1949-env.js?v=20261204-4"></script>
+  <script src="./battle-arena.js?v=20261204-4"></script>
   <script>
     (function () {
       const titleScreen = document.getElementById('titleScreen');
@@ -707,20 +778,20 @@
       let portraitAutoPaused = false;
       let lastTouchIconRole = '';
 
-      // Crisp Minimalist SVG Skill Icons for Mobile Translucent Buttons
+      // High-Detail Pure-White Solid Silhouette SVG Skill Emblems (Matched to Reference Style!)
       const SVG_ICONS = {
-        gzBite: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9c3-4 13-4 16 0"/><path d="M6 9l2 4 2-3 2 4 2-4 2 3 2-4"/><path d="M5 17c3 3 11 3 14 0"/><path d="M7 16l2-3 3 2 3-2 2 3"/></svg>',
-        kgBite: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l3-9 2 3M12 18V5l-2 3m2-3l2 3M20 17l-3-9-2 3"/><path d="M6 19h12"/></svg>',
-        gzBreath: '<svg viewBox="0 0 24 24" fill="none" stroke="#8be8ff" stroke-width="2" stroke-linecap="round"><path d="M3 12h11"/><path d="M14 7l7 5-7 5"/><path d="M4 7l6 2M4 17l6-2"/><circle cx="14" cy="12" r="2.2" fill="#8be8ff"/></svg>',
-        kgBeam: '<svg viewBox="0 0 24 24" fill="none" stroke="#ffe169" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 13h7l-2 9 11-12h-7l0-8z"/></svg>',
-        gzGuard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.3 8.2-8 9.5C7.3 20.2 4 16.5 4 12V6l8-3z"/><path d="M9 12h6M12 9v6"/></svg>',
-        kgEvade: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16c4-2 7-6 9-11 2 4 5 7 9 8"/><path d="M5 20l5-4m4 3l5-3"/><path d="M15 6l5 1-3 4"/></svg>',
-        gzTail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M19 15a7 7 0 1 1-4-10"/><path d="M15 5l4 0-1 4"/><path d="M9 13c1.5 1.5 4 1.5 5.5 0"/></svg>',
-        kgGrav: '<svg viewBox="0 0 24 24" fill="none" stroke="#7ce4ff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3" fill="#7ce4ff"/><path d="M12 3a9 9 0 0 1 8.5 6M12 21a9 9 0 0 1-8.5-6"/><path d="M5.5 6.5A9 9 0 0 1 18 5.2M18.5 17.5A9 9 0 0 1 6 18.8"/></svg>',
-        gzJump: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/><path d="M7 20h10"/></svg>',
-        kgFlap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14C9.5 9.5 5.5 7 2 7c1 5 4 8.5 10 9 6-.5 9-4 10-9-3.5 0-7.5 2.5-10 7z"/><path d="M12 18v-4"/></svg>',
-        gzForm: '<svg viewBox="0 0 24 24" fill="none" stroke="#ff8647" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c2.5 3.5 6 6.2 6 10.5a6 6 0 1 1-12 0C6 9 8.5 6.5 9.5 4.5c.8 1.6 2 2.2 2.5 2.5C12.5 5.2 12.2 3.5 12 2z"/></svg>',
-        kgForm: '<svg viewBox="0 0 24 24" fill="none" stroke="#ffe169" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10l6-3 4 4 4-4 6 3-4 6-6-2-6 2-4-6z"/></svg>'
+        gzBite: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M11 25C16 14 48 14 53 25L49 27L46 22L42 35L39 22L35 28L32 22L29 28L25 22L22 35L18 22L15 27Z"/><path d="M15 39L19 46L23 41L26 47L32 42L38 47L41 41L45 46L49 39C45 53 19 53 15 39Z"/></svg>',
+        kgBite: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M28 53L30 25L26 22L23 15L28 16L27 11L32 14L37 12L36 17L40 20L35 23L38 25L34 26L36 53Z"/><path d="M25 53C25 40 23 33 17 31L12 35L10 31L15 28L9 27L11 23L16 21L14 17L19 20L21 18L22 23C26 27 28 36 28 53Z"/><path d="M39 53C39 40 41 33 47 31L52 35L54 31L49 28L55 27L53 23L48 21L50 17L45 20L43 18L42 23C38 27 36 36 36 53Z"/></svg>',
+        gzBreath: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M8 32L29 29.5L21 23L34 26L28 16L56 32L28 48L34 38L21 41L29 34.5Z"/><path d="M17 17L29 23L25 25Z M17 47L29 41L25 39Z"/></svg>',
+        kgBeam: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M35 10L22 33H32L27 54L43 29H33L39 10Z"/><path d="M21 18L11 35H18L14 49L25 32H18.5L23 18Z"/><path d="M49 18L39 35H46L42 49L53 32H46.5L51 18Z"/></svg>',
+        gzGuard: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M32 9L52 16V31C52 44 43 52 32 56C21 52 12 44 12 31V16L32 9ZM32 15L18 20V31C18 40 24 46 32 49.5C40 46 46 40 46 31V20L32 15Z"/><path d="M23 23L41 41M41 23L23 41" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round"/></svg>',
+        kgEvade: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M16 22C24 14 38 15 44 23L48 20L47 24L53 27L48 29L51 33L46 31L43 34L45 38L41 36L37 33L30 37L25 42L21 40L26 34L22 32L29 29C31 24 25 21 16 22Z"/><path d="M10 27H23L20 29H10Z M12 33H24L22 35H12Z M11 39H21L19 41H11Z"/><path d="M14 46H43L40 42L52 47.5L40 53L43 49H14Z"/></svg>',
+        gzTail: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M49 38C47 50 35 56 23 53C12 50 7 38 11 26C14 16 24 10 36 11L34 5L51 14L35 23L36 17C27 16 20 21 18 28C15.5 36 20 44 28 46C36 48 43 43 45 36Z"/><path d="M13 33L7 30L12 26Z M18 44L13 48L19 49Z M30 50L31 56L36 51Z"/></svg>',
+        kgGrav: '<svg viewBox="0 0 64 64" fill="#ffffff"><circle cx="32" cy="32" r="7.5"/><path d="M32 10C44 10 53 19 54 30L47 27C45 20 39 16 32 16V10Z"/><path d="M32 54C20 54 11 45 10 34L17 37C19 44 25 48 32 48V54Z"/><path d="M12 24C16 14 25 10 36 11L32 17C25 17 20 21 17 27L12 24Z" opacity="0.72"/><path d="M52 40C48 50 39 54 28 53L32 47C39 47 44 43 47 37L52 40Z" opacity="0.72"/></svg>',
+        gzJump: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M32 10L48 28H38V44H26V28H16L32 10Z"/><path d="M12 49C18 46 46 46 52 49L49 54C42 51.5 22 51.5 15 54Z"/></svg>',
+        kgFlap: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M32 10L41 23H35.5V41H28.5V23H23L32 10Z"/><path d="M30 48L26 42L21 31L9 25C10 34 13 43 20 48L24 44L27 49Z"/><path d="M13 30L23 39M16 37L24 43" fill="none" stroke="#11141b" stroke-width="2" stroke-linecap="round"/><path d="M34 48L38 42L43 31L55 25C54 34 51 43 44 48L40 44L37 49Z"/><path d="M51 30L41 39M48 37L40 43" fill="none" stroke="#11141b" stroke-width="2" stroke-linecap="round"/></svg>',
+        gzForm: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M33 8C39 18 50 24 50 37C50 47.5 42 55 32 55C22 55 14 47.5 14 37C14 27 21 20 24 15C25 20 28 22 30 23C32 17 33 12 33 8ZM32 28C27 33 24 37 24 41.5C24 46 27.5 49.5 32 49.5C36.5 49.5 40 46 40 41.5C40 37 37 33 32 28Z"/></svg>',
+        kgForm: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M32 39C25 32 23 22 21 17C14 21 9 27 6 33L11 31L9 43L15 37L19 42L24 38Z"/><path d="M32 39C39 32 41 22 43 17C50 21 55 27 58 33L53 31L55 43L49 37L45 42L40 38Z"/><path d="M32 19L35 24L34 31L32 35L30 31L29 24Z"/><path d="M23 31L27 33L28 40L23 41L21 36Z"/><path d="M41 31L37 33L36 40L41 41L43 36Z"/><path d="M12 48H52" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/></svg>'
       };
 
       const setBtnIcon = (el, svgHtml) => {
@@ -748,7 +819,7 @@
       };
 
       const shouldShowTouchHUD = (st) => {
-        if (st.gameMode === 'title' || st.gameMode === 'showcase' || st.paused) return false;
+        if (st.gameMode === 'title' || st.paused) return false;
         if (touchPref === 'on') return true;
         if (touchPref === 'off') return false;
         return !!st.isTouchDevice;
@@ -830,6 +901,7 @@
         showcaseDock.style.display = (isShowcase && !isMobileUI) ? 'flex' : 'none';
         btnResetTop.textContent = isShowcase ? '重置姿勢' : '重置';
         touchControls.classList.toggle('visible', shouldShowTouchHUD(arena.state));
+        touchControls.classList.toggle('showcase-touch', isShowcase);
         if (typeof syncLandscapeLock === 'function') syncLandscapeLock();
       };
 
@@ -885,6 +957,28 @@
             btnShowWalk.classList.toggle('active', st.showcase.demoWalk);
             btnShowSlow.classList.toggle('active', st.showcase.slowMo);
             btnShowRotate.classList.toggle('active', st.showcase.autoRotate);
+
+            // Sync Mobile Showcase Touch Icons & Compact Pills (preserve inner SVG badge!)
+            syncTouchIcons(st.playerRole);
+            const mShowRole = document.getElementById('mShowRole');
+            const mShowEnv = document.getElementById('mShowEnv');
+            const mShowWalk = document.getElementById('mShowWalk');
+            const mShowRot = document.getElementById('mShowRot');
+            if (mShowRole) {
+              const t = mShowRole.querySelector('.pill-txt');
+              if (t) t.textContent = isGz ? '換：基多拉' : '換：哥吉拉';
+            }
+            if (mShowEnv) {
+              const t = mShowEnv.querySelector('.pill-txt');
+              if (t) t.textContent = isStudioEnv ? '純灰棚' : '1949銀座';
+              mShowEnv.classList.toggle('active', isStudioEnv);
+            }
+            if (mShowWalk) mShowWalk.classList.toggle('active', st.showcase.demoWalk);
+            if (mShowRot) mShowRot.classList.toggle('active', st.showcase.autoRotate);
+            setCooldownVisual(tbtnSkillE, 0);
+            setCooldownVisual(tbtnSkillQ, 0);
+            setCooldownVisual(tbtnBreath, 0);
+            tbtnForm.classList.toggle('active-form', isGz ? !!gz.anim.overheatMode : !!kg.anim.wingsSpread);
             return;
           }
 
@@ -1296,6 +1390,18 @@
       btnShowDown.onclick = () => { arena.triggerTestKnockdown(); canvas.focus(); };
       btnShowSlow.onclick = () => { arena.toggleShowcaseSlowMo(); canvas.focus(); };
       btnShowRotate.onclick = () => { arena.toggleShowcaseAutoRotate(); canvas.focus(); };
+
+      // Mobile Showcase Compact Pills (Zero-CD actions use the right-side SVG skill cluster!)
+      const mShowRole = document.getElementById('mShowRole');
+      const mShowEnv = document.getElementById('mShowEnv');
+      const mShowRoar = document.getElementById('mShowRoar');
+      const mShowWalk = document.getElementById('mShowWalk');
+      const mShowRot = document.getElementById('mShowRot');
+      if (mShowRole) bindTouchTap(mShowRole, () => arena.setPlayerRole(arena.state.playerRole === 'godzilla' ? 'ghidorah' : 'godzilla'));
+      if (mShowEnv) bindTouchTap(mShowEnv, () => arena.toggleShowcaseEnv());
+      if (mShowRoar) bindTouchTap(mShowRoar, () => arena.triggerPlayerRoar());
+      if (mShowWalk) bindTouchTap(mShowWalk, () => arena.toggleShowcaseWalk());
+      if (mShowRot) bindTouchTap(mShowRot, () => arena.toggleShowcaseAutoRotate());
     })();
   </script>
 </body>
