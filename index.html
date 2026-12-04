@@ -7,7 +7,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#0a0c10" />
-  <link rel="manifest" href="./manifest.json" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <link rel="manifest" href="./manifest.json?v=20261204-2" />
   <title>G -0.0 ｜ 1949 焦土銀座與東京灣 怪獸大決戰</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -610,12 +612,12 @@
     </div>
   </div>
 
-  <script src="./title-asset.js"></script>
-  <script src="./title-screen.js"></script>
-  <script src="./godzilla-model.js"></script>
-  <script src="./ghidorah-model.js"></script>
-  <script src="./ginza-1949-env.js"></script>
-  <script src="./battle-arena.js"></script>
+  <script src="./title-asset.js?v=20261204-2"></script>
+  <script src="./title-screen.js?v=20261204-2"></script>
+  <script src="./godzilla-model.js?v=20261204-2"></script>
+  <script src="./ghidorah-model.js?v=20261204-2"></script>
+  <script src="./ginza-1949-env.js?v=20261204-2"></script>
+  <script src="./battle-arena.js?v=20261204-2"></script>
   <script>
     (function () {
       const titleScreen = document.getElementById('titleScreen');
@@ -702,7 +704,7 @@
 
       let pendingMode = 'battle';
       let touchPref = 'auto'; // 'auto' | 'on' | 'off'
-      let portraitDismissed = false;
+      let portraitAutoPaused = false;
       let lastTouchIconRole = '';
 
       // Crisp Minimalist SVG Skill Icons for Mobile Translucent Buttons
@@ -989,6 +991,45 @@
         }
       });
 
+      // ==================== Mandatory Mobile Landscape Lock (Android Orientation API + iOS Gate) ====================
+      async function tryLockMobileLandscape() {
+        try {
+          const el = document.documentElement;
+          if (!document.fullscreenElement && el.requestFullscreen) {
+            await el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+          }
+          if (screen.orientation && screen.orientation.lock) {
+            await screen.orientation.lock('landscape').catch(() => {});
+          }
+        } catch (_) {}
+      }
+      function syncLandscapeLock() {
+        const isMobileTouch = !!arena.state.isTouchDevice || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+        const isPortrait = window.innerHeight > window.innerWidth;
+        const shouldBlock = isMobileTouch && isPortrait;
+        if (landscapeGate) landscapeGate.classList.toggle('active', shouldBlock);
+        if (shouldBlock) {
+          if (arena.state.gameMode !== 'title' && !arena.state.paused) {
+            portraitAutoPaused = true;
+            arena.setPaused(true);
+          }
+        } else if (portraitAutoPaused) {
+          portraitAutoPaused = false;
+          if (arena.state.gameMode !== 'title' && arena.state.paused) {
+            arena.setPaused(false);
+          }
+        }
+      }
+      if (btnForceLandscape) {
+        btnForceLandscape.onclick = async () => {
+          arena.audio.unlock();
+          await tryLockMobileLandscape();
+          setTimeout(syncLandscapeLock, 250);
+        };
+      }
+      window.addEventListener('resize', syncLandscapeLock, { passive: true });
+      window.addEventListener('orientationchange', () => setTimeout(syncLandscapeLock, 120), { passive: true });
+
       // Sync initial screen state (e.g. URL ?mode=showcase / ?mode=training / ?demo=...)
       syncScreens(arena.state.gameMode);
       syncPauseOverlay(arena.state.paused, arena.state);
@@ -1068,46 +1109,6 @@
         pauseControlsPanel.classList.add('hidden-el');
         pauseMainView.classList.remove('hidden-el');
       };
-      // ==================== Mandatory Mobile Landscape Lock (Android Orientation API + iOS Gate) ====================
-      let portraitAutoPaused = false;
-      const tryLockMobileLandscape = async () => {
-        try {
-          const el = document.documentElement;
-          if (!document.fullscreenElement && el.requestFullscreen) {
-            await el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
-          }
-          if (screen.orientation && screen.orientation.lock) {
-            await screen.orientation.lock('landscape').catch(() => {});
-          }
-        } catch (_) {}
-      };
-      const syncLandscapeLock = () => {
-        const isMobileTouch = !!arena.state.isTouchDevice || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-        const isPortrait = window.innerHeight > window.innerWidth;
-        const shouldBlock = isMobileTouch && isPortrait;
-        if (landscapeGate) landscapeGate.classList.toggle('active', shouldBlock);
-        if (shouldBlock) {
-          if (arena.state.gameMode !== 'title' && !arena.state.paused) {
-            portraitAutoPaused = true;
-            arena.setPaused(true);
-          }
-        } else if (portraitAutoPaused) {
-          portraitAutoPaused = false;
-          if (arena.state.gameMode !== 'title' && arena.state.paused) {
-            arena.setPaused(false);
-          }
-        }
-      };
-      if (btnForceLandscape) {
-        btnForceLandscape.onclick = async () => {
-          arena.audio.unlock();
-          await tryLockMobileLandscape();
-          setTimeout(syncLandscapeLock, 250);
-        };
-      }
-      window.addEventListener('resize', syncLandscapeLock, { passive: true });
-      window.addEventListener('orientationchange', () => setTimeout(syncLandscapeLock, 120), { passive: true });
-      syncLandscapeLock();
 
       // ==================== Mobile Multi-Touch Joystick & SVG Skill Button Bindings ====================
       syncTouchIcons(arena.state.playerRole);
