@@ -11,6 +11,14 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <link rel="manifest" href="./manifest.json?v=20261204-11" />
   <title>G -0.0 ｜ 1949 焦土銀座與東京灣 怪獸大決戰</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
     html, body {
@@ -696,8 +704,7 @@
           <span class="title-sub" style="margin:0; font-size:11px; letter-spacing:0.16em;">戰場：</span>
           <button id="btnPickMapGinza" class="ghost-btn active" type="button">1949 銀座</button>
           <button id="btnPickMapForest" class="ghost-btn" type="button">晴空山林</button>
-          <button id="btnPickMapHimeji" class="ghost-btn" type="button">姬路古都</button>
-          <button id="btnPickMapMetro" class="ghost-btn" type="button">霓虹都會</button>
+          <button id="btnPickMapHimeji" class="ghost-btn" type="button">大阪古城</button>
         </div>
         <button id="btnPickBack" class="menu-link sub-sm">返回</button>
       </div>
@@ -711,7 +718,7 @@
       <div class="arcade-hdr">
         <div>
           <div class="arcade-title">★ 怪獸爭霸戰 — 選擇出擊怪獸</div>
-          <div class="arcade-sub">4 連戰淘汰階梯（含隨機異色鏡像對手）｜每勝一場僅回復 +50% 血量｜4 大戰場輪替決戰</div>
+          <div class="arcade-sub">4 連戰淘汰階梯（含隨機異色鏡像對手）｜每勝一場僅回復 +50% 血量｜3 大戰場輪替決戰</div>
         </div>
         <button id="btnArcadeCancel" class="ghost-btn" type="button">返回主選單</button>
       </div>
@@ -892,8 +899,7 @@
             <div id="pauseMapRow" class="pause-btn-row">
               <button id="btnMapGinza" class="pause-btn is-active">1949 銀座</button>
               <button id="btnMapForest" class="pause-btn">晴空山林</button>
-              <button id="btnMapHimeji" class="pause-btn">姬路古都</button>
-              <button id="btnMapMetro" class="pause-btn">霓虹都會</button>
+              <button id="btnMapHimeji" class="pause-btn">大阪古城</button>
             </div>
 
             <div class="pause-sec-lbl" style="margin-top:2px;">切換遊戲模式</div>
@@ -1050,15 +1056,16 @@
     </div>
   </div>
 
-  <script src="./title-asset.js?v=20261205-14"></script>
-  <script src="./title-screen.js?v=20261205-14"></script>
-  <script src="./godzilla-model.js?v=20261205-14"></script>
-  <script src="./ghidorah-model.js?v=20261205-14"></script>
-  <script src="./mothra-larva-model.js?v=20261205-14"></script>
-  <script src="./mothra-imago-model.js?v=20261205-14"></script>
-  <script src="./ginza-1949-env.js?v=20261205-14"></script>
-  <script src="./arena-maps.js?v=20261205-14"></script>
-  <script src="./battle-arena.js?v=20261205-14"></script>
+  <script type="module" src="./glb-loader.js?v=20261205-16"></script>
+  <script src="./title-asset.js?v=20261205-16"></script>
+  <script src="./title-screen.js?v=20261205-16"></script>
+  <script src="./godzilla-model.js?v=20261205-16"></script>
+  <script src="./ghidorah-model.js?v=20261205-16"></script>
+  <script src="./mothra-larva-model.js?v=20261205-16"></script>
+  <script src="./mothra-imago-model.js?v=20261205-16"></script>
+  <script src="./ginza-1949-env.js?v=20261205-16"></script>
+  <script src="./arena-maps.js?v=20261205-16"></script>
+  <script src="./battle-arena.js?v=20261205-16"></script>
   <script>
     (function () {
       const titleScreen = document.getElementById('titleScreen');

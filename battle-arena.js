@@ -937,7 +937,15 @@
   uniform float uTime;
   uniform int uStudioMode;
   uniform int uMapTheme;
+  uniform sampler2D uHdriTex;
+  uniform float uHdriReady;
+  uniform float uHdriExp;
+  uniform sampler2D uHorizonTex;
   out vec4 outColor;
+
+  vec2 eqUV(vec3 d) {
+    return vec2(atan(d.z, d.x) * 0.15915494 + 0.5, acos(clamp(d.y, -1.0, 1.0)) * 0.31830989);
+  }
 
   float hash21(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -983,62 +991,19 @@
     }
 
     if (uMapTheme == 1 || uMapTheme == 2) {
-      // Physical Rayleigh + Mie Atmospheric Daylight Scattering & Volumetric 3D-Lit Cumulus Clouds!
-      vec3 sunD = normalize(vec3(-0.52, 0.52, 0.68));
-      float cosT = max(dot(dir, sunD), 0.0);
-      float elev = max(0.0, dir.y);
-      // Kasten-Young optical air-mass approximation for true cobalt zenith -> azure mid -> luminous horizon!
-      float airMass = 1.0 / (elev + 0.15 * pow(elev * 90.0 + 3.885, -1.253));
-      vec3 betaR = vec3(0.055, 0.132, 0.315);
-      vec3 trans = exp(-betaR * airMass * 1.12);
-      // Rayleigh phase (3/16pi)*(1+cos^2) + bright atmospheric sky inscatter
-      float rayPhase = 0.75 * (1.0 + cosT * cosT);
-      vec3 skyCol = (vec3(1.0) - trans) * vec3(0.56, 0.82, 1.18) * (0.68 + 0.32 * rayPhase);
-      // Warm sunlit horizon haze band (aerosol scattering near 0° elevation)
-      float horBand = exp(-elev * 7.5);
-      vec3 horWarm = uMapTheme == 1 ? vec3(0.90, 0.94, 0.96) : vec3(0.95, 0.93, 0.90);
-      skyCol = mix(skyCol, horWarm, horBand * 0.62);
-
-      // Henyey-Greenstein Mie forward-scattering solar aureole + crisp solar disc!
-      float g = 0.78;
-      float mie = (1.0 - g * g) / pow(max(0.02, 1.0 + g * g - 2.0 * g * cosT), 1.5);
-      skyCol += vec3(1.15, 0.96, 0.74) * mie * 0.042;
-      skyCol += vec3(3.2, 2.8, 2.1) * smoothstep(0.9985, 0.9996, cosT);
-
-      // Multi-Layer Volumetric-Lit Cumulus Clouds with Directional Sun Shadow Marching!
-      if (dir.y > 0.015) {
-        vec2 wind = vec2(uTime * 0.008, -uTime * 0.004);
-        vec2 cp = dir.xz / (dir.y + 0.16) * 0.34 + wind;
-        // Billowing cumulus density (domain-warped FBM for puffy cauliflower cloud silhouettes)
-        float w1 = fbmCloud(cp * 0.75 + vec2(3.1, -1.7));
-        float baseC = fbmCloud(cp + vec2(w1 * 0.38, -w1 * 0.28));
-        #ifdef MOBILE_GPU
-        float dens = smoothstep(0.46, 0.76, baseC);
-        #else
-        float detailC = fbmCloud(cp * 2.4 - wind * 1.6);
-        float dens = smoothstep(0.46, 0.76, baseC * 0.78 + detailC * 0.22);
-        #endif
-
-        if (dens > 0.005) {
-          // Beer-Lambert shadow march toward sunD for realistic bright tops & blue-grey shadowed bottoms!
-          vec2 sunStep = sunD.xz / max(0.25, sunD.y) * 0.045;
-          float occ = 0.0;
-          #ifdef MOBILE_GPU
-          occ = smoothstep(0.44, 0.78, fbmCloud(cp + sunStep * 2.2)) * 1.25;
-          #else
-          occ += smoothstep(0.44, 0.78, fbmCloud(cp + sunStep * 1.0)) * 0.55;
-          occ += smoothstep(0.44, 0.78, fbmCloud(cp + sunStep * 2.2)) * 0.50;
-          occ += smoothstep(0.44, 0.78, fbmCloud(cp + sunStep * 3.8)) * 0.45;
-          #endif
-          float sunLit = exp(-occ * 1.35);
-          float silverLining = pow(cosT, 6.0) * (1.0 - dens * 0.65) * 0.85;
-          vec3 cloudShadow = mix(vec3(0.36, 0.46, 0.60), vec3(0.52, 0.60, 0.70), elev);
-          vec3 cloudBright = vec3(1.16, 1.12, 1.04) + vec3(0.45, 0.40, 0.30) * silverLining;
-          vec3 cloudCol = mix(cloudShadow, cloudBright, clamp(sunLit * 0.88 + 0.14, 0.0, 1.0));
-          // Fade clouds smoothly into Rayleigh atmospheric horizon perspective
-          float horizonFade = smoothstep(0.015, 0.22, dir.y);
-          skyCol = mix(skyCol, cloudCol, dens * horizonFade * 0.90);
-        }
+      vec3 skyCol;
+      if (uHdriReady > 0.5) {
+        // Real 360° Poly Haven Photographed Forest/Hill Horizon + Blue Cumulus Sky HDRI!
+        // Slight -0.028 vertical shift lifts the real photographed treeline cleanly above the flat map edge!
+        vec3 hdriDir = normalize(vec3(dir.x, clamp(dir.y - 0.028, -0.45, 0.999), dir.z));
+        skyCol = textureLod(uHdriTex, eqUV(hdriDir), 0.0).rgb * uHdriExp;
+      } else {
+        vec3 sunD = normalize(vec3(-0.52, 0.52, 0.68));
+        float cosT = max(dot(dir, sunD), 0.0);
+        float elev = max(0.0, dir.y);
+        float airMass = 1.0 / (elev + 0.15 * pow(elev * 90.0 + 3.885, -1.253));
+        vec3 trans = exp(-vec3(0.055, 0.132, 0.315) * airMass * 1.12);
+        skyCol = (vec3(1.0) - trans) * vec3(0.56, 0.82, 1.18) * (0.68 + 0.32 * 0.75 * (1.0 + cosT * cosT));
       }
       skyCol = (skyCol * (2.51 * skyCol + 0.03)) / (skyCol * (2.43 * skyCol + 0.59) + 0.14);
       outColor = vec4(pow(clamp(skyCol, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
@@ -1168,6 +1133,9 @@
   uniform float uGuardGlow;
   uniform int uStudioMode;
   uniform int uAltSkin;
+  uniform sampler2D uHdriTex;
+  uniform float uHdriReady;
+  uniform float uHdriExp;
   uniform vec3 uMuzzlePos;
   uniform vec3 uChestPos;
   out vec4 outColor;
@@ -1341,9 +1309,19 @@
     vec3 hemi = mix(vec3(0.040, 0.044, 0.050), vec3(0.22, 0.235, 0.255), N.y * 0.5 + 0.5) * underAO;
     float scaleGlint = pow(max(dot(N, H), 0.0), sheenPower) * sheenScale * (0.22 + 0.78 * ndl);
     float wetGlint = wetMask * pow(max(dot(N, H), 0.0), 42.0) * 0.16 * ndl;
+    vec3 sunIrr = vec3(0.76, 0.79, 0.83);
+    vec3 iblSpecCol = vec3(0.0);
+    if (uHdriReady > 0.5 && uStudioMode == 0) {
+      vec2 nUV = vec2(atan(N.z, N.x) * 0.15915494 + 0.5, acos(clamp(N.y, -1.0, 1.0)) * 0.31830989);
+      vec3 R = reflect(-V, N);
+      vec2 rUV = vec2(atan(R.z, R.x) * 0.15915494 + 0.5, acos(clamp(R.y, -1.0, 1.0)) * 0.31830989);
+      hemi = textureLod(uHdriTex, nUV, 6.0).rgb * uHdriExp * 0.48 * underAO;
+      iblSpecCol = textureLod(uHdriTex, rUV, 3.0).rgb * uHdriExp * (0.14 * sheenScale + 0.22 * wetMask);
+      sunIrr = vec3(0.95, 0.90, 0.80);
+    }
 
-    vec3 color = albedo * (hemi + vec3(0.76, 0.79, 0.83) * wrapNdl + vec3(0.82, 0.86, 0.90) * scaleGlint)
-               + vec3(0.28, 0.31, 0.34) * wetGlint;
+    vec3 color = albedo * (hemi + sunIrr * wrapNdl + vec3(0.82, 0.86, 0.90) * scaleGlint)
+               + vec3(0.28, 0.31, 0.34) * wetGlint + iblSpecCol;
 
     float md = length(uMuzzlePos - vWorldPos);
     color += (albedo * 1.4 + 0.06) * vec3(0.15, 0.72, 1.45) * ((uMouthGlow * 1.2 + uBeamPower * 2.3) / (0.6 + md * md * 0.65));
@@ -1356,8 +1334,8 @@
       color = mix(color * vec3(1.12, 0.72, 0.80), crim, 0.55) + vec3(0.55, 0.12, 0.22) * vein * 0.42;
     }
 
-    // Unified Dark War-Smoke Fog (disabled in Clean Studio Showcase Mode!)
-    if (uStudioMode == 0) {
+    // Unified Dark War-Smoke Fog (only in 1949 Ginza; clear air in Studio & HDRI sunlit maps!)
+    if (uStudioMode == 0 && uHdriReady < 0.5) {
       float sootPlume = smoothstep(0.28, 0.90, sin(vWorldPos.x * 0.18 - uTime * 0.15) * cos(vWorldPos.z * 0.16 + uTime * 0.11));
       vec3 fogCol = mix(vec3(0.16, 0.175, 0.185), vec3(0.055, 0.060, 0.066), sootPlume * 0.55);
       float fogAmt = clamp((1.0 - exp(-max(0.0, camDist - 15.0) * 0.024)) * 0.78, 0.0, 0.50);
@@ -1437,6 +1415,9 @@
   uniform float uBlueGravGlow;
   uniform int uStudioMode;
   uniform int uAltSkin;
+  uniform sampler2D uHdriTex;
+  uniform float uHdriReady;
+  uniform float uHdriExp;
   uniform vec3 uMuzzle0;
   uniform vec3 uMuzzle1;
   uniform vec3 uMuzzle2;
@@ -1609,8 +1590,17 @@
     float goldSpec = pow(max(dot(N, H), 0.0), specPower) * specScale * ndl;
     float subtleBronzeEnv = clamp(R.y * 0.5 + 0.5, 0.0, 1.0) * 0.18 * specScale;
     float wetGlint = wetMask * pow(max(dot(N, H), 0.0), 42.0) * 0.16 * ndl;
+    vec3 sunIrr = vec3(0.76, 0.78, 0.80);
+    vec3 iblBronze = vec3(subtleBronzeEnv);
+    if (uHdriReady > 0.5 && uStudioMode == 0) {
+      vec2 nUV = vec2(atan(N.z, N.x) * 0.15915494 + 0.5, acos(clamp(N.y, -1.0, 1.0)) * 0.31830989);
+      vec2 rUV = vec2(atan(R.z, R.x) * 0.15915494 + 0.5, acos(clamp(R.y, -1.0, 1.0)) * 0.31830989);
+      hemi = textureLod(uHdriTex, nUV, 6.0).rgb * uHdriExp * 0.52 * underAO;
+      iblBronze = textureLod(uHdriTex, rUV, 2.5).rgb * uHdriExp * 0.42 * specScale;
+      sunIrr = vec3(0.98, 0.92, 0.80);
+    }
 
-    vec3 color = albedo * (hemi + vec3(0.76, 0.78, 0.80) * wrapNdl + vec3(1.05, 0.98, 0.86) * goldSpec + subtleBronzeEnv)
+    vec3 color = albedo * (hemi + sunIrr * wrapNdl + vec3(1.05, 0.98, 0.86) * goldSpec + iblBronze)
                + vec3(0.28, 0.31, 0.34) * wetGlint;
 
     float gp = uMouthGlow * 0.9 + uBeamPower * 2.2;
@@ -1635,8 +1625,8 @@
       color = mix(vec3(luma * 0.88, luma * 0.92, luma * 1.14), vec3(luma * 1.08, luma * 0.82, luma * 1.24), 0.35);
     }
 
-    // Unified Dark War-Smoke Fog (disabled in Clean Studio Showcase Mode!)
-    if (uStudioMode == 0) {
+    // Unified Dark War-Smoke Fog (only in 1949 Ginza; clear air in Studio & HDRI sunlit maps!)
+    if (uStudioMode == 0 && uHdriReady < 0.5) {
       float sootPlume = smoothstep(0.28, 0.90, sin(vWorldPos.x * 0.18 - uTime * 0.15) * cos(vWorldPos.z * 0.16 + uTime * 0.11));
       vec3 fogCol = mix(vec3(0.16, 0.175, 0.185), vec3(0.055, 0.060, 0.066), sootPlume * 0.55);
       float fogAmt = clamp((1.0 - exp(-max(0.0, camDist - 15.0) * 0.024)) * 0.78, 0.0, 0.50);
@@ -1704,6 +1694,10 @@
   uniform float uFreezeLevel;
   uniform int uStudioMode;
   uniform int uAltSkin;
+  uniform sampler2D uHdriTex;
+  uniform float uHdriReady;
+  uniform float uHdriExp;
+  uniform sampler2D uHorizonTex;
   out vec4 outColor;
 
   float hash31(vec3 p) {
@@ -1954,6 +1948,10 @@
   uniform float uFreezeLevel;
   uniform int uStudioMode;
   uniform int uAltSkin;
+  uniform sampler2D uHdriTex;
+  uniform float uHdriReady;
+  uniform float uHdriExp;
+  uniform sampler2D uHorizonTex;
   out vec4 outColor;
 
   float hash31(vec3 p) { p = fract(p * 0.3183099 + 0.13); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -2131,6 +2129,11 @@
     float fuzzHalo = pow(1.0 - ndv, 2.4) * fuzzStrength * (0.55 + 0.55 * uShellH);
     vec3 amb = uStudioMode == 1 ? vec3(0.44, 0.46, 0.48) : vec3(0.28, 0.30, 0.33);
     vec3 sunCol = uStudioMode == 1 ? vec3(1.06, 1.04, 1.00) : vec3(1.18, 0.98, 0.78);
+    if (uHdriReady > 0.5 && uStudioMode == 0) {
+      vec2 nUV = vec2(atan(N.z, N.x) * 0.15915494 + 0.5, acos(clamp(N.y, -1.0, 1.0)) * 0.31830989);
+      amb = textureLod(uHdriTex, nUV, 6.0).rgb * uHdriExp * 0.52;
+      sunCol = vec3(1.02, 0.96, 0.84);
+    }
     vec3 col = albedo * (amb + sunCol * diffKey * 1.05) * totalAO;
     col += fuzzTint * fuzzHalo * (0.28 + 0.36 * diffKey) * totalAO + sunCol * spec * totalAO + emissive;
     if (uMirrorGlow > 0.01) {
@@ -2146,7 +2149,7 @@
       // Alternate Skin: Deep Crimson-Copper / Royal-Violet-Gold Variant (異色摩斯拉!)
       col = vec3(col.r * 1.12 + col.g * 0.22, col.g * 0.58 + col.b * 0.20, col.b * 1.18 + col.g * 0.36);
     }
-    if (uStudioMode == 0) {
+    if (uStudioMode == 0 && uHdriReady < 0.5) {
       float dCam = length(uCamPos - vWorldPos);
       col = mix(col, vec3(0.34, 0.36, 0.38), clamp(1.0 - exp(-dCam * 0.0085), 0.0, 0.55));
     }
@@ -2273,6 +2276,10 @@
   uniform vec3 uKgHit0;
   uniform vec3 uKgHit1;
   uniform vec3 uKgHit2;
+  uniform sampler2D uHdriTex;
+  uniform float uHdriReady;
+  uniform float uHdriExp;
+  uniform sampler2D uHorizonTex;
   out vec4 outColor;
 
   float hash21(vec2 p) {
@@ -2336,8 +2343,8 @@
         mudCol *= mix(1.0, 0.72, puddleGloss);
         base = mix(dryCol, mudCol, mudW);
         specAmt = mix(mix(0.06, 0.04, isGrass), mix(0.24, 0.52, puddleGloss), mudW);
-      } else if (uMapTheme == 2 && (base.g > base.r + 0.03 || base.r > 0.52)) {
-        // Himeji Castle Sannomaru Smooth Grass Lawn & White Gravel Courtyard (zero checkerboard!)
+      } else if (uMapTheme == 2) {
+        // Osaka Castle Honmaru Smooth Grass Lawn, Gravel Courtyard & Park Promenades (zero checkerboard!)
         float n1 = vnoise2(vWorldPos.xz * 1.4);
         float n2 = vnoise2(vWorldPos.xz * 5.8);
         base = base * (0.88 + 0.18 * n1 + 0.10 * n2);
@@ -2380,13 +2387,27 @@
       specAmt = 0.04;
     } else if (tag >= 0.40 && tag < 0.65) {
       // Soot-Weathered Concrete Seawall Cliff, Architectural Stone Trim, Piers & Industrial Oil Tanks
-      base = base * 0.82;
-      float seamH = smoothstep(0.0, 0.08, abs(fract(vWorldPos.y * 3.2) - 0.5));
-      float concreteNoise = 0.84 + 0.28 * hash21(floor(vWorldPos.xz * 7.0 + vWorldPos.y * 7.0));
-      base *= concreteNoise * mix(0.80, 1.0, seamH);
-      float tideWet = exp(-pow((vWorldPos.y - (-0.52)) * 3.8, 2.0));
-      base = mix(base, base * vec3(0.38, 0.44, 0.40), tideWet * 0.72);
-      specAmt = mix(0.14, 0.45, tideWet);
+      base = base * (uMapTheme == 2 ? 0.94 : 0.82);
+      if (uMapTheme == 2 && abs(N.y) < 0.78 && base.r < 0.75 && abs(base.r - base.b) < 0.14) {
+        // Authentic Osaka Castle Granite Ishigaki Ashlar Stonework (花崗岩巨石亂石砌縫!)
+        vec2 stUV = vec2(dot(vWorldPos.xz, vec2(N.z, -N.x)) * 2.4, vWorldPos.y * 3.1);
+        float row = floor(stUV.y);
+        stUV.x += mod(row, 2.0) * 0.48 + hash21(vec2(row, 3.7)) * 0.25;
+        vec2 sf = fract(stUV), sc = floor(stUV);
+        float mortar = step(0.06, sf.x) * step(sf.x, 0.94) * step(0.08, sf.y) * step(sf.y, 0.92);
+        float stoneTone = 0.72 + 0.42 * hash21(sc);
+        float moss = smoothstep(0.62, 0.92, vnoise2(vWorldPos.xz * 1.1 + vWorldPos.y * 1.4)) * 0.28;
+        base = mix(base * 0.45, base * stoneTone, mortar);
+        base = mix(base, vec3(0.22, 0.30, 0.16), moss);
+        specAmt = 0.10;
+      } else {
+        float seamH = smoothstep(0.0, 0.08, abs(fract(vWorldPos.y * 3.2) - 0.5));
+        float concreteNoise = 0.84 + 0.28 * hash21(floor(vWorldPos.xz * 7.0 + vWorldPos.y * 7.0));
+        base *= concreteNoise * mix(0.80, 1.0, seamH);
+        float tideWet = exp(-pow((vWorldPos.y - (-0.52)) * 3.8, 2.0));
+        base = mix(base, base * vec3(0.38, 0.44, 0.40), tideWet * 0.72);
+        specAmt = mix(0.14, 0.45, tideWet);
+      }
     } else if (tag >= 0.65 && tag < 0.80) {
       // Wako Clock Faces, Streetlamps, Warning Beacons & Nighttime Metropolis Neon Signage / Rim Strips!
       if (uMapTheme == 3) {
@@ -2435,13 +2456,13 @@
             vec3 skyGlass = vec3(0.22, 0.25, 0.28) * (0.7 + 0.3 * wf.y);
             base = mix(base * 0.10, skyGlass, intactGlass * 0.72);
             specAmt = mix(0.04, 0.58, intactGlass);
-            if (rnd > 0.92) {
+            if (uMapTheme == 0 && rnd > 0.92) {
               float flk = 0.68 + 0.32 * sin(uTime * 8.0 + rnd * 40.0);
               emi += vec3(0.95, 0.28, 0.04) * flk * 0.65;
             }
           }
         }
-        float soot = smoothstep(0.95, 2.65, vWorldPos.y) * (0.65 + 0.35 * sin(wallCoord.x * 3.1));
+        float soot = (uMapTheme == 0 ? 1.0 : 0.0) * smoothstep(0.95, 2.65, vWorldPos.y) * (0.65 + 0.35 * sin(wallCoord.x * 3.1));
         base *= mix(1.0, 0.40, soot);
       } else if (uMapTheme == 3 && abs(N.y) < 0.5) {
         // Nighttime Neon Metropolis Glass Skyscrapers (dark obsidian facade + glowing neon/amber office windows!)
@@ -2491,7 +2512,22 @@
     vec3 sunTint = uMapTheme == 1
       ? vec3(1.14, 1.09, 0.96)
       : (uMapTheme == 3 ? vec3(0.18, 0.22, 0.36) : (uMapTheme == 0 ? vec3(0.76, 0.79, 0.82) : vec3(1.04, 1.02, 0.96)));
-    vec3 col = base * (hemi + sunTint * ndl) + (uMapTheme == 3 ? vec3(0.26, 0.42, 0.62) : vec3(0.38, 0.41, 0.45)) * spec + emi;
+    vec3 iblSpecAdd = vec3(0.0);
+    if (uHdriReady > 0.5 && (uMapTheme == 1 || uMapTheme == 2)) {
+      // Real HDRI Diffuse + Specular IBL + Drifting Soft Cloud Shadows (eliminates flat overexposed ground!)
+      vec2 nUV = vec2(atan(N.z, N.x) * 0.15915494 + 0.5, acos(clamp(N.y, -1.0, 1.0)) * 0.31830989);
+      vec3 R = reflect(-V, N);
+      vec2 rUV = vec2(atan(R.z, R.x) * 0.15915494 + 0.5, acos(clamp(R.y, -1.0, 1.0)) * 0.31830989);
+      vec3 iblDiff = textureLod(uHdriTex, nUV, 6.0).rgb * uHdriExp;
+      vec3 iblSpec = textureLod(uHdriTex, rUV, mix(4.5, 1.6, clamp(specAmt, 0.0, 1.0))).rgb * uHdriExp;
+      float cWave = vnoise2(vWorldPos.xz * 0.036 + vec2(uTime * 0.025, -uTime * 0.015));
+      float cloudSh = mix(0.62, 1.05, smoothstep(0.28, 0.76, cWave));
+      hemi = iblDiff * 0.46;
+      sunTint = (uMapTheme == 1 ? vec3(0.86, 0.82, 0.74) : vec3(0.92, 0.78, 0.62)) * cloudSh;
+      iblSpecAdd = iblSpec * specAmt * 0.48;
+      if (tag < 0.15) base *= 0.84;
+    }
+    vec3 col = base * (hemi + sunTint * ndl) + (uMapTheme == 3 ? vec3(0.26, 0.42, 0.62) : vec3(0.38, 0.41, 0.45)) * spec + iblSpecAdd + emi;
     // Subtle cyan/magenta wet-asphalt street neon bounce glow on Nighttime Metropolis avenues!
     if (uMapTheme == 3 && tag < 0.15) {
       float neonPoolA = smoothstep(0.25, 0.85, sin(vWorldPos.x * 0.28 + cos(vWorldPos.z * 0.24)));
@@ -2528,13 +2564,21 @@
       vec3 fogCol = mix(vec3(0.18, 0.195, 0.205), vec3(0.055, 0.060, 0.066), sootPlume * 0.58);
       fogCol = mix(fogCol, vec3(0.28, 0.30, 0.31), smoothstep(22.0, 48.0, camDist) * 0.45);
       col = mix(col, fogCol, fogAmt);
-    } else if (uMapTheme == 1) {
-      // Subtle clear-day Rayleigh aerial perspective on distant mountain ridges beyond 36m (zero murky fog!)
-      float aerial = smoothstep(36.0, 115.0, camDist) * 0.20;
-      col = mix(col, vec3(0.58, 0.74, 0.90), aerial);
-    } else if (uMapTheme == 2) {
-      float clearHaze = smoothstep(42.0, 105.0, camDist) * 0.22;
-      col = mix(col, vec3(0.68, 0.80, 0.92), clearHaze);
+    } else if (uMapTheme == 1 || uMapTheme == 2) {
+      if (uHdriReady > 0.5) {
+        // Exact HDRI horizon fusion: outer terrain melts pixel-perfectly into the real photographed forest & hillside horizon!
+        vec3 viewD = normalize(vWorldPos - uCamPos);
+        vec3 horDir = normalize(vec3(viewD.x, clamp(viewD.y - 0.028, -0.45, 0.999), viewD.z));
+        vec2 hUV = vec2(atan(horDir.z, horDir.x) * 0.15915494 + 0.5, acos(clamp(horDir.y, -1.0, 1.0)) * 0.31830989);
+        vec3 horCol = textureLod(uHdriTex, hUV, 0.0).rgb * uHdriExp;
+        float edgeDist = max(abs(vWorldPos.x), abs(vWorldPos.z));
+        float edgeMelt = (tag < 0.15) ? smoothstep(34.0, 53.2, edgeDist) : 0.0;
+        float distMelt = smoothstep(44.0, 98.0, camDist) * 0.32;
+        col = mix(col, horCol, clamp(max(edgeMelt, distMelt), 0.0, 1.0));
+      } else {
+        float clearHaze = smoothstep(42.0, 105.0, camDist) * 0.22;
+        col = mix(col, vec3(0.62, 0.76, 0.88), clearHaze);
+      }
     } else if (uMapTheme == 3) {
       float nightHaze = smoothstep(32.0, 96.0, camDist) * 0.52;
       col = mix(col, vec3(0.032, 0.022, 0.058), nightHaze);
@@ -2615,15 +2659,25 @@
   in vec3 vWPos;
   uniform vec3 uCamPos;
   uniform vec3 uSunDir;
+  uniform float uTime;
+  uniform sampler2D uHdriTex;
+  uniform float uHdriReady;
+  uniform float uHdriExp;
+  uniform sampler2D uHorizonTex;
   out vec4 outColor;
   void main() {
-    // Rich sunlit meadow grass blade gradient: cool shadowed root -> lush mid green -> sun-kissed warm tip!
-    vec3 rootCol = mix(vec3(0.08, 0.19, 0.05), vec3(0.11, 0.22, 0.06), vTint);
-    vec3 midCol  = mix(vec3(0.18, 0.42, 0.11), vec3(0.26, 0.48, 0.14), vTint);
-    vec3 tipCol  = mix(vec3(0.42, 0.64, 0.17), vec3(0.56, 0.68, 0.22), vTint);
+    // Natural warm olive-forest grass gradient matching the photographed HDRI park & hillside foliage!
+    vec3 rootCol = mix(vec3(0.05, 0.11, 0.03), vec3(0.08, 0.13, 0.04), vTint);
+    vec3 midCol  = mix(vec3(0.12, 0.24, 0.06), vec3(0.18, 0.28, 0.08), vTint);
+    vec3 tipCol  = mix(vec3(0.26, 0.38, 0.11), vec3(0.36, 0.41, 0.14), vTint);
     vec3 col = vH < 0.5 ? mix(rootCol, midCol, vH * 2.0) : mix(midCol, tipCol, (vH - 0.5) * 2.0);
-    // Rolling wind-wave sunlit shimmer across the meadow!
+    // Rolling wind-wave sunlit shimmer + HDRI sky tint & cloud shadow!
     col *= (0.86 + 0.24 * vWindShade * vH);
+    if (uHdriReady > 0.5) {
+      vec3 skyTint = textureLod(uHdriTex, vec2(0.5, 0.22), 6.0).rgb * uHdriExp;
+      float cSh = mix(0.68, 1.06, 0.5 + 0.5 * sin(vWPos.x * 0.09 + uTime * 0.08) * cos(vWPos.z * 0.08 - uTime * 0.05));
+      col *= (vec3(0.55) + skyTint * 0.55) * cSh;
+    }
     #ifdef MOBILE_GPU
     col += vec3(0.14, 0.20, 0.05) * (vH * vWindShade);
     #else
@@ -2671,6 +2725,10 @@
   uniform sampler2D uTex;
   uniform vec3 uCamPos;
   uniform vec3 uSunDir;
+  uniform sampler2D uHdriTex;
+  uniform float uHdriReady;
+  uniform float uHdriExp;
+  uniform sampler2D uHorizonTex;
   out vec4 outColor;
   void main() {
     vec2 atlasUV = vec2(vUV.x * 0.5 + (vCol.a > 0.5 ? 0.5 : 0.0), vUV.y);
@@ -2678,17 +2736,153 @@
     if (tex.a < 0.34) discard;
     vec3 N = normalize(vNrm);
     vec3 L = normalize(uSunDir);
-    // Double-sided soft botanical lighting + sunlit needle translucency!
+    // Double-sided soft botanical lighting tuned to match the real photographed HDRI olive-forest treeline!
     float ndl = max(dot(N, L) * 0.65 + 0.35, 0.0);
-    vec3 base = tex.rgb * vCol.rgb * 1.18;
+    vec3 base = tex.rgb * vCol.rgb * (uHdriReady > 0.5 ? 0.76 : 1.05);
     vec3 hemi = mix(vec3(0.11, 0.16, 0.08), vec3(0.40, 0.48, 0.50), N.y * 0.5 + 0.5);
+    vec3 sunF = vec3(1.06, 1.00, 0.86);
+    if (uHdriReady > 0.5) {
+      vec2 nUV = vec2(atan(N.z, N.x) * 0.15915494 + 0.5, acos(clamp(N.y, -1.0, 1.0)) * 0.31830989);
+      hemi = textureLod(uHdriTex, nUV, 6.0).rgb * uHdriExp * 0.44;
+      sunF = vec3(0.86, 0.80, 0.68);
+    }
     #ifdef MOBILE_GPU
-    vec3 col = base * (hemi + vec3(1.06, 1.00, 0.86) * ndl + vec3(0.12, 0.16, 0.05) * vUV.y);
+    vec3 col = base * (hemi + sunF * ndl + vec3(0.10, 0.14, 0.04) * vUV.y);
     #else
     vec3 V = normalize(uCamPos - vWPos);
     float sss = pow(clamp(dot(-V, L) * 0.5 + 0.5, 0.0, 1.0), 2.8) * (0.4 + 0.6 * vUV.y);
-    vec3 col = base * (hemi + vec3(1.06, 1.00, 0.86) * ndl) + base * vec3(0.28, 0.36, 0.10) * sss * 0.52;
+    vec3 col = base * (hemi + sunF * ndl) + base * vec3(0.24, 0.32, 0.08) * sss * 0.44;
     #endif
+    col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+    outColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+  }`;
+
+  // 5d. Hardware-Instanced GLB Architecture Shader (supports BOTH vertex-colored & textured multi-material GLBs via Three.js GLTFLoader!)
+  const GLB_VS = `#version 300 es
+  precision highp float;
+  layout(location = 0) in vec3 aPosition;
+  layout(location = 1) in vec3 aNormal;
+  layout(location = 2) in vec3 aColor;
+  layout(location = 3) in vec4 aInstPosYaw;   // (x, y, z, yaw)
+  layout(location = 4) in vec4 aInstScaleSt;  // (scale, collapseScale, heat, reserved)
+  layout(location = 5) in vec2 aUV;
+  uniform mat4 uViewProj;
+  out vec3 vWPos;
+  out vec3 vWNrm;
+  out vec3 vCol;
+  out vec2 vUV;
+  out float vHeat;
+  void main() {
+    float s = aInstScaleSt.x;
+    float cs = aInstScaleSt.y;
+    vec3 lp = vec3(aPosition.x * s, aPosition.y * s * cs, aPosition.z * s);
+    float cy = cos(aInstPosYaw.w), sy = sin(aInstPosYaw.w);
+    vec3 wp = aInstPosYaw.xyz + vec3(lp.x * cy + lp.z * sy, lp.y, -lp.x * sy + lp.z * cy);
+    vec3 wn = normalize(vec3(aNormal.x * cy + aNormal.z * sy, aNormal.y / max(0.25, cs), -aNormal.x * sy + aNormal.z * cy));
+    vWPos = wp;
+    vWNrm = wn;
+    vCol = aColor;
+    vUV = aUV;
+    vHeat = aInstScaleSt.z;
+    gl_Position = uViewProj * vec4(wp, 1.0);
+  }`;
+
+  const GLB_FS = `#version 300 es
+  precision highp float;
+  in vec3 vWPos;
+  in vec3 vWNrm;
+  in vec3 vCol;
+  in vec2 vUV;
+  in float vHeat;
+  uniform vec3 uCamPos;
+  uniform vec3 uSunDir;
+  uniform float uTime;
+  uniform int uMapTheme;
+  uniform sampler2D uGlbTex;
+  uniform float uHasTex;
+  uniform sampler2D uHdriTex;
+  uniform float uHdriReady;
+  uniform float uHdriExp;
+  uniform float uGzBeamPwr;
+  uniform vec3 uGzMuzzle;
+  uniform vec3 uGzHit;
+  uniform float uKgBeamPwr;
+  uniform vec3 uKgHit0;
+  uniform vec3 uKgHit1;
+  uniform vec3 uKgHit2;
+  out vec4 outColor;
+  vec3 closestSegG(vec3 p, vec3 a, vec3 b) {
+    vec3 ab = b - a;
+    float t = clamp(dot(p - a, ab) / max(1e-4, dot(ab, ab)), 0.0, 1.0);
+    return a + ab * t;
+  }
+  void main() {
+    vec3 N = normalize(gl_FrontFacing ? vWNrm : -vWNrm);
+    vec3 V = normalize(uCamPos - vWPos);
+    vec3 L = normalize(uSunDir);
+    vec3 H = normalize(L + V);
+    vec3 base = vCol;
+    if (uHasTex > 0.5) {
+      vec4 tCol = texture(uGlbTex, vUV);
+      base *= pow(tCol.rgb, vec3(2.2));
+    }
+    float luma = dot(base, vec3(0.299, 0.587, 0.114));
+    float maxC = max(base.r, max(base.g, base.b));
+    float minC = min(base.r, min(base.g, base.b));
+    float sat = (maxC - minC) / max(0.001, maxC);
+    float ndl = max(dot(N, L), 0.0);
+    vec3 emi = vec3(0.0);
+    vec3 col;
+
+    if (uMapTheme == 3) {
+      // Nighttime Neon Metropolis: dark moody urban facades + glowing lit windows & vivid neon signs!
+      float isLitWin = smoothstep(0.42, 0.74, luma);
+      float isNeon = smoothstep(0.38, 0.70, sat) * smoothstep(0.16, 0.42, maxC);
+      float glowMask = clamp(max(isLitWin, isNeon), 0.0, 1.0);
+      vec3 nightAmb = mix(vec3(0.05, 0.055, 0.105), vec3(0.13, 0.14, 0.24), N.y * 0.5 + 0.5);
+      vec3 moonSpec = vec3(0.28, 0.42, 0.68) * pow(max(dot(N, H), 0.0), 32.0) * 0.48;
+      col = base * (nightAmb + vec3(0.22, 0.26, 0.40) * ndl) + moonSpec;
+      emi += base * glowMask * (1.35 + 0.85 * isNeon);
+    } else {
+      // Daylight Osaka Castle (uMapTheme == 2): Natural warm sunlit HDRI IBL matching surrounding earth & stone!
+      vec3 hemi = mix(vec3(0.16, 0.18, 0.16), vec3(0.40, 0.46, 0.54), N.y * 0.5 + 0.5);
+      vec3 sunCol = vec3(0.90, 0.84, 0.74);
+      vec3 iblSpec = vec3(0.0);
+      if (uHdriReady > 0.5) {
+        vec2 nUV = vec2(atan(N.z, N.x) * 0.15915494 + 0.5, acos(clamp(N.y, -1.0, 1.0)) * 0.31830989);
+        vec3 R = reflect(-V, N);
+        vec2 rUV = vec2(atan(R.z, R.x) * 0.15915494 + 0.5, acos(clamp(R.y, -1.0, 1.0)) * 0.31830989);
+        hemi = textureLod(uHdriTex, nUV, 6.0).rgb * uHdriExp * 0.46;
+        iblSpec = textureLod(uHdriTex, rUV, 2.8).rgb * uHdriExp * 0.16;
+      }
+      float spec = pow(max(dot(N, H), 0.0), 28.0) * 0.16;
+      col = base * (hemi + sunCol * ndl) + sunCol * spec + iblSpec;
+    }
+
+    if (vHeat > 0.01) {
+      col *= mix(1.0, 0.65, clamp(vHeat, 0.0, 1.0));
+      emi += vec3(0.85, 0.16, 0.03) * vHeat;
+    }
+    if (uGzBeamPwr > 0.01) {
+      vec3 cp = closestSegG(vWPos, uGzMuzzle, uGzHit);
+      float d = length(cp - vWPos);
+      col += (base * 1.4 + 0.05) * vec3(0.18, 0.78, 1.65) * ((uGzBeamPwr * 3.0) / (0.6 + d * d * 0.32));
+    }
+    if (uKgBeamPwr > 0.01) {
+      vec3 kh[3] = vec3[3](uKgHit0, uKgHit1, uKgHit2);
+      for (int i = 0; i < 3; i++) {
+        float d = length(kh[i] - vWPos);
+        col += (base * 1.4 + 0.05) * vec3(1.45, 1.05, 0.22) * ((uKgBeamPwr * 2.0) / (0.7 + d * d * 0.35));
+      }
+    }
+    col += emi;
+
+    float camDist = length(uCamPos - vWPos);
+    if (uMapTheme == 3) {
+      col = mix(col, vec3(0.032, 0.022, 0.058), smoothstep(34.0, 98.0, camDist) * 0.48);
+    } else if (uMapTheme == 2) {
+      col = mix(col, vec3(0.72, 0.78, 0.86), smoothstep(46.0, 110.0, camDist) * 0.20);
+    }
     col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
     outColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
   }`;
@@ -3683,6 +3877,7 @@
     const progEnv = createProg(gl, ENV_VS, mobFS(ENV_FS));
     const progGrass = createProg(gl, GRASS_VS, mobFS(GRASS_FS));
     const progFoliage = createProg(gl, FOLIAGE_VS, mobFS(FOLIAGE_FS));
+    const progGlb = createProg(gl, GLB_VS, mobFS(GLB_FS));
     const progWater = createProg(gl, WATER_VS, mobFS(WATER_FS));
     const progVfx = createProg(gl, VFX_VS, mobFS(VFX_FS));
     const progInstPart = createProg(gl, INST_PART_VS, INST_PART_FS);
@@ -3696,14 +3891,15 @@
       for (const n of names) out[n] = gl.getUniformLocation(prog, n);
       return out;
     };
-    const uSky = cacheUniforms(progSky, ['uInvViewProj', 'uCamPos', 'uTime', 'uStudioMode', 'uMapTheme']);
-    const uEnv = cacheUniforms(progEnv, ['uViewProj', 'uCamPos', 'uSunDir', 'uTime', 'uMapTheme', 'uGzBeamPwr', 'uGzMuzzle', 'uGzHit', 'uKgBeamPwr', 'uKgHit0', 'uKgHit1', 'uKgHit2']);
-    const uGrass = cacheUniforms(progGrass, ['uViewProj', 'uTime', 'uCamPos', 'uSunDir', 'uKaiju0', 'uKaiju1']);
-    const uFoliage = cacheUniforms(progFoliage, ['uViewProj', 'uTime', 'uTex', 'uCamPos', 'uSunDir']);
-    const uGz  = cacheUniforms(progGz,  ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uCamPos', 'uSunDir', 'uTime', 'uDorsalProgress', 'uDorsalIntensity', 'uMouthGlow', 'uBeamPower', 'uChestEmber', 'uHitFlash', 'uFreezeLevel', 'uGuardGlow', 'uStudioMode', 'uAltSkin', 'uMuzzlePos', 'uChestPos']);
-    const uKg  = cacheUniforms(progKg,  ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uCamPos', 'uSunDir', 'uTime', 'uNeckProgress', 'uNeckIntensity', 'uMouthGlow', 'uBeamPower', 'uResidualSpark', 'uHitFlash', 'uFreezeLevel', 'uEvadeGlow', 'uBlueGravGlow', 'uStudioMode', 'uAltSkin', 'uMuzzle0', 'uMuzzle1', 'uMuzzle2']);
+    const uSky = cacheUniforms(progSky, ['uInvViewProj', 'uCamPos', 'uTime', 'uStudioMode', 'uMapTheme', 'uHdriTex', 'uHdriReady', 'uHdriExp', 'uHorizonTex']);
+    const uEnv = cacheUniforms(progEnv, ['uViewProj', 'uCamPos', 'uSunDir', 'uTime', 'uMapTheme', 'uGzBeamPwr', 'uGzMuzzle', 'uGzHit', 'uKgBeamPwr', 'uKgHit0', 'uKgHit1', 'uKgHit2', 'uHdriTex', 'uHdriReady', 'uHdriExp']);
+    const uGrass = cacheUniforms(progGrass, ['uViewProj', 'uTime', 'uCamPos', 'uSunDir', 'uKaiju0', 'uKaiju1', 'uHdriTex', 'uHdriReady', 'uHdriExp']);
+    const uFoliage = cacheUniforms(progFoliage, ['uViewProj', 'uTime', 'uTex', 'uCamPos', 'uSunDir', 'uHdriTex', 'uHdriReady', 'uHdriExp']);
+    const uGlb = cacheUniforms(progGlb, ['uViewProj', 'uCamPos', 'uSunDir', 'uTime', 'uMapTheme', 'uGlbTex', 'uHasTex', 'uHdriTex', 'uHdriReady', 'uHdriExp', 'uGzBeamPwr', 'uGzMuzzle', 'uGzHit', 'uKgBeamPwr', 'uKgHit0', 'uKgHit1', 'uKgHit2']);
+    const uGz  = cacheUniforms(progGz,  ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uCamPos', 'uSunDir', 'uTime', 'uDorsalProgress', 'uDorsalIntensity', 'uMouthGlow', 'uBeamPower', 'uChestEmber', 'uHitFlash', 'uFreezeLevel', 'uGuardGlow', 'uStudioMode', 'uAltSkin', 'uMuzzlePos', 'uChestPos', 'uHdriTex', 'uHdriReady', 'uHdriExp']);
+    const uKg  = cacheUniforms(progKg,  ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uCamPos', 'uSunDir', 'uTime', 'uNeckProgress', 'uNeckIntensity', 'uMouthGlow', 'uBeamPower', 'uResidualSpark', 'uHitFlash', 'uFreezeLevel', 'uEvadeGlow', 'uBlueGravGlow', 'uStudioMode', 'uAltSkin', 'uMuzzle0', 'uMuzzle1', 'uMuzzle2', 'uHdriTex', 'uHdriReady', 'uHdriExp']);
     const uMl  = progMl ? cacheUniforms(progMl, ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uCamPos', 'uSunDir', 'uTime', 'uSilkPower', 'uSilkArmorGlow', 'uHitFlash', 'uFreezeLevel', 'uStudioMode', 'uAltSkin']) : null;
-    const uLeo = progLeo ? cacheUniforms(progLeo, ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uCamPos', 'uSunDir', 'uTime', 'uShellH', 'uFurLenScale', 'uScalePower', 'uMirrorGlow', 'uHitFlash', 'uFreezeLevel', 'uStudioMode', 'uAltSkin']) : null;
+    const uLeo = progLeo ? cacheUniforms(progLeo, ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uCamPos', 'uSunDir', 'uTime', 'uShellH', 'uFurLenScale', 'uScalePower', 'uMirrorGlow', 'uHitFlash', 'uFreezeLevel', 'uStudioMode', 'uAltSkin', 'uHdriTex', 'uHdriReady', 'uHdriExp']) : null;
     const uLeoVfx = progLeoVfx ? cacheUniforms(progLeoVfx, ['uViewProj', 'uCamPos']) : null;
     const uLeoMirage = progLeoMirage ? cacheUniforms(progLeoMirage, ['uViewProj', 'uCamPos']) : null;
     const uWat = cacheUniforms(progWater, ['uViewProj', 'uCamPos', 'uSunDir', 'uTime', 'uGzPos', 'uGzVel', 'uKgPos', 'uKgVel', 'uRipples[0]', 'uGzBeamPwr', 'uGzHit', 'uKgBeamPwr', 'uKgHit0']);
@@ -4250,6 +4446,333 @@
       return tex;
     })();
 
+    // Zero-Dependency WebGL2 Radiance (.hdr / RGBE) Decoder + 7-Level RGBA16F Linear HDR Mipmap IBL System!
+    const floatToHalf = (() => {
+      const f32 = new Float32Array(1), u32 = new Uint32Array(f32.buffer);
+      return (val) => {
+        f32[0] = val;
+        const x = u32[0], sign = (x >> 16) & 0x8000;
+        let exp = ((x >> 23) & 0xff) - 127 + 15, mant = x & 0x7fffff;
+        if (exp <= 0) return sign;
+        if (exp >= 31) return sign | 0x7bff;
+        return sign | (exp << 10) | (mant >> 13);
+      };
+    })();
+
+    function parseRadianceHDR(buf) {
+      const bytes = new Uint8Array(buf);
+      let pos = 0;
+      const readLine = () => {
+        let s = '';
+        while (pos < bytes.length) {
+          const c = bytes[pos++];
+          if (c === 10) break;
+          if (c !== 13) s += String.fromCharCode(c);
+        }
+        return s;
+      };
+      while (pos < bytes.length) {
+        const line = readLine();
+        if (line.length === 0) break;
+      }
+      const resLine = readLine();
+      const m = resLine.match(/-Y\s+(\d+)\s+\+X\s+(\d+)/);
+      if (!m) throw new Error('Invalid HDR resolution header: ' + resLine);
+      const height = parseInt(m[1], 10), width = parseInt(m[2], 10);
+      const out = new Float32Array(width * height * 4);
+      const scan = new Uint8Array(width * 4);
+      for (let y = 0; y < height; y++) {
+        const b0 = bytes[pos], b1 = bytes[pos + 1], b2 = bytes[pos + 2], b3 = bytes[pos + 3];
+        if (b0 === 2 && b1 === 2 && ((b2 << 8) | b3) === width) {
+          pos += 4;
+          for (let ch = 0; ch < 4; ch++) {
+            let x = 0;
+            while (x < width) {
+              const code = bytes[pos++];
+              if (code > 128) {
+                const run = code - 128, val = bytes[pos++];
+                for (let k = 0; k < run; k++) scan[(x++) * 4 + ch] = val;
+              } else {
+                for (let k = 0; k < code; k++) scan[(x++) * 4 + ch] = bytes[pos++];
+              }
+            }
+          }
+        } else {
+          for (let i = 0; i < width * 4; i++) scan[i] = bytes[pos++];
+        }
+        const rowOff = y * width * 4;
+        for (let x = 0; x < width; x++) {
+          const e = scan[x * 4 + 3];
+          const o = rowOff + x * 4;
+          if (e > 0) {
+            const sc = Math.pow(2.0, e - 136.0);
+            out[o]     = Math.min(18.0, scan[x * 4 + 0] * sc);
+            out[o + 1] = Math.min(18.0, scan[x * 4 + 1] * sc);
+            out[o + 2] = Math.min(18.0, scan[x * 4 + 2] * sc);
+          } else {
+            out[o] = out[o + 1] = out[o + 2] = 0.0;
+          }
+          out[o + 3] = 1.0;
+        }
+      }
+      return { width, height, data: out };
+    }
+
+    function uploadHdriMipChain(width, height, floatData) {
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      let w = width, h = height, cur = floatData;
+      const maxLvl = 6;
+      for (let lvl = 0; lvl <= maxLvl; lvl++) {
+        const halfBuf = new Uint16Array(w * h * 4);
+        for (let i = 0; i < cur.length; i++) halfBuf[i] = floatToHalf(cur[i]);
+        gl.texImage2D(gl.TEXTURE_2D, lvl, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, halfBuf);
+        if (lvl < maxLvl && w > 1 && h > 1) {
+          const nw = Math.max(1, w >> 1), nh = Math.max(1, h >> 1);
+          const next = new Float32Array(nw * nh * 4);
+          for (let y = 0; y < nh; y++) {
+            const y0 = y * 2, y1 = Math.min(h - 1, y0 + 1);
+            for (let x = 0; x < nw; x++) {
+              const x0 = x * 2, x1 = Math.min(w - 1, x0 + 1);
+              const i00 = (y0 * w + x0) * 4, i10 = (y0 * w + x1) * 4;
+              const i01 = (y1 * w + x0) * 4, i11 = (y1 * w + x1) * 4;
+              const o = (y * nw + x) * 4;
+              next[o]     = (cur[i00]     + cur[i10]     + cur[i01]     + cur[i11])     * 0.25;
+              next[o + 1] = (cur[i00 + 1] + cur[i10 + 1] + cur[i01 + 1] + cur[i11 + 1]) * 0.25;
+              next[o + 2] = (cur[i00 + 2] + cur[i10 + 2] + cur[i01 + 2] + cur[i11 + 2]) * 0.25;
+              next[o + 3] = 1.0;
+            }
+          }
+          cur = next; w = nw; h = nh;
+        }
+      }
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, 0);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, maxLvl);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      return tex;
+    }
+
+    const hdriFallbackTex = (() => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 175, 220, 255]));
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      return t;
+    })();
+
+    // Seamless 1024x256 360° Layered Forest Treeline & Distant Mountain Horizon Texture (blocks clouds below horizon!)
+    const horizonForestTex = (() => {
+      const W = 1024, H = 256;
+      const c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, W, H);
+      let rng = 987654;
+      const rr = () => { rng = (rng * 1664525 + 1013904223) >>> 0; return rng / 4294967296; };
+
+      // Helper for seamless horizontal wrapping across x = 0..W
+      const wrapArc = (x, y, r, fill) => {
+        ctx.fillStyle = fill;
+        for (const ox of [-W, 0, W]) {
+          if (x + ox + r < 0 || x + ox - r > W) continue;
+          ctx.beginPath(); ctx.arc(x + ox, y, r, 0, Math.PI * 2); ctx.fill();
+        }
+      };
+
+      // Layer 1: Distant hazy Japanese blue-green mountain range (top silhouette ~58% down from top -> y=90..150)
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (let x = 0; x <= W; x += 4) {
+        const a = (x / W) * Math.PI * 2;
+        const mH = 112 - Math.sin(a * 2.0 + 0.5) * 26 - Math.sin(a * 5.0 - 1.1) * 14 - Math.cos(a * 9.0 + 0.3) * 7;
+        ctx.lineTo(x, mH);
+      }
+      ctx.lineTo(W, H); ctx.closePath();
+      const mGrad = ctx.createLinearGradient(0, 75, 0, H);
+      mGrad.addColorStop(0.0, '#6a8ba0');
+      mGrad.addColorStop(0.45, '#4b6e68');
+      mGrad.addColorStop(1.0, '#2c4c34');
+      ctx.fillStyle = mGrad;
+      ctx.fill();
+
+      // Layer 2: Mid-distance dense dark forest ridge (solid wall of deep green canopy)
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (let x = 0; x <= W; x += 4) {
+        const a = (x / W) * Math.PI * 2;
+        const fH = 140 - Math.sin(a * 3.0 + 2.0) * 14 - Math.cos(a * 7.0) * 9 - Math.sin(a * 17.0) * 4;
+        ctx.lineTo(x, fH);
+      }
+      ctx.lineTo(W, H); ctx.closePath();
+      ctx.fillStyle = '#2d4d2c';
+      ctx.fill();
+
+      // Layer 3: Lush overlapping broadleaf & pine treetop crowns along the treeline (seamless 360°!)
+      for (let i = 0; i < 240; i++) {
+        const tx = rr() * W;
+        const ty = 132 + rr() * 44;
+        const rad = 12 + rr() * 20;
+        const g = Math.floor(82 + rr() * 48);
+        const r = Math.floor(g * (0.50 + rr() * 0.16));
+        const b = Math.floor(g * (0.34 + rr() * 0.10));
+        wrapArc(tx, ty, rad, `rgb(${r},${g},${b})`);
+        // Sunlit upper crown highlight
+        wrapArc(tx - rad * 0.18, ty - rad * 0.25, rad * 0.65, `rgb(${Math.min(255, r + 24)},${Math.min(255, g + 34)},${Math.min(255, b + 14)})`);
+      }
+      // Subtle occasional spring sakura blossoms tucked into the distant park forest
+      for (let i = 0; i < 16; i++) {
+        const sx = rr() * W, sy = 148 + rr() * 26, sr = 8 + rr() * 10;
+        wrapArc(sx, sy, sr, 'rgba(222,175,192,0.82)');
+      }
+      // Solid lush dark-emerald ground skirt below the treeline so ZERO sky/clouds ever peek underneath!
+      const bGrad = ctx.createLinearGradient(0, 175, 0, H);
+      bGrad.addColorStop(0.0, 'rgba(38,68,32,0.0)');
+      bGrad.addColorStop(0.22, '#284922');
+      bGrad.addColorStop(1.0, '#1e3819');
+      ctx.fillStyle = bGrad;
+      ctx.fillRect(0, 175, W, H - 175);
+
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      return tex;
+    })();
+
+    const hdriBank = {
+      1: { url: './hdri/osaka_park_sky.hdr', tex: null, ready: false, loading: false, exposure: 0.74 },
+      2: { url: './hdri/osaka_park_sky.hdr', tex: null, ready: false, loading: false, exposure: 0.78 }
+    };
+
+    function ensureHdriLoaded(theme) {
+      const slot = hdriBank[theme];
+      if (!slot || slot.ready || slot.loading) return;
+      slot.loading = true;
+      fetch(slot.url)
+        .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+        .then((buf) => {
+          const parsed = parseRadianceHDR(buf);
+          slot.tex = uploadHdriMipChain(parsed.width, parsed.height, parsed.data);
+          slot.ready = true;
+          slot.loading = false;
+        })
+        .catch(() => { slot.loading = false; });
+    }
+    ensureHdriLoaded(env.theme || 0);
+
+    // Hardware-Instanced GLB Model GPU Cache (decoded lazily by Three.js GLTFLoader + DRACOLoader in glb-loader.js!)
+    const glbGpuCache = new Map();
+    const MAX_GLB_INST_PER_MODEL = 48;
+    const glbScratchPosYaw = new Float32Array(MAX_GLB_INST_PER_MODEL * 4);
+    const glbScratchScaleSt = new Float32Array(MAX_GLB_INST_PER_MODEL * 4);
+
+    function getOrBuildGlbGpu(name) {
+      if (glbGpuCache.has(name)) return glbGpuCache.get(name);
+      const bank = window.GlbModelBank;
+      const modelData = bank && bank.get ? bank.get(name) : null;
+      if (!modelData || !modelData.parts || !modelData.parts.length) return null;
+
+      const bInstPos = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, bInstPos);
+      gl.bufferData(gl.ARRAY_BUFFER, glbScratchPosYaw.byteLength, gl.DYNAMIC_DRAW);
+
+      const bInstScl = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, bInstScl);
+      gl.bufferData(gl.ARRAY_BUFFER, glbScratchScaleSt.byteLength, gl.DYNAMIC_DRAW);
+
+      const gpuParts = [];
+      for (const part of modelData.parts) {
+        const vao = gl.createVertexArray();
+        gl.bindVertexArray(vao);
+        const bPos = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, bPos);
+        gl.bufferData(gl.ARRAY_BUFFER, part.positions, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+        const bNrm = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, bNrm);
+        gl.bufferData(gl.ARRAY_BUFFER, part.normals, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(1);
+        gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+
+        const bCol = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, bCol);
+        gl.bufferData(gl.ARRAY_BUFFER, part.colors, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(2);
+        gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 0, 0);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, bInstPos);
+        gl.enableVertexAttribArray(3);
+        gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0);
+        gl.vertexAttribDivisor(3, 1);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, bInstScl);
+        gl.enableVertexAttribArray(4);
+        gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 0, 0);
+        gl.vertexAttribDivisor(4, 1);
+
+        const bUV = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, bUV);
+        gl.bufferData(gl.ARRAY_BUFFER, part.uvs, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(5);
+        gl.vertexAttribPointer(5, 2, gl.FLOAT, false, 0, 0);
+
+        const bIdx = gl.createBuffer();
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bIdx);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, part.indices, gl.STATIC_DRAW);
+        gl.bindVertexArray(null);
+
+        let tex = null;
+        if (part.image) {
+          tex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, part.image);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, isTouchDevice ? gl.LINEAR_MIPMAP_NEAREST : gl.LINEAR_MIPMAP_LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+          gl.bindTexture(gl.TEXTURE_2D, null);
+        }
+
+        gpuParts.push({
+          vao,
+          tex,
+          count: part.indices.length,
+          type: part.indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT
+        });
+      }
+
+      const rec = { bInstPos, bInstScl, parts: gpuParts, height: modelData.height };
+      glbGpuCache.set(name, rec);
+      return rec;
+    }
+
+    function ensureGlbMapLoaded(curEnv) {
+      if (!curEnv || !curEnv.glbModelNames || !curEnv.glbModelNames.length) return;
+      window.__pendingGlbModels = curEnv.glbModelNames.slice();
+      if (window.GlbModelBank && window.GlbModelBank.ensureModels) {
+        window.GlbModelBank.ensureModels(curEnv.glbModelNames);
+      }
+    }
+    ensureGlbMapLoaded(env);
+
     // Alpha-Cutout Foliage Branch-Card VAO & Dynamic Position Buffer (so trees collapse cleanly when stomped!)
     const vaoFoliage = gl.createVertexArray();
     gl.bindVertexArray(vaoFoliage);
@@ -4319,6 +4842,8 @@
       rebuildWaterMeshForEnv(env);
       rebuildGrassMeshForEnv(env);
       rebuildFoliageForEnv(env);
+      ensureHdriLoaded(env.theme || 0);
+      ensureGlbMapLoaded(env);
       if (state) {
         state.mapId = env.mapId || targetId;
         state.mapTheme = env.theme || 0;
@@ -5119,6 +5644,7 @@
         b.destroyed = false;
         b.crushHit = 0;
         b.collapseScale = 1.0;
+        if (b.isGlb && b.glbRef) { b.glbRef.collapseScale = 1.0; b.glbRef.heat = 0.0; }
         b.h = b.maxH;
         b.heatBlue = 0;
         b.heatGold = 0;
@@ -6516,6 +7042,7 @@
         if (b.destroyed && b.collapseScale > 0.16) {
           b.collapseScale = Math.max(0.16, b.collapseScale - dt * 1.45);
           b.h = b.maxH * b.collapseScale;
+          if (b.isGlb && b.glbRef) b.glbRef.collapseScale = b.collapseScale;
           // Progressive floor-by-floor pancake dust & flying rubble chips while collapsing!
           if ((b.lastCollapseEmitScale || 1.0) - b.collapseScale >= 0.22) {
             b.lastCollapseEmitScale = b.collapseScale;
@@ -7058,8 +7585,8 @@
           rk.rot[0] += rk.rotSpd[0] * effDt; rk.rot[1] += rk.rotSpd[1] * effDt; rk.rot[2] += rk.rotSpd[2] * effDt;
         }
 
-        // Gentle atmospheric Ginza smoke (skipped in clean Neutral-Grey Studio Showcase Mode!)
-        if (state.showcase.envMode !== 'studio') {
+        // Gentle atmospheric Ginza smoke (ONLY on 1949 Ginza & skipped in clean Neutral-Grey Studio Showcase Mode!)
+        if (state.showcase.envMode !== 'studio' && (env.theme || 0) === 0 && env.craters && env.craters.length > 0) {
           smokeTimer -= effDt;
           if (smokeTimer <= 0) {
             smokeTimer = 0.26;
@@ -8520,45 +9047,72 @@
           });
         }
       }
-      ashMoteTimer -= dt;
-      if (ashMoteTimer <= 0) {
-        ashMoteTimer = 0.065;
-        const pRef = state.fighters[state.playerRole].anim.pos;
-        if (Math.random() < 0.45) {
-          // Wide, low-drifting pale silver-grey Ginza smoke/dust banks rolling across streets!
+      // Theme-Specific Ambient Airborne Particles:
+      //  - theme 0 (1949 Ginza): war-smoke & drifting grey ash motes
+      //  - theme 1 (Sunny Mountain Forest): clean air + sparse drifting green forest leaves!
+      //  - theme 2 (Himeji Castle): clean air + gentle falling pink sakura cherry blossoms!
+      //  - theme 3 (Neon Metropolis): clean night air (zero ash/smoke!)
+      const curThemeAmb = env.theme || 0;
+      if (curThemeAmb === 0) {
+        ashMoteTimer -= dt;
+        if (ashMoteTimer <= 0) {
+          ashMoteTimer = 0.065;
+          const pRef = state.fighters[state.playerRole].anim.pos;
+          if (Math.random() < 0.45) {
+            pushParticle({
+              kind: 'puff',
+              pos: [pRef[0] + (Math.random() - 0.5) * 28.0, 0.45 + Math.random() * 2.2, pRef[2] + (Math.random() - 0.5) * 28.0],
+              vel: [0.85 + Math.random() * 0.65, 0.04 + Math.random() * 0.12, -0.45 + Math.random() * 0.50],
+              gravity: 0.0, drag: 0, bounce: 0,
+              rot: Math.random() * 6.283, rotSpd: 0.18, seed: Math.random(),
+              size0: 1.85, size1: 4.40,
+              color: [0.46, 0.48, 0.49, 0.16],
+              age: 0, life: 2.6 + Math.random() * 1.4
+            });
+          } else {
+            pushParticle({
+              kind: 'puff',
+              pos: [pRef[0] + (Math.random() - 0.5) * 24.0, 0.6 + Math.random() * 5.2, pRef[2] + (Math.random() - 0.5) * 24.0],
+              vel: [0.75 + Math.random() * 0.65, -0.06 + Math.random() * 0.22, -0.35 + Math.random() * 0.45],
+              gravity: 0.0, drag: 0, bounce: 0,
+              rot: Math.random() * 6.283, rotSpd: 0.35, seed: Math.random(),
+              size0: 0.18, size1: 0.48,
+              color: [0.34, 0.35, 0.36, 0.24],
+              age: 0, life: 2.6 + Math.random() * 1.4
+            });
+          }
+        }
+      } else if (curThemeAmb === 1) {
+        ashMoteTimer -= dt;
+        if (ashMoteTimer <= 0) {
+          ashMoteTimer = isTouchDevice ? 0.28 : 0.16;
+          const pRef = state.fighters[state.playerRole].anim.pos;
+          const gTone = 0.54 + Math.random() * 0.22;
           pushParticle({
             kind: 'puff',
-            pos: [pRef[0] + (Math.random() - 0.5) * 28.0, 0.45 + Math.random() * 2.2, pRef[2] + (Math.random() - 0.5) * 28.0],
-            vel: [0.85 + Math.random() * 0.65, 0.04 + Math.random() * 0.12, -0.45 + Math.random() * 0.50],
-            gravity: 0.0,
-            drag: 0,
-            bounce: 0,
-            rot: Math.random() * 6.283,
-            rotSpd: 0.18,
-            seed: Math.random(),
-            size0: 1.85,
-            size1: 4.40,
-            color: [0.46, 0.48, 0.49, 0.16],
-            age: 0,
-            life: 2.6 + Math.random() * 1.4
+            pos: [pRef[0] + (Math.random() - 0.5) * 24.0, pRef[1] + 1.2 + Math.random() * 5.8, pRef[2] + (Math.random() - 0.5) * 24.0],
+            vel: [0.65 + Math.random() * 0.75, -0.26 - Math.random() * 0.24, -0.35 + Math.random() * 0.65],
+            gravity: 0.04, drag: 0.15, bounce: 0,
+            rot: Math.random() * 6.283, rotSpd: 2.4 + Math.random() * 2.0, seed: Math.random(),
+            size0: 0.075, size1: 0.105,
+            color: [0.22 + Math.random() * 0.14, gTone, 0.14 + Math.random() * 0.08, 0.85],
+            age: 0, life: 3.0 + Math.random() * 1.6
           });
-        } else {
-          // Drifting airborne soot & ash motes
+        }
+      } else if (curThemeAmb === 2) {
+        ashMoteTimer -= dt;
+        if (ashMoteTimer <= 0) {
+          ashMoteTimer = isTouchDevice ? 0.22 : 0.12;
+          const pRef = state.fighters[state.playerRole].anim.pos;
           pushParticle({
             kind: 'puff',
-            pos: [pRef[0] + (Math.random() - 0.5) * 24.0, 0.6 + Math.random() * 5.2, pRef[2] + (Math.random() - 0.5) * 24.0],
-            vel: [0.75 + Math.random() * 0.65, -0.06 + Math.random() * 0.22, -0.35 + Math.random() * 0.45],
-            gravity: 0.0,
-            drag: 0,
-            bounce: 0,
-            rot: Math.random() * 6.283,
-            rotSpd: 0.35,
-            seed: Math.random(),
-            size0: 0.18,
-            size1: 0.48,
-            color: [0.34, 0.35, 0.36, 0.24],
-            age: 0,
-            life: 2.6 + Math.random() * 1.4
+            pos: [pRef[0] + (Math.random() - 0.5) * 24.0, pRef[1] + 1.5 + Math.random() * 6.0, pRef[2] + (Math.random() - 0.5) * 24.0],
+            vel: [0.55 + Math.random() * 0.60, -0.34 - Math.random() * 0.22, -0.25 + Math.random() * 0.55],
+            gravity: 0.03, drag: 0.18, bounce: 0,
+            rot: Math.random() * 6.283, rotSpd: 2.8 + Math.random() * 2.2, seed: Math.random(),
+            size0: 0.068, size1: 0.098,
+            color: [1.0, 0.70 + Math.random() * 0.16, 0.82 + Math.random() * 0.12, 0.88],
+            age: 0, life: 3.2 + Math.random() * 1.6
           });
         }
       }
@@ -8743,6 +9297,15 @@
 
       // 1a) Draw Clean Neutral-Grey Studio Floor OR 1949 Bombed-Out Ginza Land, Ruins, Wako Clock Tower & Sunk Ships
       const isStudio = (isShowcase && state.showcase.envMode === 'studio');
+      const activeHdri = (!isStudio && hdriBank[env.theme || 0] && hdriBank[env.theme || 0].ready) ? hdriBank[env.theme || 0] : null;
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, activeHdri ? activeHdri.tex : hdriFallbackTex);
+      const bindHdriUniforms = (uObj) => {
+        if (!uObj) return;
+        if (uObj.uHdriTex) gl.uniform1i(uObj.uHdriTex, 2);
+        if (uObj.uHdriReady) gl.uniform1f(uObj.uHdriReady, activeHdri ? 1.0 : 0.0);
+        if (uObj.uHdriExp) gl.uniform1f(uObj.uHdriExp, activeHdri ? activeHdri.exposure : 1.0);
+      };
       if (isStudio) {
         gl.useProgram(progStudioFloor);
         gl.uniformMatrix4fv(uSF.uViewProj, false, vp);
@@ -8763,6 +9326,7 @@
         gl.uniform3fv(uEnv.uKgHit0, kgBeamHits[0]);
         gl.uniform3fv(uEnv.uKgHit1, kgBeamHits[1]);
         gl.uniform3fv(uEnv.uKgHit2, kgBeamHits[2]);
+        bindHdriUniforms(uEnv);
         gl.bindVertexArray(vaoEnv);
         gl.drawElements(gl.TRIANGLES, env.indices.length, envIdxType, 0);
 
@@ -8774,6 +9338,7 @@
           gl.uniform1f(uGrass.uTime, nowSec);
           gl.uniform3fv(uGrass.uCamPos, eye);
           gl.uniform3fv(uGrass.uSunDir, sunDir);
+          bindHdriUniforms(uGrass);
           const actRoles = getActiveRoles();
           const f0 = actRoles[0] && state.fighters[actRoles[0]] ? state.fighters[actRoles[0]].anim : null;
           const f1 = actRoles[1] && state.fighters[actRoles[1]] ? state.fighters[actRoles[1]].anim : null;
@@ -8795,9 +9360,64 @@
           gl.activeTexture(gl.TEXTURE0);
           gl.bindTexture(gl.TEXTURE_2D, foliageTex);
           gl.uniform1i(uFoliage.uTex, 0);
+          bindHdriUniforms(uFoliage);
           gl.bindVertexArray(vaoFoliage);
           gl.drawElements(gl.TRIANGLES, foliageIdxCount, foliageIdxType, 0);
           gl.enable(gl.CULL_FACE);
+        }
+
+        // 1d) Draw Hardware-Instanced Free GLB City & Osaka Castle Models (supports multi-material textured GLBs!)
+        if (env.glbInstances && env.glbInstances.length > 0 && env.glbModelNames) {
+          gl.disable(gl.CULL_FACE);
+          gl.useProgram(progGlb);
+          gl.uniformMatrix4fv(uGlb.uViewProj, false, vp);
+          gl.uniform3fv(uGlb.uCamPos, eye);
+          gl.uniform3fv(uGlb.uSunDir, sunDir);
+          gl.uniform1f(uGlb.uTime, nowSec);
+          gl.uniform1i(uGlb.uMapTheme, env.theme || 0);
+          gl.uniform1i(uGlb.uGlbTex, 0);
+          gl.uniform1f(uGlb.uGzBeamPwr, gzAnim.breath.beamPower);
+          gl.uniform3fv(uGlb.uGzMuzzle, gzAnim.breath.muzzleWorldPos);
+          gl.uniform3fv(uGlb.uGzHit, gzBeamHit);
+          gl.uniform1f(uGlb.uKgBeamPwr, kgAnim.beam.beamPower);
+          gl.uniform3fv(uGlb.uKgHit0, kgBeamHits[0]);
+          gl.uniform3fv(uGlb.uKgHit1, kgBeamHits[1]);
+          gl.uniform3fv(uGlb.uKgHit2, kgBeamHits[2]);
+          bindHdriUniforms(uGlb);
+          for (let mi = 0; mi < env.glbModelNames.length; mi++) {
+            const mName = env.glbModelNames[mi];
+            const gpu = getOrBuildGlbGpu(mName);
+            if (!gpu) continue;
+            let cnt = 0;
+            for (let ii = 0; ii < env.glbInstances.length && cnt < MAX_GLB_INST_PER_MODEL; ii++) {
+              const inst = env.glbInstances[ii];
+              if (inst.model !== mName) continue;
+              const o = cnt * 4;
+              glbScratchPosYaw[o]     = inst.x;
+              glbScratchPosYaw[o + 1] = inst.y;
+              glbScratchPosYaw[o + 2] = inst.z;
+              glbScratchPosYaw[o + 3] = inst.yaw;
+              glbScratchScaleSt[o]     = inst.targetH / gpu.height;
+              glbScratchScaleSt[o + 1] = inst.collapseScale;
+              glbScratchScaleSt[o + 2] = inst.heat || 0.0;
+              glbScratchScaleSt[o + 3] = 0.0;
+              cnt++;
+            }
+            if (cnt > 0) {
+              gl.bindBuffer(gl.ARRAY_BUFFER, gpu.bInstPos);
+              gl.bufferSubData(gl.ARRAY_BUFFER, 0, glbScratchPosYaw, 0, cnt * 4);
+              gl.bindBuffer(gl.ARRAY_BUFFER, gpu.bInstScl);
+              gl.bufferSubData(gl.ARRAY_BUFFER, 0, glbScratchScaleSt, 0, cnt * 4);
+              for (let pi = 0; pi < gpu.parts.length; pi++) {
+                const pt = gpu.parts[pi];
+                gl.activeTexture(gl.TEXTURE0);
+                gl.bindTexture(gl.TEXTURE_2D, pt.tex || hdriFallbackTex);
+                gl.uniform1f(uGlb.uHasTex, pt.tex ? 1.0 : 0.0);
+                gl.bindVertexArray(pt.vao);
+                gl.drawElementsInstanced(gl.TRIANGLES, pt.count, pt.type, 0, cnt);
+              }
+            }
+          }
         }
       }
 
@@ -8831,6 +9451,7 @@
         gl.uniform1i(uGz.uAltSkin, altFlag);
         gl.uniform3fv(uGz.uMuzzlePos, anim.breath.muzzleWorldPos);
         gl.uniform3fv(uGz.uChestPos, anim.breath.chestWorldPos);
+        bindHdriUniforms(uGz);
         gl.bindVertexArray(gzGL.vao);
         gl.drawElements(gl.TRIANGLES, gzGL.count, gzGL.type, 0);
       };
@@ -8858,6 +9479,7 @@
         gl.uniform3fv(uKg.uMuzzle0, anim.muzzles[0].pos);
         gl.uniform3fv(uKg.uMuzzle1, anim.muzzles[1].pos);
         gl.uniform3fv(uKg.uMuzzle2, anim.muzzles[2].pos);
+        bindHdriUniforms(uKg);
         gl.bindVertexArray(kgGL.vao);
         gl.drawElements(gl.TRIANGLES, kgGL.count, kgGL.type, 0);
       };
@@ -8898,6 +9520,7 @@
         gl.uniform1f(uLeo.uFreezeLevel, anim.freeze ? anim.freeze.level : 0.0);
         gl.uniform1i(uLeo.uStudioMode, isStudio ? 1 : 0);
         gl.uniform1i(uLeo.uAltSkin, altFlag);
+        bindHdriUniforms(uLeo);
         gl.uniform1f(uLeo.uShellH, 0.0);
         gl.bindVertexArray(leoGL.base.vao);
         gl.drawElements(gl.TRIANGLES, leoGL.base.count, leoGL.base.type, 0);
@@ -8964,6 +9587,10 @@
       gl.uniform1f(uSky.uTime, nowSec);
       gl.uniform1i(uSky.uStudioMode, isStudio ? 1 : 0);
       gl.uniform1i(uSky.uMapTheme, env.theme || 0);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, horizonForestTex);
+      gl.uniform1i(uSky.uHorizonTex, 1);
+      bindHdriUniforms(uSky);
       gl.bindVertexArray(vaoEmpty);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.depthFunc(gl.LESS);

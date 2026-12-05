@@ -8,13 +8,14 @@
 
 ## 1. 目前版本與線上狀態
 
-- **最新線上版本**：`v20261205-14`
+- **最新線上版本**：`v20261205-16`
 - **GitHub Repo**：`feeling00480-commits/g00-kaiju-battle-3d`（`main` 分支）
-- **線上測試網址**：https://feeling00480-commits.github.io/g00-kaiju-battle-3d/?v=20261205-14
+- **線上測試網址**：https://feeling00480-commits.github.io/g00-kaiju-battle-3d/?v=20261205-16
 - **最後更新日期**：`2026-12-05`
 - **目前驗證狀態**：
-  - PC 端：Headless Chrome WebGL2 驗證 4 張地圖（銀座／晴空山林／姬路古都／霓虹都會）與飛行高度上限 0 JS / 0 WebGL 錯誤。
-  - 手機端：Headless Chrome `?touch=1`（`844×390` 橫向）驗證全 4 張地圖 + 怪獸爭霸戰選角/階梯 UI 完美貼合（`selFit: true`, `ladFit: true`）且 0 JS / 0 WebGL 錯誤。
+  - PC 端：Headless Chrome WebGL2 驗證 3 張啟用地圖（1949 銀座／晴空山林／大阪古城）＋真實 360° 實拍 HDRI 與多材質貼圖 `osaka-jo.glb` 0 JS / 0 WebGL 錯誤。
+  - 手機端：Headless Chrome `?touch=1`（`844×390` 橫向）驗證全地圖＋大阪古城 `osaka-jo.glb` 0 JS / 0 WebGL 錯誤。
+  - 曼哈頓夜景地圖（`metropolis`）已暫時自選單與爭霸戰輪替下架，保留於待辦進行大幅寫實重製。
 
 ---
 
@@ -127,6 +128,13 @@
     - `晴空山林` 桌機 `142k` 實體面 + `74k` 樹葉 + `330k` 草地 → 手機減面至 **`20.8k` 實體面（-85.4%）+ `3.8k` 樹葉（-94.8%）+ `15.6k` 雙葉精簡草簇（-95.3%）**。
     - `姬路古都` 實體面 `32.2k → 12.0k（-62.6%）`，`霓虹都會` 實體面 `21.2k → 9.0k（-57.5%）`。
     - `SKY_FS`、`GRASS_FS`、`FOLIAGE_FS` 全數接入 `#define MOBILE_GPU 1` 快速路徑與 `LINEAR_MIPMAP_NEAREST`；怪獸爭霸戰 UI 新增 `@media (max-height: 500px)` 手機橫向緊湊排版。
+- [x] **2026-12-05 真實 360° HDRI 照明＋大阪城本丸實景重構＋無縫地平線融合**（`v20261205-16`）：
+  - **零依賴 WebGL2 HDRI + IBL**：原生 Radiance `.hdr` 解碼＋7 層 `RGBA16F` Mipmap（`hdri/osaka_park_sky.hdr`，Poly Haven CC0 實拍 360° 森林地平線與積雲天空），餵給天空、地形、草地、樹葉、GLB 建築與怪獸。
+  - **地圖邊界無縫融合**：地形外緣（`34m → 53.2m`）即時取樣對應視角 HDRI 地平線色彩做平滑漸變融合，搭配低飽和橄欖綠森林／暖砂石色調，徹底消除 3D 地圖方形邊界。
+  - **大阪古城（`himeji` 槽位升級）**：依 Google Maps 鳥瞰圖重建 T 形本丸花崗岩石垣、三面運河護城河＋南側空堀、西南日本庭園池塘、東側矮長 Miraiza 紅磚樓，並透過 `glb-loader.js`（Three.js `GLTFLoader` + `DRACOLoader`）載入優化後之真實多材質貼圖 **`public/models/osaka-jo.glb`**（`14.2 MB / 19,136 碎網格` 合併為 `3.99 MB / 21 材質網格`，55m 等高比例且可破壞倒塌）及免費 `torii-gate.glb`、`temple-hall-01.glb`。
+  - **四地圖環境微粒分流**：僅 `1949 銀座` 保留灰燼；`晴空山林` 改飄少量綠葉、`大阪古城` 改飄粉紅櫻花瓣，徹底清除漂浮黑影。
+  - **曼哈頓夜景地圖**：暫時從選單與爭霸戰輪替移除，待下一階段大幅寫實翻新。
+- [ ] **曼哈頓夜景／紐約摩天樓地圖大幅寫實重製**：改用高精度寫實大樓街廓、柏油車道標線＋斑馬線、夜景 HDRI 倒影。
   - 哥吉拉 `E` 霸體護胸衝鋒：6.2m 突進、`-85%`/`-88%` 減傷、霸體免控場、`72` 傷＋`92` 大量倒地判定；基多拉 `E` 改為全程無敵側閃。
   - 摩斯拉 LEO `E` 改為 `96` 顆翡翠微光鱗粉環繞；`Q` 蜃樓幻影升級為 GPU Instancing 單 Draw Call `56` 隻（手機 `32` 隻）迷你閃亮分身蛾。
 - [x] **2026-12-05 怪獸爭霸戰（Arcade 4 連戰）＋ 3 張全新 3D 地圖＋自由對戰防連抽**（`arena-maps.js`, `portraits/*.png`, `battle-arena.js`, `index.html`）：

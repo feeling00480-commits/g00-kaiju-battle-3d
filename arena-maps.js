@@ -15,7 +15,7 @@
 })(typeof self !== 'undefined' ? self : this, function (root) {
   'use strict';
 
-  const MAP_LIST = ['ginza', 'forest', 'himeji', 'metropolis'];
+  const MAP_LIST = ['ginza', 'forest', 'himeji'];
   const MAP_META = {
     ginza: {
       id: 'ginza',
@@ -35,19 +35,19 @@
     },
     himeji: {
       id: 'himeji',
-      name: '姬路城・現代古都',
-      shortName: '姬路古都',
+      name: '大阪城・本丸古都',
+      shortName: '大阪古城',
       theme: 2,
       hasWater: true,
-      desc: '中央白鷺大天守＆石垣高台・環城護城河涉水・外圍現代都市'
+      desc: '大阪城本丸石垣高台＆運河護城河・55m 天守閣・日本庭園＆紅磚歷史城樓'
     },
     metropolis: {
       id: 'metropolis',
-      name: '深夜霓虹・摩天大都會',
+      name: '深夜霓虹・摩天大都會（重製中）',
       shortName: '霓虹都會',
       theme: 3,
       hasWater: false,
-      desc: '深夜暗黑摩天樓峽谷・四周霓虹光影看板・油罐車＆高壓變電站'
+      desc: '重製中'
     }
   };
 
@@ -465,8 +465,8 @@
             leafSize:   lowPoly ? 8.6 : 6.4,
             leafVar:    0.22,
             doubleCard: !lowPoly,
-            barkCol:    [0.32, 0.20, 0.13],
-            leafTint:   [0.82 + rand(0.18, -0.10), 0.94 + rand(0.10, -0.10), 0.72 + rand(0.12, -0.08)],
+            barkCol:    [0.26, 0.17, 0.11],
+            leafTint:   [0.58 + rand(0.14, -0.08), 0.68 + rand(0.10, -0.08), 0.40 + rand(0.08, -0.06)],
             texVariant: 0.0
           }
         : {
@@ -490,8 +490,8 @@
             leafSize:   lowPoly ? 11.5 : 9.5,
             leafVar:    0.25,
             doubleCard: !lowPoly,
-            barkCol:    isSakura ? [0.27, 0.18, 0.15] : [0.28, 0.20, 0.13],
-            leafTint:   isSakura ? [1.0, 0.86, 0.91] : [0.76 + rand(0.18, -0.08), 0.92 + rand(0.10, -0.08), 0.66],
+            barkCol:    isSakura ? [0.24, 0.16, 0.13] : [0.24, 0.17, 0.11],
+            leafTint:   isSakura ? [0.92, 0.79, 0.82] : [0.54 + rand(0.14, -0.08), 0.65 + rand(0.10, -0.08), 0.36 + rand(0.08, -0.06)],
             texVariant: isSakura ? 1.0 : 0.0
           };
 
@@ -827,9 +827,9 @@
       const hiSun = smoothstep(1.8, 6.5, y);
 
       const grassPatch = 0.5 + 0.5 * Math.sin(x * 0.22 + Math.cos(z * 0.19) * 1.6);
-      let r = 0.20 + grassPatch * 0.08 + hiSun * 0.05 + rockiness * 0.22;
-      let g = 0.44 + grassPatch * 0.08 - hiSun * 0.04 - rockiness * 0.08;
-      let b = 0.15 + rockiness * 0.13;
+      let r = 0.17 + grassPatch * 0.07 + hiSun * 0.06 + rockiness * 0.20;
+      let g = 0.30 + grassPatch * 0.07 - hiSun * 0.03 - rockiness * 0.06;
+      let b = 0.10 + rockiness * 0.11;
       let tag = 0.05;
 
       if (roadF > 0.01) {
@@ -979,156 +979,242 @@
   }
 
   // =========================================================================
-  // MAP 3: 姬路城・現代古都 (Himeji Castle White Tenshukaku + Moat + Modern City)
+  // MAP 3: 大阪城・本丸古都 (Osaka Castle Aerial Layout: Zigzag Granite Ishigaki Citadel,
+  //        Emerald Moat Canal, Iconic Green-Roof & Black-Gold Tenshukaku, Miraiza Long Brick Building,
+  //        SW Japanese Pond Garden, Sakuramon Bridge & 360° Lush Park Forest Ring!)
   // =========================================================================
   function buildHimejiEnvironment(lowPoly) {
     const isLow = !!lowPoly;
     const mb = createMeshBuilder();
-    const WATER_LEVEL = -0.45;
+    const WATER_LEVEL = -0.35;
+    const HONMARU_Y = 1.65;
 
-    // Square Castle Moat ring around the Castle & Sannomaru Plaza (inner island [-18..18] x [-16..18], moat width ~4.2m, with bridges at south/east/west!)
+    // Honmaru Island SDF matching top-down Osaka Castle bird's-eye plan!
+    // Narrower NW behind Tenshukaku + wider SW Japanese Pond Garden + straight East wall along Miraiza!
+    const honmaruSignedDist = (x, z) => {
+      const northWing = Math.max(Math.abs(x - 1.5) - 12.2, Math.abs(z + 8.5) - 7.5);
+      const southWing = Math.max(Math.abs(x + 0.5) - 14.5, Math.abs(z - 4.8) - 8.4);
+      const swBastion = Math.max(Math.abs(x + 12.2) - 4.2, Math.abs(z - 8.5) - 4.6);
+      return Math.min(northWing, Math.min(southWing, swBastion));
+    };
+
+    // Moat Canal SDF (> 0 inside shimmering water: North, West & East water canals; South is grassy dry moat!)
     const shoreSignedDist = (x, z) => {
-      const boxDist = Math.max(Math.abs(x) - 18.0, Math.abs(z - 1.0) - 17.5);
-      // Moat band lies where boxDist is in [0, 4.4]
-      const moatCenter = Math.abs(boxDist - 2.2) - 2.2; // < 0 inside moat water!
-      // Stone entrance bridges across South (Sakuramon Bridge), West & East
-      const onSouthBridge = (Math.abs(x) < 3.4 && z > 16.0 && z < 25.0);
-      const onWestBridge  = (Math.abs(z - 5.0) < 2.6 && x < -16.0 && x > -25.0);
-      const onEastBridge  = (Math.abs(z - 5.0) < 2.6 && x > 16.0 && x < 25.0);
-      if (onSouthBridge || onWestBridge || onEastBridge) return -2.0;
-      return -moatCenter; // > 0 inside water!
+      // North Gokurakubashi pedestrian bridge at x ≈ +1.5
+      const onNorthBridge = (Math.abs(x - 1.5) < 1.8 && z < -15.0 && z > -26.0);
+      if (onNorthBridge) return -2.5;
+      // South side (z > 12.8) is the famous grassy dry moat (南空堀) crossed by Sakuramon Bridge!
+      if (z > 13.0) return -3.0;
+      const hd = honmaruSignedDist(x, z);
+      const moatBand = 4.6 - Math.abs(hd - 5.4);
+      return moatBand; // > 0 inside moat water!
     };
 
     const isWaterAt = (x, z) => shoreSignedDist(x, z) > 0;
 
+    // SW Japanese Garden Pond inside Honmaru (x ≈ -9.4, z ≈ +5.2)
+    const gardenPondDist = (x, z) => {
+      const dx = (x + 9.4) / 3.6, dz = (z - 5.2) / 2.8;
+      return 1.0 - Math.hypot(dx, dz); // > 0 inside pond
+    };
+
     const getGroundHeight = (x, z) => {
-      const sd = shoreSignedDist(x, z);
-      if (sd > 0) {
-        return -0.60 - 0.85 * smoothstep(0, 1.8, sd);
+      // South Sakuramon Bridge ramps smoothly from outer park (0.2) up to Honmaru (1.65)
+      if (Math.abs(x - 2.2) < 2.4 && z >= 12.6 && z <= 22.5) {
+        const u = clamp((22.5 - z) / (22.5 - 12.6), 0, 1);
+        return 0.20 + (HONMARU_Y - 0.20) * smoothstep(0.0, 1.0, u);
       }
-      // Elevated castle mound (Honmaru) centered around (0, -7.5)
-      const castleMound = 2.15 * Math.exp(-((x * x) / 68.0 + ((z + 8.5) * (z + 8.5)) / 52.0));
-      return castleMound > 0.12 ? castleMound : 0.0;
+      if (Math.abs(x + 2.0) < 1.85 && z <= -15.2 && z >= -24.0) {
+        const u = clamp((z + 24.0) / (-15.2 + 24.0), 0, 1);
+        return 0.20 + (HONMARU_Y - 0.20) * smoothstep(0.0, 1.0, u);
+      }
+      const hd = honmaruSignedDist(x, z);
+      if (hd <= 0.0) {
+        const gp = gardenPondDist(x, z);
+        if (gp > 0.0) return HONMARU_Y - 0.32 * smoothstep(0.0, 0.65, gp);
+        return HONMARU_Y;
+      }
+      const sd = shoreSignedDist(x, z);
+      if (sd > 0.0) {
+        return -0.55 - 0.85 * smoothstep(0.0, 1.8, sd);
+      }
+      // Steep battered drop between Honmaru edge (hd 0..0.9) and moat
+      if (hd < 1.2) {
+        return HONMARU_Y * (1.0 - smoothstep(0.0, 1.1, hd)) - 0.55 * smoothstep(0.0, 1.1, hd);
+      }
+      // Outer Osaka Castle Park gentle lush ground
+      return 0.18 + Math.sin(x * 0.06) * Math.cos(z * 0.06) * 0.16;
     };
 
     const getWaterDepth = (x, z) => isWaterAt(x, z) ? Math.max(0, WATER_LEVEL - getGroundHeight(x, z)) : 0.0;
 
-    // 1. Terrain: Sannomaru Grass Lawn, White Gravel Paths, Castle Moat Bed, Outer Modern Asphalt Avenue!
+    // 1. Terrain Grid: Color-matched to the photographed HDRI olive-forest, warm earth & historic stonework!
     mb.buildTerrainGrid(getGroundHeight, (x, y, z) => {
-      if (y < -0.25) return [0.09, 0.14, 0.15, 0.05]; // Moat seabed
-      const inOuterCity = Math.abs(x) > 22.5 || Math.abs(z - 1.0) > 22.0;
-      if (inOuterCity) {
-        // Modern paved avenue & sidewalks surrounding the historic moat
-        const isRoad = Math.abs(Math.abs(x) - 25.5) < 2.6 || Math.abs(z - 25.5) < 2.8 || Math.abs(z + 23.5) < 2.6;
-        return isRoad ? [0.22, 0.23, 0.25, 0.05] : [0.34, 0.35, 0.36, 0.05];
+      if (y < -0.15) return [0.06, 0.12, 0.09, 0.05]; // Deep emerald moat bed
+      const hd = honmaruSignedDist(x, z);
+      if (hd <= 0.35) {
+        // Inside Honmaru Citadel Plateau!
+        if (gardenPondDist(x, z) > 0.02) return [0.09, 0.18, 0.14, 0.05]; // Japanese garden dark-jade pond
+        // NE Green Rectangular Lawn next to Osaka Castle Keep (natural warm olive turf!)
+        if (x > -0.5 && x < 7.8 && z > -14.2 && z < -6.8) {
+          return [0.20, 0.29, 0.11, 0.05];
+        }
+        // SW Garden grass & perimeter greenery banks
+        if ((x < -5.8 && z > 0.5) || hd > -2.0) {
+          return [0.17, 0.26, 0.10, 0.05];
+        }
+        // Central wide warm sunlit sandstone-gravel Honmaru battle plaza!
+        return [0.55, 0.50, 0.41, 0.05];
       }
-      // Sannomaru Wide Grassy Lawn (center-south open battle plaza!)
-      if (Math.abs(x) < 10.5 && z > 1.5 && z < 14.5) {
-        return [0.36, 0.50, 0.26, 0.05];
-      }
-      // Castle gravel courtyard & white-stone paths
-      if (Math.abs(x) < 14.5 && z > -14.0 && z < 16.5) {
-        return [0.66, 0.63, 0.56, 0.05];
-      }
-      return [0.30, 0.44, 0.24, 0.05];
-    }, isLow ? 52 : 84, 54);
+      // Outer Osaka Castle Park: deep olive-forest turf + warm ochre dry earth patches matching HDRI horizon!
+      const ringDist = Math.abs(hd - 12.2);
+      const isOuterWalk = ringDist < 1.6 || (Math.abs(x - 2.2) < 2.6 && z > 20.5 && z < 36.0) || (x > 16.0 && z > 20.0 && Math.hypot(x - 22.0, z - 27.5) < 6.5);
+      if (isOuterWalk) return [0.52, 0.47, 0.38, 0.05];
+      const gVar = 0.5 + 0.5 * Math.sin(x * 0.16 + Math.cos(z * 0.14));
+      const earthMix = smoothstep(0.55, 0.95, 0.5 + 0.5 * Math.cos(x * 0.09 - z * 0.11)) * 0.32;
+      const gr = (0.14 + gVar * 0.04) * (1 - earthMix) + 0.32 * earthMix;
+      const gg = (0.23 + gVar * 0.05) * (1 - earthMix) + 0.28 * earthMix;
+      const gb = (0.08 + gVar * 0.02) * (1 - earthMix) + 0.15 * earthMix;
+      return [gr, gg, gb, 0.05];
+    }, isLow ? 56 : 92, 54);
 
-    // Stone Bridge Decks spanning the moat (Sakuramon South Bridge, West & East bridges)
-    mb.pushBox(0, -0.15, 20.7, 3.3, 0.28, 3.0, [0.58, 0.56, 0.52], [0.64, 0.62, 0.58], 0.5);
-    mb.pushBox(-20.2, -0.15, 5.0, 3.0, 0.28, 2.5, [0.58, 0.56, 0.52], [0.64, 0.62, 0.58], 0.5);
-    mb.pushBox(20.2, -0.15, 5.0, 3.0, 0.28, 2.5, [0.58, 0.56, 0.52], [0.64, 0.62, 0.58], 0.5);
+    // 2. Massive Battered Granite Stone Fortress Walls (大阪城巨大花崗岩石垣!) ringing Honmaru & Zigzag Bastions!
+    const ishigakiWall = [0.46, 0.44, 0.40];
+    const ishigakiTop  = [0.54, 0.52, 0.47];
+    const wallBot = -1.15, wallH = HONMARU_Y - wallBot + 0.04;
+    // South wall (split for Sakuramon entrance ramp), North, East, West + NW & SW protruding bastions
+    mb.pushSlopedBox(-7.4, wallBot, 13.0, 8.6, 1.8, 7.6, 0.95, wallH, ishigakiWall, ishigakiTop, 0.5);
+    mb.pushSlopedBox( 9.8, wallBot, 13.0, 6.2, 1.8, 5.4, 0.95, wallH, ishigakiWall, ishigakiTop, 0.5);
+    mb.pushSlopedBox(-0.2, wallBot, -15.6, 16.2, 1.9, 15.0, 1.0, wallH, ishigakiWall, ishigakiTop, 0.5);
+    mb.pushSlopedBox(14.8, wallBot, -1.3, 1.9, 15.6, 1.0, 14.4, wallH, ishigakiWall, ishigakiTop, 0.5);
+    mb.pushSlopedBox(-15.0, wallBot, -1.3, 1.9, 15.6, 1.0, 14.4, wallH, ishigakiWall, ishigakiTop, 0.5);
+    // Zigzag protruding corner bastions (matches the iconic jagged stone walls in the aerial screenshot!)
+    mb.pushSlopedBox(-15.6, wallBot, -9.2, 3.8, 4.5, 2.8, 3.5, wallH, ishigakiWall, ishigakiTop, 0.5);
+    mb.pushSlopedBox(-15.2, wallBot,  8.2, 3.4, 4.6, 2.5, 3.6, wallH, ishigakiWall, ishigakiTop, 0.5);
+    mb.pushSlopedBox( 14.6, wallBot, 10.6, 2.6, 3.6, 1.8, 2.8, wallH, ishigakiWall, ishigakiTop, 0.5);
 
-    // Outer Castle White Plaster Wall (城壁) & Stone Moat Embankment along inner moat edge
-    const wallCol = [0.88, 0.87, 0.84], roofSlate = [0.24, 0.27, 0.31], stoneCol = [0.44, 0.43, 0.41];
-    mb.pushBox(-11.0, 0.0, 17.6, 6.8, 0.85, 0.45, wallCol, roofSlate, 0.5);
-    mb.pushBox( 11.0, 0.0, 17.6, 6.8, 0.85, 0.45, wallCol, roofSlate, 0.5);
-    mb.pushBox(-17.6, 0.0, -5.5, 0.45, 0.85, 9.2, wallCol, roofSlate, 0.5);
-    mb.pushBox( 17.6, 0.0, -5.5, 0.45, 0.85, 9.2, wallCol, roofSlate, 0.5);
+    // Sakuramon Entrance Stone Bridge & Gatehouse (櫻門橋與櫻門城門!)
+    mb.pushSlopedBox(2.2, -0.55, 17.5, 2.5, 5.2, 2.1, 4.8, 1.55, [0.56, 0.54, 0.49], [0.66, 0.63, 0.56], 0.5);
+    mb.pushBox(-0.3, HONMARU_Y, 12.6, 0.85, 1.15, 0.85, ishigakiWall, ishigakiTop, 0.5);
+    mb.pushBox( 4.7, HONMARU_Y, 12.6, 0.85, 1.15, 0.85, ishigakiWall, ishigakiTop, 0.5);
+    mb.pushBox( 2.2, HONMARU_Y + 0.95, 12.6, 3.4, 0.52, 0.95, [0.90, 0.89, 0.85], [0.24, 0.48, 0.42], 0.5);
+    mb.pushSlopedBox(2.2, HONMARU_Y + 1.45, 12.6, 3.9, 1.45, 2.8, 0.35, 0.52, [0.22, 0.46, 0.40], [0.28, 0.54, 0.46], 0.5);
+
+    // Japanese Garden Pond Reflective Surface & Mossy Granite Boulders (西南日本庭園池塘與景石!)
+    mb.pushBox(-9.4, HONMARU_Y - 0.14, 5.2, 3.1, 0.04, 2.3, [0.10, 0.24, 0.22], [0.12, 0.28, 0.25], 0.5);
+    const gardenRocks = [[-12.2, 4.4, 0.55], [-11.4, 7.2, 0.48], [-6.8, 6.6, 0.52], [-7.6, 3.0, 0.44]];
+    for (const [rx, rz, rs] of gardenRocks) {
+      mb.pushSlopedBox(rx, HONMARU_Y - 0.1, rz, rs * 1.2, rs, rs * 0.7, rs * 0.6, rs * 0.85, [0.36, 0.38, 0.34], [0.42, 0.46, 0.38], 0.5);
+    }
 
     const buildings = [];
 
-    // 2. GRAND HIMEJI CASTLE TENSHUKAKU (白鷺大天守閣 — Authentic 55m-Kaiju Scale Centerpiece!)
+    // 3. HERO LANDMARK 1: REAL OSAKA CASTLE TENSHUKAKU GLB (osaka-jo.glb — 55m authentic scale ≈ 5.1 units, same height as Godzilla, with real gold tigers, cranes, copper tiles & stonework!)
+    const glbInstances = [];
+    const addOsakaGlb = (model, name, x, z, yaw, targetH, hx, hz, hp) => {
+      const gy = getGroundHeight(x, z);
+      const inst = { model, x, y: gy, z, yaw, targetH, collapseScale: 1.0, heat: 0.0 };
+      glbInstances.push(inst);
+      buildings.push({
+        id: buildings.length, name, kind: 'glb', isGlb: true, glbRef: inst,
+        x, z, baseY: gy, halfX: hx, halfZ: hz,
+        h: targetH, maxH: targetH, hp, maxHp: hp,
+        destroyed: false, destructible: true, crushHit: 0, collapseScale: 1.0,
+        heatBlue: 0, heatGold: 0,
+        startVert: 0, vertCount: 0, origY: null, origCol: null
+      });
+    };
+    // Positioned at the exact North-West Honmaru spot from the bird's-eye plan (facing South toward Sakuramon!)
+    addOsakaGlb('osaka-jo', '大阪城・天守閣', -3.6, -10.8, 0.0, 5.15, 3.2, 3.8, 320);
+
+    // 4. HERO LANDMARK 2: LONG LOW HISTORIC BRICK BUILDING (ミライザ大阪城 / 舊第四師團司令部 — 東側矮長紅棕磚西洋城樓!)
     {
-      const cx = 0.0, cz = -8.2;
-      const gy = getGroundHeight(cx, cz);
+      const mx = 10.0, mz = -2.2, gy = HONMARU_Y;
       const startVert = mb.pos.length / 3;
-      const cs = 0.68; // Realistic landmark scale relative to 55m Godzilla!
-      // Stepped Battered Stone Ishigaki Foundation (雄偉石垣高台!)
-      mb.pushSlopedBox(cx, gy - 0.5, cz, 5.2, 4.4, 4.1, 3.4, 2.0 * cs + 0.5, stoneCol, [0.50, 0.49, 0.46], 0.5);
-      // 5 Snow-White Plastered Castle Tiers with Dark-Slate Kawara Swept Roof Eaves!
-      const tiers = [
-        { y: 1.95 * cs, hx: 3.55, hz: 2.90, h: 1.50 * cs, rHx: 4.10, rHz: 3.45 },
-        { y: 3.45 * cs, hx: 2.95, hz: 2.40, h: 1.35 * cs, rHx: 3.48, rHz: 2.92 },
-        { y: 4.80 * cs, hx: 2.35, hz: 1.90, h: 1.22 * cs, rHx: 2.86, rHz: 2.40 },
-        { y: 6.02 * cs, hx: 1.82, hz: 1.46, h: 1.08 * cs, rHx: 2.32, rHz: 1.92 },
-        { y: 7.10 * cs, hx: 1.32, hz: 1.05, h: 0.98 * cs, rHx: 1.86, rHz: 1.54 }
-      ];
-      for (let ti = 0; ti < tiers.length; ti++) {
-        const t = tiers[ti];
-        mb.pushBox(cx, gy + t.y, cz, t.hx, t.h, t.hz, [0.94, 0.93, 0.90], [0.90, 0.89, 0.86], 0.5);
-        mb.pushBox(cx, gy + t.y + t.h * 0.45, cz + t.hz + 0.03, t.hx * 0.68, 0.18, 0.05, [0.16, 0.14, 0.12], [0.16, 0.14, 0.12], 0.5);
-        mb.pushBox(cx, gy + t.y + t.h * 0.45, cz - t.hz - 0.03, t.hx * 0.68, 0.18, 0.05, [0.16, 0.14, 0.12], [0.16, 0.14, 0.12], 0.5);
-        mb.pushSlopedBox(cx, gy + t.y + t.h - 0.06, cz, t.rHx, t.rHz, t.hx * 0.82, t.hz * 0.82, 0.42, roofSlate, [0.32, 0.36, 0.41], 0.5);
+      const brickCol = [0.34, 0.19, 0.13];
+      const brickDark = [0.25, 0.14, 0.10];
+      const creamTrim = [0.64, 0.58, 0.48];
+      const roofDark  = [0.16, 0.15, 0.14];
+      // Main long low symmetrical wings (16.4 units long × 4.4 wide × 1.85 tall — authentic low-slung silhouette!)
+      mb.pushBox(mx, gy, mz, 2.20, 1.85, 8.2, brickCol, roofDark, 1.0);
+      mb.pushBox(mx, gy + 1.80, mz, 2.28, 0.14, 8.28, creamTrim, creamTrim, 0.5);
+      mb.pushBox(mx, gy + 0.92, mz, 2.24, 0.09, 8.24, creamTrim, creamTrim, 0.5);
+      // Central raised medieval-revival entrance tower pavilion
+      mb.pushBox(mx - 0.15, gy, mz, 2.55, 2.65, 2.25, brickDark, roofDark, 1.0);
+      mb.pushBox(mx - 0.15, gy + 2.58, mz, 2.64, 0.16, 2.34, creamTrim, creamTrim, 0.5);
+      // North & South slightly projecting corner wing pavilions
+      mb.pushBox(mx - 0.10, gy, mz - 6.8, 2.45, 2.15, 1.80, brickDark, roofDark, 1.0);
+      mb.pushBox(mx - 0.10, gy, mz + 6.8, 2.45, 2.15, 1.80, brickDark, roofDark, 1.0);
+      mb.pushBox(mx - 0.10, gy + 2.08, mz - 6.8, 2.52, 0.12, 1.88, creamTrim, creamTrim, 0.5);
+      mb.pushBox(mx - 0.10, gy + 2.08, mz + 6.8, 2.52, 0.12, 1.88, creamTrim, creamTrim, 0.5);
+
+      const snap = mb.snapshotRegion(startVert);
+      buildings.push({
+        id: buildings.length, name: '舊第四師團司令部（Miraiza）', kind: 'historic_long',
+        x: mx, z: mz, baseY: gy, halfX: 2.60, halfZ: 8.35,
+        h: 2.75, maxH: 2.75, hp: 190, maxHp: 190,
+        destroyed: false, destructible: true, crushHit: 0, collapseScale: 1.0,
+        heatBlue: 0, heatGold: 0,
+        startVert, vertCount: snap.vertCount, origY: snap.origY, origCol: snap.origCol
+      });
+    }
+
+    // 5. LUSH OSAKA CASTLE PARK TREES (115 Desktop / 48 Mobile EZ-Tree Oak, Pine & Sakura — Honmaru Garden + Full 360° Outer Park Forest Ring!)
+    const treePlacements = [];
+    // 5a) Bird's-Eye Matched Honmaru Tree Clusters: dense SW Japanese Pond Garden + East lawn tree-line + North keep backdrop + Plaza islands!
+    const honmaruTrees = [
+      // Dense SW Japanese Pond Garden canopy
+      [-13.5, 2.0, 1.95, 'oak'], [-14.2, 5.2, 2.10, 'oak'], [-13.6, 8.8, 2.05, 'oak'],
+      [-10.8, 9.8, 1.90, 'oak'], [ -8.2, 9.5, 1.85, 'oak'], [ -6.2, 7.6, 1.65, 'oak'],
+      [-11.8, 1.2, 1.75, 'oak'], [ -8.4, 1.8, 1.65, 'pine'], [-12.2, 6.2, 1.80, 'sakura'],
+      // East tree belt bordering the NE green lawn & North of Miraiza
+      [ 11.4, -12.8, 2.00, 'oak'], [ 11.8, -9.2, 1.95, 'oak'], [ 10.6, -6.4, 1.75, 'pine'],
+      // North rim behind Osaka Castle Keep
+      [ -9.2, -14.0, 1.95, 'oak'], [ -6.8, -14.8, 1.85, 'pine'], [  1.5, -14.6, 1.90, 'oak'],
+      [  6.2, -14.4, 1.85, 'oak'],
+      // Sculpted tree islands along Honmaru Plaza (matching bird's-eye screenshot!)
+      [ -4.6, -3.6, 1.45, 'oak'], [ -1.8, -3.8, 1.40, 'oak'], [  3.6, -2.5, 1.55, 'oak'],
+      [  5.2,  1.2, 1.50, 'oak'], [  4.8,  6.8, 1.65, 'oak'], [ -3.6,  8.8, 1.55, 'sakura'],
+      [  8.8, 10.6, 1.80, 'oak'], [-10.2, -4.5, 1.85, 'oak']
+    ];
+    for (const t of honmaruTrees) treePlacements.push(t);
+
+    // 5b) Dense 360° Outer Osaka Castle Park Forest ringing the Moat Canal (lush sea of green canopy!)
+    let pRng = 771903;
+    const pRand = () => { pRng = (pRng * 1664525 + 1013904223) >>> 0; return pRng / 4294967296; };
+    const wantTotalTrees = isLow ? 72 : 185;
+    for (let att = 0; att < 2800 && treePlacements.length < wantTotalTrees; att++) {
+      const ang = pRand() * Math.PI * 2;
+      const rad = 24.5 + Math.sqrt(pRand()) * 24.5;
+      const tx = Math.cos(ang) * rad;
+      const tz = Math.sin(ang) * rad;
+      if (Math.abs(tx) > 49 || Math.abs(tz) > 49) continue;
+      if (shoreSignedDist(tx, tz) > -0.6) continue;
+      // Keep South Sakuramon approach & SE Hokoku Shrine courtyard clear
+      if (Math.abs(tx - 2.2) < 3.2 && tz > 16.0 && tz < 35.0) continue;
+      if (Math.hypot(tx - 21.5, tz - 26.5) < 5.0) continue;
+      let tooClose = false;
+      for (const p of treePlacements) {
+        if (Math.hypot(tx - p[0], tz - p[1]) < (isLow ? 2.9 : 1.95)) { tooClose = true; break; }
       }
-      // Top Irimoya Ridge Roof + Twin Golden Shachihoko (金鯱)!
-      mb.pushSlopedBox(cx, gy + 8.05 * cs, cz, 1.85, 1.48, 1.22, 0.24, 0.64, roofSlate, [0.34, 0.38, 0.42], 0.5);
-      mb.pushBox(cx - 1.12, gy + 8.05 * cs + 0.62, cz, 0.12, 0.38, 0.12, [0.96, 0.78, 0.22], [1.0, 0.86, 0.30], 0.72);
-      mb.pushBox(cx + 1.12, gy + 8.05 * cs + 0.62, cz, 0.12, 0.38, 0.12, [0.96, 0.78, 0.22], [1.0, 0.86, 0.30], 0.72);
-
-      const snap = mb.snapshotRegion(startVert);
-      buildings.push({
-        id: buildings.length, name: '姬路城・白鷺大天守', kind: 'castle',
-        x: cx, z: cz, baseY: gy, halfX: 4.6, halfZ: 3.9,
-        h: 6.6, maxH: 6.6, hp: 280, maxHp: 280,
-        destroyed: false, destructible: true, crushHit: 0, collapseScale: 1.0,
-        heatBlue: 0, heatGold: 0,
-        startVert, vertCount: snap.vertCount, origY: snap.origY, origCol: snap.origCol
-      });
+      if (tooClose) continue;
+      const th = 2.10 + pRand() * 1.45;
+      const rSp = pRand();
+      const sp = rSp < 0.72 ? 'oak' : (rSp < 0.90 ? 'pine' : 'sakura');
+      treePlacements.push([tx, tz, th, sp]);
     }
-
-    // 3. Twin Castle Sub-Keep Watchtowers (西小天守＆東小天守) + Corner Yagura Turrets (櫓)
-    const turrets = [
-      { name: '西小天守', x: -8.6, z: -7.5, hx: 2.0, hz: 1.8, h: 3.6, hp: 145 },
-      { name: '東小天守', x:  8.6, z: -7.5, hx: 2.0, hz: 1.8, h: 3.6, hp: 145 },
-      { name: '菱之門櫓', x: -13.5, z: -1.5, hx: 1.8, hz: 1.6, h: 2.8, hp: 105 },
-      { name: '東丸箭樓', x:  13.5, z: -1.5, hx: 1.8, hz: 1.6, h: 2.8, hp: 105 }
-    ];
-    for (const tu of turrets) {
-      const gy = getGroundHeight(tu.x, tu.z);
-      const startVert = mb.pos.length / 3;
-      mb.pushSlopedBox(tu.x, gy - 0.3, tu.z, tu.hx * 1.15, tu.hz * 1.15, tu.hx * 0.92, tu.hz * 0.92, 1.4, stoneCol, stoneCol, 0.5);
-      mb.pushBox(tu.x, gy + 1.1, tu.z, tu.hx * 0.85, tu.h * 0.38, tu.hz * 0.85, [0.93, 0.92, 0.89], wallCol, 0.5);
-      mb.pushSlopedBox(tu.x, gy + 1.1 + tu.h * 0.36, tu.z, tu.hx * 1.08, tu.hz * 1.08, tu.hx * 0.62, tu.hz * 0.62, 0.45, roofSlate, roofSlate, 0.5);
-      mb.pushBox(tu.x, gy + 1.55 + tu.h * 0.36, tu.z, tu.hx * 0.60, tu.h * 0.28, tu.hz * 0.60, [0.95, 0.94, 0.91], wallCol, 0.5);
-      mb.pushSlopedBox(tu.x, gy + 1.55 + tu.h * 0.62, tu.z, tu.hx * 0.86, tu.hz * 0.86, tu.hx * 0.22, tu.hz * 0.22, 0.58, roofSlate, roofSlate, 0.5);
-      const snap = mb.snapshotRegion(startVert);
-      buildings.push({
-        id: buildings.length, name: tu.name, kind: 'yagura',
-        x: tu.x, z: tu.z, baseY: gy, halfX: tu.hx, halfZ: tu.hz,
-        h: tu.h, maxH: tu.h, hp: tu.hp, maxHp: tu.hp,
-        destroyed: false, destructible: true, crushHit: 0, collapseScale: 1.0,
-        heatBlue: 0, heatGold: 0,
-        startVert, vertCount: snap.vertCount, origY: snap.origY, origCol: snap.origCol
-      });
-    }
-
-    // 4. Realistic Sakura & Pine Trees flanking Sannomaru Plaza (55m kaiju scale: 1.25..1.65 units!)
-    const parkTrees = [
-      [-12.8, 5.2, 1.35, true], [-13.4, 11.2, 1.45, true], [12.8, 5.2, 1.35, true], [13.4, 11.2, 1.45, true],
-      [-14.2, 14.8, 1.55, false], [14.2, 14.8, 1.55, false], [-14.0, -12.5, 1.65, false], [14.0, -12.5, 1.65, false],
-      [-11.5, 8.2, 1.25, true], [11.5, 8.2, 1.25, true], [-15.2, 1.2, 1.45, false], [15.2, 1.2, 1.45, false]
-    ];
-    for (const [tx, tz, sc, isSakura] of parkTrees) {
+    for (let i = 0; i < treePlacements.length; i++) {
+      const [tx, tz, th, sp] = treePlacements[i];
       const gy = getGroundHeight(tx, tz);
       const startVert = mb.pos.length / 3;
       const fStartVert = mb.fPos.length / 3;
-      mb.pushPineTree(tx, gy - 0.06, tz, sc, isSakura, isLow);
+      mb.pushPineTree(tx, gy - 0.06, tz, th, sp === 'sakura', isLow, sp);
       const snap = mb.snapshotRegion(startVert);
       const fSnap = mb.snapshotFoliageRegion(fStartVert);
       buildings.push({
-        id: buildings.length, name: isSakura ? '城園櫻樹' : '古松', kind: 'tree',
-        x: tx, z: tz, baseY: gy, halfX: 0.42 * sc, halfZ: 0.42 * sc,
-        h: sc, maxH: sc, hp: 24, maxHp: 24,
+        id: buildings.length, name: sp === 'sakura' ? '大阪城櫻樹' : (sp === 'oak' ? '公園闊葉樹' : '城園古松'), kind: 'tree',
+        x: tx, z: tz, baseY: gy, halfX: 0.36 * th, halfZ: 0.36 * th,
+        h: th, maxH: th, hp: 24, maxHp: 24,
         destroyed: false, destructible: true, crushHit: 0, collapseScale: 1.0,
         heatBlue: 0, heatGold: 0,
         startVert, vertCount: snap.vertCount, origY: snap.origY, origCol: snap.origCol,
@@ -1136,66 +1222,34 @@
       });
     }
 
-    // 5. Outer Modern Himeji City Blocks ringing the Historic Castle Moat (現代＋古代交錯背景!)
-    const modernBlocks = [
-      { x: -29.5, z: -18.0, hx: 3.2, hz: 2.8, h: 6.2, c: [0.68, 0.72, 0.76] },
-      { x: -29.5, z: -8.0,  hx: 2.8, hz: 3.2, h: 7.5, c: [0.58, 0.64, 0.72] },
-      { x: -29.5, z:  12.5, hx: 3.0, hz: 3.0, h: 5.8, c: [0.76, 0.73, 0.68] },
-      { x: -29.5, z:  22.5, hx: 3.4, hz: 2.8, h: 8.2, c: [0.52, 0.60, 0.70] },
-      { x:  29.5, z: -18.0, hx: 3.0, hz: 2.8, h: 6.5, c: [0.72, 0.69, 0.65] },
-      { x:  29.5, z: -7.5,  hx: 3.2, hz: 3.0, h: 7.8, c: [0.56, 0.63, 0.72] },
-      { x:  29.5, z:  12.5, hx: 2.9, hz: 3.2, h: 6.4, c: [0.70, 0.72, 0.74] },
-      { x:  29.5, z:  22.5, hx: 3.2, hz: 2.8, h: 8.6, c: [0.48, 0.56, 0.66] },
-      { x: -16.5, z:  29.5, hx: 3.4, hz: 2.8, h: 7.2, c: [0.64, 0.68, 0.73] },
-      { x:  -6.5, z:  30.0, hx: 3.0, hz: 2.6, h: 6.0, c: [0.74, 0.70, 0.64] },
-      { x:   7.0, z:  30.0, hx: 3.2, hz: 2.6, h: 7.6, c: [0.54, 0.62, 0.72] },
-      { x:  17.0, z:  29.5, hx: 3.4, hz: 2.8, h: 6.8, c: [0.68, 0.70, 0.72] },
-      { x: -14.0, z: -28.5, hx: 3.5, hz: 2.8, h: 6.6, c: [0.62, 0.66, 0.70] },
-      { x:   0.0, z: -29.5, hx: 4.0, hz: 2.8, h: 8.0, c: [0.52, 0.58, 0.68] },
-      { x:  14.0, z: -28.5, hx: 3.5, hz: 2.8, h: 6.4, c: [0.70, 0.68, 0.65] }
-    ];
-    for (let i = 0; i < modernBlocks.length; i++) {
-      const m = modernBlocks[i];
-      const startVert = mb.pos.length / 3;
-      mb.pushBox(m.x, 0, m.z, m.hx, m.h, m.hz, m.c, [0.42, 0.44, 0.46], 1.0);
-      // Rooftop modern mechanical penthouse
-      mb.pushBox(m.x, m.h, m.z, m.hx * 0.45, 0.65, m.hz * 0.45, [0.36, 0.38, 0.40], [0.42, 0.44, 0.46], 0.5);
-      const snap = mb.snapshotRegion(startVert);
-      buildings.push({
-        id: buildings.length, name: '現代市區大樓', kind: 'modern',
-        x: m.x, z: m.z, baseY: 0, halfX: m.hx, halfZ: m.hz,
-        h: m.h + 0.65, maxH: m.h + 0.65, hp: 110, maxHp: 110,
-        destroyed: false, destructible: true, crushHit: 0, collapseScale: 1.0,
-        heatBlue: 0, heatGold: 0,
-        startVert, vertCount: snap.vertCount, origY: snap.origY, origCol: snap.origCol
-      });
-    }
+    // 6. Outer SE Corner Hokoku Shrine (豐國神社 — matches bottom-right corner of Google Maps screenshot using free GLB Torii & Temple Hall!)
+    addOsakaGlb('torii-gate', '豐國神社鳥居', 22.8, 29.8, -0.35, 1.55, 1.0, 0.45, 45);
+    addOsakaGlb('temple-hall-01', '豐國神社本殿', 19.6, 25.4, -0.35, 2.85, 2.1, 1.9, 110);
 
-    // 6. Interactive Traps (2 Electric Pylons + 3 Modern Fuel Trucks on the outer modern avenue & park edges!)
+    // 7. Interactive Traps (Park Utility Power Pylons & Service Fuel Tankers outside the inner plaza)
     const traps = [];
-    const himejiTraps = [
-      { kind: 'electricPylon', x: -12.5, z: 15.2, yaw: 0.2, label: '城外高壓電塔' },
-      { kind: 'electricPylon', x:  12.5, z: 15.2, yaw: -0.2, label: '東門高壓電塔' },
-      { kind: 'oilTruck', x: -5.5, z: 24.8, yaw: 0.05, label: '大手前大道油罐車' },
-      { kind: 'oilTruck', x:  6.2, z: 24.8, yaw: 3.10, label: '城南大道油罐車' },
-      { kind: 'oilTruck', x: -24.5, z: 5.0, yaw: 1.55, label: '西環道油罐車' }
+    const osakaTraps = [
+      { kind: 'electricPylon', x: -13.5, z: 11.2, yaw: 0.25, label: '西隅高壓電塔' },
+      { kind: 'electricPylon', x:  12.6, z: 10.8, yaw: -0.25, label: '東隅高壓電塔' },
+      { kind: 'oilTruck', x: -3.2, z: 23.2, yaw: 0.12, label: '櫻門外油罐車' },
+      { kind: 'oilTruck', x:  8.5, z: 22.8, yaw: 3.05, label: '南濠大道油罐車' }
     ];
-    for (let tIdx = 0; tIdx < himejiTraps.length; tIdx++) {
-      const td = himejiTraps[tIdx];
+    for (let tIdx = 0; tIdx < osakaTraps.length; tIdx++) {
+      const td = osakaTraps[tIdx];
       const gy = getGroundHeight(td.x, td.z);
       const startVert = mb.pos.length / 3;
-      if (td.kind === 'electricPylon') mb.pushElectricPylon(td.x, gy - 0.08, td.z, 4.4, td.yaw, isLow, getGroundHeight);
+      if (td.kind === 'electricPylon') mb.pushElectricPylon(td.x, gy - 0.08, td.z, 4.2, td.yaw, isLow, getGroundHeight);
       else mb.pushOilTruck(td.x, gy, td.z, td.yaw);
       const snap = mb.snapshotRegion(startVert);
       traps.push({
         id: tIdx, name: td.kind + '_' + tIdx, label: td.label, kind: td.kind,
         x: td.x, z: td.z, baseY: gy,
-        radius: td.kind === 'electricPylon' ? 1.3 : 0.95,
-        halfX: td.kind === 'electricPylon' ? 1.3 : 0.95,
-        halfZ: td.kind === 'electricPylon' ? 1.3 : 0.95,
-        h: td.kind === 'electricPylon' ? 4.8 : 1.1,
-        maxH: td.kind === 'electricPylon' ? 4.8 : 1.1,
-        blastRadius: td.kind === 'electricPylon' ? 6.2 : 4.4,
+        radius: td.kind === 'electricPylon' ? 1.25 : 0.95,
+        halfX: td.kind === 'electricPylon' ? 1.25 : 0.95,
+        halfZ: td.kind === 'electricPylon' ? 1.25 : 0.95,
+        h: td.kind === 'electricPylon' ? 4.4 : 1.1,
+        maxH: td.kind === 'electricPylon' ? 4.4 : 1.1,
+        blastRadius: td.kind === 'electricPylon' ? 6.0 : 4.4,
         damage: td.kind === 'electricPylon' ? 55 : 80,
         stagger: td.kind === 'electricPylon' ? 35 : 32,
         shockSec: td.kind === 'electricPylon' ? 2.0 : 0,
@@ -1206,23 +1260,32 @@
 
     return {
       mapId: 'himeji', theme: 2, hasWater: true, lowPoly: isLow,
-      spawnA: [-4.2, 0.0,  5.5],
-      spawnB: [ 4.2, 0.0, 12.2],
+      spawnA: [ 2.4, HONMARU_Y,  8.5],
+      spawnB: [-2.2, HONMARU_Y, -1.5],
       grassConfig: {
-        count: isLow ? 650 : 3800,
-        span: 15.0,
+        count: isLow ? 1400 : 8500,
+        span: 44.0,
         minH: 0.08,
-        maxH: 0.16,
+        maxH: 0.17,
         minW: 0.025,
-        maxW: 0.045,
-        canGrowAt: (x, z) => Math.abs(x) < 10.2 && z > 1.8 && z < 14.2
+        maxW: 0.048,
+        canGrowAt: (x, z) => {
+          const hd = honmaruSignedDist(x, z);
+          if (hd <= 0.0) {
+            if (gardenPondDist(x, z) > -0.05) return false;
+            return (x > -0.4 && x < 7.6 && z > -14.0 && z < -7.0) || (x < -5.8 && z > 0.8);
+          }
+          return shoreSignedDist(x, z) < -1.0 && Math.abs(hd - 10.6) > 2.1;
+        }
       },
       foliage: mb.exportFoliage(),
+      glbInstances,
+      glbModelNames: ['osaka-jo', 'torii-gate', 'temple-hall-01'],
       positions: new Float32Array(mb.pos),
       normals: new Float32Array(mb.nrm),
       colors: new Float32Array(mb.col),
       indices: mb.pos.length / 3 > 65535 ? new Uint32Array(mb.idx) : new Uint16Array(mb.idx),
-      buildings, craters: [{ x: 0, z: 9, r: 2.0 }], traps,
+      buildings, craters: [{ x: 0.5, z: 5.5, r: 2.0 }], traps,
       isWaterAt, WATER_LEVEL, shoreSignedDist, getGroundHeight, getWaterDepth
     };
   }
@@ -1253,79 +1316,73 @@
       return [0.34, 0.35, 0.37, 0.05]; // Concrete city block sidewalks
     }, isLow ? 40 : 64, 54);
 
-    // 2. Dense Manhattan Glass & Steel Skyscrapers (6.5m ~ 15.5m tall — ALL Destructible!)
+    // 2. Authentic New York Midtown Manhattan & Times-Square Night Skyline (GLB Models via Three.js GLTFLoader!)
     const buildings = [];
-    const blockCenters = [
-      // 4 Iconic Inner Midtown Blocks surrounding the Grand Crossroads!
-      { x: -10.5, z: -10.5, hx: 3.4, hz: 3.4, h: 13.8, spire: true,  c: [0.34, 0.48, 0.62], name: '帝國尖塔摩天樓' },
-      { x:  10.5, z: -10.5, hx: 3.5, hz: 3.2, h: 12.2, spire: false, c: [0.40, 0.52, 0.64], name: '中城玻璃雙塔' },
-      { x: -10.5, z:  10.5, hx: 3.3, hz: 3.5, h: 11.4, spire: false, c: [0.46, 0.50, 0.56], name: '第五大道金融大廈' },
-      { x:  10.5, z:  10.5, hx: 3.6, hz: 3.3, h: 14.5, spire: true,  c: [0.30, 0.44, 0.58], name: '世紀貿易摩天樓' },
-      // Mid-Ring High-Rise Clusters along the Avenues
-      { x: -10.5, z: -26.5, hx: 3.6, hz: 3.4, h: 11.8, spire: false, c: [0.42, 0.48, 0.55], name: '北區玻璃大廈' },
-      { x:  10.5, z: -26.5, hx: 3.4, hz: 3.4, h: 12.8, spire: true,  c: [0.36, 0.50, 0.64], name: '北中城高塔' },
-      { x: -10.5, z:  26.5, hx: 3.5, hz: 3.4, h: 10.6, spire: false, c: [0.50, 0.52, 0.56], name: '時代廣場商辦' },
-      { x:  10.5, z:  26.5, hx: 3.6, hz: 3.4, h: 13.2, spire: false, c: [0.34, 0.46, 0.60], name: '南城摩天大廈' },
-      { x: -26.5, z: -10.5, hx: 3.4, hz: 3.6, h: 12.5, spire: true,  c: [0.38, 0.48, 0.60], name: '哈德遜河高樓' },
-      { x: -26.5, z:  10.5, hx: 3.4, hz: 3.4, h: 10.8, spire: false, c: [0.48, 0.52, 0.58], name: '西城金融中心' },
-      { x:  26.5, z: -10.5, hx: 3.4, hz: 3.6, h: 13.0, spire: false, c: [0.35, 0.47, 0.61], name: '東河玻璃摩天樓' },
-      { x:  26.5, z:  10.5, hx: 3.4, hz: 3.4, h: 11.6, spire: true,  c: [0.44, 0.52, 0.62], name: '中央公園大廈' },
-      // Outer Skyline Corners
-      { x: -26.5, z: -26.5, hx: 3.8, hz: 3.8, h: 14.2, spire: true,  c: [0.32, 0.44, 0.58], name: '西北天際線高塔' },
-      { x:  26.5, z: -26.5, hx: 3.8, hz: 3.8, h: 13.4, spire: false, c: [0.40, 0.49, 0.60], name: '東北都會高塔' },
-      { x: -26.5, z:  26.5, hx: 3.8, hz: 3.8, h: 12.6, spire: false, c: [0.45, 0.50, 0.56], name: '西南摩天大樓' },
-      { x:  26.5, z:  26.5, hx: 3.8, hz: 3.8, h: 15.0, spire: true,  c: [0.30, 0.45, 0.62], name: '曼哈頓雙尖塔' },
-      // Extra smaller street-corner mid-rises for dense NY feel
-      { x: -10.5, z: -18.5, hx: 2.3, hz: 2.1, h: 7.4,  spire: false, c: [0.54, 0.50, 0.46], name: '紅石商辦樓' },
-      { x:  10.5, z:  18.5, hx: 2.3, hz: 2.1, h: 8.0,  spire: false, c: [0.50, 0.54, 0.58], name: '街角玻璃樓' },
-      { x: -18.5, z:  10.5, hx: 2.1, hz: 2.3, h: 7.8,  spire: false, c: [0.52, 0.52, 0.54], name: '百老匯戲院大樓' },
-      { x:  18.5, z: -10.5, hx: 2.1, hz: 2.3, h: 8.4,  spire: false, c: [0.44, 0.52, 0.60], name: '證券交易大廈' }
-    ];
-
-    const neonPalette = [
-      [0.10, 0.92, 1.00], // Cyber Cyan
-      [1.00, 0.16, 0.68], // Neon Magenta
-      [1.00, 0.72, 0.12], // Electric Amber
-      [0.48, 0.26, 1.00], // Neon Violet
-      [1.00, 0.22, 0.28]  // Crimson Neon
-    ];
-    for (let i = 0; i < blockCenters.length; i++) {
-      const b = blockCenters[i];
-      const startVert = mb.pos.length / 3;
-      const neonA = neonPalette[i % neonPalette.length];
-      const neonB = neonPalette[(i + 2) % neonPalette.length];
-      // Lower dark-granite podium + Towering dark-glass shaft + Stepped Art-Deco crown!
-      mb.pushBox(b.x, 0, b.z, b.hx * 1.04, 1.4, b.hz * 1.04, [0.14, 0.15, 0.18], [0.18, 0.20, 0.24], 0.5);
-      mb.pushBox(b.x, 1.4, b.z, b.hx, b.h * 0.72, b.hz, b.c, [0.16, 0.18, 0.22], 1.0);
-      // Glowing Street-Level & Upper Neon Rim Strips + Times-Square Neon Billboards (tag = 0.72 emissive!)
-      mb.pushBox(b.x, 1.32, b.z, b.hx * 1.06, 0.14, b.hz * 1.06, neonA, neonA, 0.72);
-      const topY = 1.4 + b.h * 0.72;
-      mb.pushBox(b.x, topY - 0.10, b.z, b.hx * 1.02, 0.16, b.hz * 1.02, neonB, neonB, 0.72);
-      // Glowing Neon Billboard Panel on the avenue-facing facade!
-      const signY = 2.6 + (i % 3) * 1.4;
-      const sx = b.x < 0 ? (b.x + b.hx + 0.06) : (b.x - b.hx - 0.06);
-      const sz = b.z < 0 ? (b.z + b.hz + 0.06) : (b.z - b.hz - 0.06);
-      mb.pushBox(sx, signY, b.z, 0.08, 1.25, b.hz * 0.58, neonA, neonA, 0.72);
-      mb.pushBox(b.x, signY + 1.5, sz, b.hx * 0.56, 1.05, 0.08, neonB, neonB, 0.72);
-      // Upper stepped setback tier + rooftop neon crown
-      mb.pushBox(b.x, topY, b.z, b.hx * 0.76, b.h * 0.24, b.hz * 0.76, [b.c[0] * 1.12, b.c[1] * 1.12, b.c[2] * 1.15], [0.20, 0.22, 0.26], 1.0);
-      let totalH = topY + b.h * 0.24;
-      mb.pushBox(b.x, totalH - 0.08, b.z, b.hx * 0.78, 0.14, b.hz * 0.78, neonA, neonA, 0.72);
-      if (b.spire) {
-        mb.pushBox(b.x, totalH, b.z, b.hx * 0.40, 1.1, b.hz * 0.40, [0.28, 0.32, 0.38], [0.34, 0.38, 0.44], 0.5);
-        mb.pushCylinder(b.x, totalH + 1.1, b.z, 0.14, 0.04, 2.8, 6, [0.45, 0.50, 0.58], [1.0, 0.25, 0.20], 0.5);
-        mb.pushBox(b.x, totalH + 3.85, b.z, 0.14, 0.26, 0.14, [1.0, 0.18, 0.22], [1.0, 0.35, 0.25], 0.75);
-        totalH += 4.0;
+    const glbInstances = [];
+    const addMetroGlb = (model, name, x, z, yaw, targetH, hx, hz, hp, destructible = true) => {
+      const inst = { model, x, y: 0.0, z, yaw, targetH, collapseScale: 1.0, heat: 0.0 };
+      glbInstances.push(inst);
+      if (destructible) {
+        buildings.push({
+          id: buildings.length, name, kind: 'glb', isGlb: true, glbRef: inst,
+          x, z, baseY: 0.0, halfX: hx, halfZ: hz,
+          h: targetH, maxH: targetH, hp, maxHp: hp,
+          destroyed: false, destructible: true, crushHit: 0, collapseScale: 1.0,
+          heatBlue: 0, heatGold: 0,
+          startVert: 0, vertCount: 0, origY: null, origCol: null
+        });
       }
-      const snap = mb.snapshotRegion(startVert);
-      buildings.push({
-        id: i, name: b.name, kind: 'skyscraper',
-        x: b.x, z: b.z, baseY: 0, halfX: b.hx, halfZ: b.hz,
-        h: totalH, maxH: totalH, hp: 145, maxHp: 145,
-        destroyed: false, destructible: true, crushHit: 0, collapseScale: 1.0,
-        heatBlue: 0, heatGold: 0,
-        startVert, vertCount: snap.vertCount, origY: snap.origY, origCol: snap.origCol
-      });
+    };
+
+    // Towering NY Glass Supertall Skyscrapers (only 2,970 tris each -> super fast even on mobile!)
+    const supertalls = isLow
+      ? [
+          [-10.5, -10.5, 0.0, 15.8, '帝國尖塔摩天樓'], [ 10.5, -10.5, 1.57, 14.2, '中城玻璃雙塔'],
+          [-10.5,  10.5, 3.14, 13.6, '第五大道金融大廈'], [ 10.5,  10.5, -1.57, 16.5, '世紀貿易摩天樓'],
+          [-26.5, -12.5, 0.0, 14.8, '哈德遜河高樓'], [ 26.5, -12.5, 1.57, 15.2, '東河玻璃摩天樓'],
+          [-26.5,  14.5, 0.0, 13.8, '西城金融中心'], [ 26.5,  14.5, 3.14, 15.6, '曼哈頓雙尖塔']
+        ]
+      : [
+          [-10.5, -10.5, 0.0, 16.0, '帝國尖塔摩天樓'], [ 10.5, -10.5, 1.57, 14.4, '中城玻璃雙塔'],
+          [-10.5,  10.5, 3.14, 13.8, '第五大道金融大廈'], [ 10.5,  10.5, -1.57, 16.8, '世紀貿易摩天樓'],
+          [-10.5, -26.5, 1.57, 14.6, '北區玻璃大廈'], [ 10.5, -26.5, 0.0, 15.8, '北中城高塔'],
+          [-10.5,  26.5, 3.14, 13.4, '時代廣場高塔'], [ 10.5,  26.5, -1.57, 15.2, '南城摩天大廈'],
+          [-26.5, -10.5, 0.0, 15.0, '哈德遜河高樓'], [-26.5,  10.5, 1.57, 13.6, '西城金融中心'],
+          [ 26.5, -10.5, 3.14, 15.4, '東河玻璃摩天樓'], [ 26.5,  10.5, -1.57, 14.2, '中央公園大廈'],
+          [-26.5, -26.5, 0.0, 16.4, '西北天際線高塔'], [ 26.5,  26.5, 1.57, 17.2, '曼哈頓雙尖塔']
+        ];
+    for (const [sx, sz, syaw, sh, sname] of supertalls) {
+      addMetroGlb('glass-supertall-01', sname, sx, sz, syaw, sh, 2.6, 2.6, 155, true);
+    }
+
+    // Neon Times-Square Mixed-Use Highrises & Corner Landmarks flanking the Central Crossroads!
+    addMetroGlb('corner-tower-01', '時代廣場圓筒地標', -9.2, -19.2, 0.5, 9.8, 2.4, 2.4, 145, true);
+    addMetroGlb('corner-tower-01', '百老匯霓虹中心',    9.2,  19.2, -2.6, 10.4, 2.4, 2.4, 145, true);
+
+    const neonHighrises = isLow
+      ? [
+          [-18.8,  10.5, Math.PI * 0.5, 7.6], [ 18.8, -10.5, -Math.PI * 0.5, 8.2],
+          [ 10.5, -18.8, 0.0, 7.8]
+        ]
+      : [
+          [-18.8,  10.5, Math.PI * 0.5, 7.8], [ 18.8, -10.5, -Math.PI * 0.5, 8.4],
+          [ 10.5, -18.8, 0.0, 8.0],           [-10.5,  18.8, Math.PI, 7.4],
+          [-26.5,  26.5, 0.78, 9.0],          [ 26.5, -26.5, -2.35, 8.8]
+        ];
+    for (const [nx, nz, nyaw, nh] of neonHighrises) {
+      addMetroGlb('mixed-use-highrise', '霓虹都會商辦樓', nx, nz, nyaw, nh, 2.3, 2.3, 125, true);
+    }
+
+    // Urban Neon Street Lampposts lining the main Manhattan Avenues (decorative props, zero collision!)
+    const lampSpots = isLow
+      ? [[-4.8, -8.5, 0], [4.8, -8.5, Math.PI], [-4.8, 8.5, 0], [4.8, 8.5, Math.PI], [-12.5, -4.8, 1.57], [12.5, 4.8, -1.57]]
+      : [
+          [-4.8, -12.0, 0], [4.8, -12.0, Math.PI], [-4.8, -4.8, 0], [4.8, -4.8, Math.PI],
+          [-4.8,   4.8, 0], [4.8,   4.8, Math.PI], [-4.8, 12.0, 0], [4.8, 12.0, Math.PI],
+          [-13.5, -4.8, 1.57], [13.5, 4.8, -1.57]
+        ];
+    for (const [lx, lz, lyaw] of lampSpots) {
+      addMetroGlb('neon-lamppost', '霓虹街燈', lx, lz, lyaw, 1.55, 0.25, 0.25, 10, false);
     }
 
     // 3. Urban Interactive Traps: High-Voltage Street Substations (2s Shock!) & Heavy Oil Tankers!
@@ -1367,6 +1424,8 @@
       mapId: 'metropolis', theme: 3, hasWater: false,
       spawnA: [-1.8, 0.0, -5.5],
       spawnB: [ 1.8, 0.0,  6.5],
+      glbInstances,
+      glbModelNames: ['glass-supertall-01', 'corner-tower-01', 'mixed-use-highrise', 'neon-lamppost'],
       positions: new Float32Array(mb.pos),
       normals: new Float32Array(mb.nrm),
       colors: new Float32Array(mb.col),
@@ -1380,7 +1439,7 @@
     const lowPoly = !!(opts && opts.lowPoly);
     if (mapId === 'forest') return buildForestEnvironment(lowPoly);
     if (mapId === 'himeji') return buildHimejiEnvironment(lowPoly);
-    if (mapId === 'metropolis') return buildMetropolisEnvironment(lowPoly);
+    // Metropolis temporarily disabled pending major visual overhaul -> fallback to 1949 Ginza!
     // Default: 1949 Ginza & Tokyo Bay
     const Ginza = root && root.Ginza1949Env ? root.Ginza1949Env : (typeof require === 'function' ? require('./ginza-1949-env.js') : null);
     const env = Ginza.buildGinza1949Environment();
