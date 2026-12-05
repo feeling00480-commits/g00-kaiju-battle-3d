@@ -6,10 +6,14 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="theme-color" content="#0a0c10" />
+  <meta name="theme-color" content="#090d14" />
+  <meta name="apple-mobile-web-app-title" content="G -0.0" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
-  <link rel="manifest" href="./manifest.json?v=20261204-11" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./portraits/favicon-64.png?v=20261205-37" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./portraits/app-icon-192.png?v=20261205-37" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./portraits/app-icon-180.png?v=20261205-37" />
+  <link rel="manifest" href="./manifest.json?v=20261205-37" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Yuji+Boku&display=swap" rel="stylesheet" />
@@ -1558,16 +1562,16 @@
     </div>
   </div>
 
-  <script type="module" src="./glb-loader.js?v=20261205-36"></script>
-  <script src="./title-asset.js?v=20261205-36"></script>
-  <script src="./title-screen.js?v=20261205-36"></script>
-  <script src="./godzilla-model.js?v=20261205-36"></script>
-  <script src="./ghidorah-model.js?v=20261205-36"></script>
-  <script src="./mothra-larva-model.js?v=20261205-36"></script>
-  <script src="./mothra-imago-model.js?v=20261205-36"></script>
-  <script src="./ginza-1949-env.js?v=20261205-36"></script>
-  <script src="./arena-maps.js?v=20261205-36"></script>
-  <script src="./battle-arena.js?v=20261205-36"></script>
+  <script type="module" src="./glb-loader.js?v=20261205-37"></script>
+  <script src="./title-asset.js?v=20261205-37"></script>
+  <script src="./title-screen.js?v=20261205-37"></script>
+  <script src="./godzilla-model.js?v=20261205-37"></script>
+  <script src="./ghidorah-model.js?v=20261205-37"></script>
+  <script src="./mothra-larva-model.js?v=20261205-37"></script>
+  <script src="./mothra-imago-model.js?v=20261205-37"></script>
+  <script src="./ginza-1949-env.js?v=20261205-37"></script>
+  <script src="./arena-maps.js?v=20261205-37"></script>
+  <script src="./battle-arena.js?v=20261205-37"></script>
   <script>
     (function () {
       const titleScreen = document.getElementById('titleScreen');
@@ -2278,8 +2282,8 @@
               const eTxt = a.guard.active ? '格擋中!' : (a.guard.cooldownLeft > 0.05 ? `${a.guard.cooldownLeft.toFixed(1)}s` : '就緒');
               const qTxt = a.tailWhip.active ? '甩尾中' : (a.tailWhip.cooldownLeft > 0.05 ? `${a.tailWhip.cooldownLeft.toFixed(1)}s` : '就緒');
               const dTxt = (a.dash && a.dash.cooldownLeft > 0.05) ? `${a.dash.cooldownLeft.toFixed(1)}s` : '就緒';
-              const fPart = (a.overheatCooldownLeft > 0.05) ? ` · F切換:${a.overheatCooldownLeft.toFixed(1)}s` : '';
-              skillEl.textContent = `E格擋:${eTxt} · Q甩尾:${qTxt} · 突進:${dTxt}${fPart}`;
+              const fTxt = (a.overheatCooldownLeft > 0.05) ? `${a.overheatCooldownLeft.toFixed(1)}s` : '就緒';
+              skillEl.textContent = `E格擋:${eTxt} · Q甩尾:${qTxt} · 突進:${dTxt} · F過載:${fTxt}`;
               skillEl.style.color = '#9ed9ff';
             } else if (sp === 'ghidorah') {
               const eTxt = a.evade.active ? '無敵閃避!' : (a.evade.cooldownLeft > 0.05 ? `${a.evade.cooldownLeft.toFixed(1)}s` : '就緒');
