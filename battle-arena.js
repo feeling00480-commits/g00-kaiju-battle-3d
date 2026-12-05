@@ -3064,89 +3064,89 @@
     float camDist = length(uCamPos - vWorldPos);
     float detailFade = 1.0 - smoothstep(18.0, 65.0, camDist);
 
-    // 1. Three.js Water.js 4-Tap Normal Map Perturbation (unified across 360° Osaka Moat, Garden Pond & Tokyo Bay!)
-    float uvScale = isPond ? 3.2 : (isOsaka ? 2.15 : 1.45);
+    // 1. Three.js Water.js 4-Tap Normal Map Perturbation (fine crisp sparkling ripples on Tokyo Bay, 360° Osaka Moat & Garden Pond!)
+    float uvScale = isPond ? 6.4 : (isOsaka ? 5.2 : 4.4);
     vec4 noise = getWaterNoise(vWorldPos.xz * uvScale);
-    float nStrength = isPond ? 0.32 : (isOsaka ? 0.44 : 0.62);
+    float nStrength = isPond ? 0.34 : (isOsaka ? 0.48 : 0.68);
     vec3 surfaceNormal = normalize(vec3(noise.x * nStrength, 1.0, noise.z * nStrength));
     vec3 geomN = normalize(vGeomNormal);
-    vec3 N = normalize(mix(geomN, surfaceNormal, isOsaka ? 0.85 : 0.65));
+    vec3 N = normalize(mix(geomN, surfaceNormal, isOsaka ? 0.88 : 0.72));
 
     vec3 V = normalize(uCamPos - vWorldPos);
     vec3 L = normalize(uSunDir);
     vec3 R = reflect(-V, N);
     float NdotV = max(dot(N, V), 0.001);
 
-    // 2. Three.js Water.js Fresnel (elevated rf0 so planar reflections of Osaka Castle & kaiju read crisply at battle camera angles!)
-    float rf0 = isOsaka ? 0.22 : 0.14;
-    float fresnel = rf0 + (1.0 - rf0) * pow(clamp(1.0 - NdotV, 0.0, 1.0), 4.0);
+    // 2. Subtle Natural Fresnel (lower reflection so deep emerald canal & dark teal Tokyo Bay stay rich instead of mirror-bright!)
+    float rf0 = isOsaka ? 0.065 : 0.055;
+    float fresnel = rf0 + (1.0 - rf0) * pow(clamp(1.0 - NdotV, 0.0, 1.0), 4.5);
 
     // 3. Depth-dependent Water Body Absorption Color
-    float depthFactor = isPond ? smoothstep(0.0, 1.2, shoreDist) : smoothstep(0.0, isOsaka ? 3.4 : 15.0, max(0.0, shoreDist));
-    vec3 shallowCol = isOsaka ? vec3(0.048, 0.105, 0.082) : vec3(0.036, 0.088, 0.092);
-    vec3 deepCol    = isOsaka ? vec3(0.012, 0.040, 0.031) : vec3(0.010, 0.026, 0.044);
+    float depthFactor = isPond ? smoothstep(0.0, 1.2, shoreDist) : smoothstep(0.0, isOsaka ? 3.2 : 14.0, max(0.0, shoreDist));
+    vec3 shallowCol = isOsaka ? vec3(0.044, 0.098, 0.076) : vec3(0.022, 0.068, 0.076);
+    vec3 deepCol    = isOsaka ? vec3(0.011, 0.036, 0.028) : vec3(0.006, 0.022, 0.038);
     vec3 waterBody  = mix(shallowCol, deepCol, depthFactor);
 
     // Subtle Wave-Crest Subsurface Jade Glow
     float sssView = pow(clamp(dot(V, -L + N * 0.45), 0.0, 1.0), 3.0);
     float crestMask = smoothstep(-0.02, 0.12, vWaveHeight);
-    vec3 sssCol = (isOsaka ? vec3(0.035, 0.115, 0.085) : vec3(0.045, 0.175, 0.165))
+    vec3 sssCol = (isOsaka ? vec3(0.030, 0.100, 0.075) : vec3(0.032, 0.135, 0.130))
                 * (0.30 + 0.70 * sssView) * crestMask * (1.0 - fresnel * 0.6);
 
-    // 4. Environment Sky Reflection (Real 360° HDRI on Osaka Castle / Stormy Overcast Sky on 1949 Ginza)
+    // 4. Environment Sky Reflection (Real 360° HDRI on Osaka Castle / Deep Stormy Sky on 1949 Ginza)
     vec3 skyRefl;
     if (isOsaka && uHdriReady > 0.5) {
       vec3 rDir = normalize(vec3(R.x, max(R.y, 0.015), R.z));
-      skyRefl = textureLod(uHdriTex, eqUV(rDir), 0.5).rgb * uHdriExp;
+      skyRefl = textureLod(uHdriTex, eqUV(rDir), 0.6).rgb * uHdriExp * 0.68;
     } else if (isOsaka) {
-      skyRefl = mix(vec3(0.50, 0.62, 0.72), vec3(0.18, 0.36, 0.64), clamp(pow(max(R.y, 0.0), 0.6), 0.0, 1.0));
+      skyRefl = mix(vec3(0.36, 0.46, 0.54), vec3(0.14, 0.28, 0.48), clamp(pow(max(R.y, 0.0), 0.6), 0.0, 1.0));
     } else {
-      vec3 skyHorizon = vec3(0.46, 0.49, 0.51);
-      vec3 skyZenith  = vec3(0.13, 0.155, 0.18);
+      vec3 skyHorizon = vec3(0.30, 0.34, 0.37);
+      vec3 skyZenith  = vec3(0.08, 0.105, 0.135);
       skyRefl = mix(skyHorizon, skyZenith, clamp(pow(max(R.y, 0.0), 0.65), 0.0, 1.0));
-      skyRefl *= mix(0.88, 1.14, clamp(noise.y * 0.5 + 0.5, 0.0, 1.0));
+      skyRefl *= mix(0.86, 1.14, clamp(noise.y * 0.5 + 0.5, 0.0, 1.0));
     }
 
-    // 5. Tiered Planar Reflection (PC Desktop: real rippling reflection of Osaka Castle, Trees, Bridge & Kaiju; Mobile/Pond: HDRI reflection!)
+    // 5. Tiered Planar Reflection (PC Desktop: subtle natural rippling reflection of Castle, Trees, Bridge & Kaiju; Mobile/Pond: HDRI!)
     vec3 envColor = skyRefl;
     if (uHasPlanarRefl > 0.5 && !isPond && vReflClip.w > 0.01) {
       vec2 baseUv = (vReflClip.xy / vReflClip.w) * 0.5 + 0.5;
-      float distScale = isOsaka ? 0.044 : 0.058;
-      // Softly damp UV distortion near viewport borders to prevent edge streaking
+      float distScale = isOsaka ? 0.036 : 0.048;
       vec2 edgeFade = smoothstep(vec2(0.0), vec2(0.08), baseUv) * smoothstep(vec2(1.0), vec2(0.92), baseUv);
       float inBounds = edgeFade.x * edgeFade.y;
       vec2 reflUv = clamp(baseUv + N.xz * distScale * (0.25 + 0.75 * inBounds), vec2(0.004), vec2(0.996));
       vec3 planarSrgb = texture(uReflTex, reflUv).rgb;
-      // Decode sRGB FBO color back to linear space (inverse approx of ACES+gamma so reflections stay rich & vivid!)
-      vec3 planarLin = pow(max(planarSrgb, vec3(0.0)), vec3(2.2)) * 1.18;
+      // Restrained natural reflection luminance (0.72x) so water keeps rich dark depth!
+      vec3 planarLin = pow(max(planarSrgb, vec3(0.0)), vec3(2.2)) * 0.72;
       envColor = mix(skyRefl, planarLin, inBounds);
     }
 
-    vec3 col = mix(waterBody + sssCol, envColor, clamp(fresnel, 0.08, 0.94));
+    float reflMix = clamp(fresnel * (isOsaka ? 0.66 : 0.72), 0.05, 0.62);
+    vec3 col = mix(waterBody + sssCol, envColor, reflMix);
 
     // 6. Crisp Three.js Water.js Dual-Lobe Sun Specular Glint
     vec3 H = normalize(V + L);
     float NdotH = max(dot(N, H), 0.0);
-    float specSharp = pow(NdotH, 360.0) * (isOsaka ? 2.4 : 3.2);
-    float specMed   = pow(NdotH,  72.0) * (isOsaka ? 0.34 : 0.48);
-    vec3 sunGlintCol = isOsaka ? vec3(1.00, 0.96, 0.88) : vec3(0.76, 0.80, 0.83);
+    float specSharp = pow(NdotH, 420.0) * (isOsaka ? 1.55 : 2.15);
+    float specMed   = pow(NdotH,  88.0) * (isOsaka ? 0.20 : 0.30);
+    vec3 sunGlintCol = isOsaka ? vec3(1.00, 0.96, 0.88) : vec3(0.76, 0.82, 0.86);
     col += sunGlintCol * (specSharp + specMed) * (0.45 + 0.55 * detailFade);
 
     // 7. Fast Foam Mask (derived from waternormals texture — zero extra FBM loops!)
-    float foamWeb = smoothstep(0.10, 0.82, abs(noise.x) + abs(noise.z) + noise.y * 0.35);
-    vec3 foamCol = (isOsaka ? vec3(0.88, 0.92, 0.90) : vec3(0.86, 0.90, 0.93)) * (0.78 + 0.22 * max(dot(N, L), 0.0));
+    float foamWeb = smoothstep(0.14, 0.84, abs(noise.x) + abs(noise.z) + noise.y * 0.35);
+    vec3 foamCol = (isOsaka ? vec3(0.84, 0.88, 0.86) : vec3(0.80, 0.86, 0.90)) * (0.76 + 0.24 * max(dot(N, L), 0.0));
 
-    // Gentle shoreline contact line (subtle emerald-white rim on Osaka stone walls, crashing surf on 1949 Ginza!)
+    // Gentle shoreline contact line (subtle rim on Osaka stone walls; crisp restrained surf on 1949 Tokyo Bay!)
     if (!isPond) {
       if (isOsaka) {
-        float edgeRim = exp(-max(0.0, shoreDist) * 3.8) * (0.18 + 0.22 * foamWeb);
-        col = mix(col, foamCol * 0.78, clamp(edgeRim, 0.0, 0.36));
+        float edgeRim = exp(-max(0.0, shoreDist) * 4.2) * (0.14 + 0.18 * foamWeb);
+        col = mix(col, foamCol * 0.74, clamp(edgeRim, 0.0, 0.30));
       } else {
         float shoreWaves = sin(max(0.0, shoreDist) * 4.6 - uTime * 3.2 + noise.x * 2.2);
-        float shoreFoam = exp(-max(0.0, shoreDist) * 0.78) * smoothstep(-0.22, 0.62, shoreWaves + foamWeb * 0.55) * (0.48 + 0.52 * foamWeb);
+        float shoreFoam = exp(-max(0.0, shoreDist) * 1.10) * smoothstep(-0.10, 0.68, shoreWaves + foamWeb * 0.50) * (0.42 + 0.58 * foamWeb);
         float slopeSteep = 1.0 - clamp(geomN.y, 0.0, 1.0);
-        float crestFoam = smoothstep(0.07, 0.16, vWaveHeight + slopeSteep * 0.42) * (0.35 + 0.65 * foamWeb);
-        col = mix(col, foamCol, clamp(shoreFoam * 0.84 + crestFoam * 0.68, 0.0, 0.88));
+        float crestFoam = smoothstep(0.085, 0.18, vWaveHeight + slopeSteep * 0.42) * (0.30 + 0.70 * foamWeb);
+        col = mix(col, foamCol, clamp(shoreFoam * 0.58 + crestFoam * 0.48, 0.0, 0.68));
       }
     }
 
@@ -3211,11 +3211,11 @@
       col += vec3(1.45, 1.02, 0.22) * (uKgBeamPwr * 2.1 / (1.0 + d * d * 0.24));
     }
 
-    // 10. Clean ACES Filmic Tone Mapping (Ginza keeps 1949 fog; Osaka Castle HDRI stays crisp & clear!)
-    float alpha = mix(isOsaka ? 0.88 : 0.82, 0.98, clamp(depthFactor * 0.68 + fresnel * 0.55, 0.0, 1.0));
+    // 10. Clean ACES Filmic Tone Mapping (Ginza keeps distant atmospheric haze so nearshore Tokyo Bay ripples & reflections stay crystal clear!)
+    float alpha = mix(isOsaka ? 0.90 : 0.88, 0.98, clamp(depthFactor * 0.68 + fresnel * 0.55, 0.0, 1.0));
     if (!isOsaka) {
-      float fogAmt = clamp(1.0 - exp(-max(0.0, camDist - 8.5) * 0.030), 0.0, 0.90);
-      col = mix(col, vec3(0.20, 0.215, 0.225), fogAmt);
+      float fogAmt = clamp(1.0 - exp(-max(0.0, camDist - 22.0) * 0.015), 0.0, 0.64);
+      col = mix(col, vec3(0.11, 0.13, 0.15), fogAmt);
     }
     col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
     outColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), alpha);
@@ -6226,6 +6226,7 @@
       touchMove.right = 0;
       canvasTouches.clear();
       hoverTrack.hasPrev = false;
+      hoverTrack.edgeTurn = 0;
       if (state.paused && document.pointerLockElement === canvas && document.exitPointerLock) {
         suppressUnlockPause = true;
         try { document.exitPointerLock(); } catch (_) {}
@@ -6295,13 +6296,14 @@
     window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
     // Damped Mouse-Follow Look (Battle/Training) AND Free 360° Studio Orbit + Pan (Showcase Mode!)
-    let hoverTrack = { hasPrev: false, x: 0, y: 0 };
+    let hoverTrack = { hasPrev: false, x: 0, y: 0, edgeTurn: 0 };
     let showcaseDrag = { active: false, button: 0, x: 0, y: 0 };
 
     document.addEventListener('pointerlockchange', () => {
       const wasLocked = state.aim.pointerLocked;
       state.aim.pointerLocked = (document.pointerLockElement === canvas);
       hoverTrack.hasPrev = false;
+      hoverTrack.edgeTurn = 0;
       // In browsers where ESC exits pointer lock and consumes the keydown, automatically pop open the Pause Menu!
       if (wasLocked && !state.aim.pointerLocked && state.gameMode !== 'title' && !state.paused && !suppressUnlockPause) {
         setPaused(true);
@@ -6310,24 +6312,25 @@
 
     const applyMouseLookDelta = (dx, dy) => {
       if (state.gameMode === 'title' || state.gameMode === 'showcase' || state.paused) return;
+      manualLookTimer = 1.25;
       if (state.cameraMode !== 'follow') {
         cam.yaw = cam.wantYaw = cam.yaw - dx * 0.0055;
-        cam.pitch = cam.wantPitch = clamp(cam.pitch + dy * 0.0045, -0.15, 1.05);
+        cam.pitch = cam.wantPitch = clamp(cam.pitch + dy * 0.0045, -0.36, 1.12);
         return;
       }
       const bMode = getPlayerBreathMode();
-      const sensMult = bMode === 'firing' ? 0.46 : bMode === 'charging' ? 0.68 : 1.0;
-      const maxLead = bMode === 'firing' ? 0.44 : 0.58;
+      const sensMult = bMode === 'firing' ? 0.55 : bMode === 'charging' ? 0.78 : 1.0;
+      const maxLead = bMode === 'firing' ? 0.65 : 1.45;
 
-      cam.wantYaw -= dx * 0.0042 * sensMult;
+      cam.wantYaw -= dx * 0.0044 * sensMult;
       const yawLead = Math.atan2(Math.sin(cam.wantYaw - cam.yaw), Math.cos(cam.wantYaw - cam.yaw));
       cam.wantYaw = cam.yaw + clamp(yawLead, -maxLead, maxLead);
 
-      cam.wantPitch = clamp(cam.wantPitch + dy * 0.0034 * sensMult, -0.16, 0.72);
+      cam.wantPitch = clamp(cam.wantPitch + dy * 0.0036 * sensMult, -0.34, 1.06);
     };
 
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-    canvas.addEventListener('mouseleave', () => { hoverTrack.hasPrev = false; });
+    window.addEventListener('mouseout', (e) => { if (!e.relatedTarget) { hoverTrack.hasPrev = false; hoverTrack.edgeTurn = 0; } });
 
     let rmbHeld = false;
     canvas.addEventListener('mousedown', (e) => {
@@ -6392,8 +6395,16 @@
       }
 
       if (document.pointerLockElement === canvas) {
+        hoverTrack.edgeTurn = 0;
         applyMouseLookDelta(e.movementX || 0, e.movementY || 0);
-      } else if (e.target === canvas) {
+      } else if (state.gameMode !== 'title' && !state.paused) {
+        // Track cursor across the entire viewport (never freezes over HUD!) + smooth edge-turn so unlocked mouse rotates full 360°!
+        const w = window.innerWidth || canvas.clientWidth || 1280;
+        const edgeMargin = 52;
+        if (e.clientX < edgeMargin) hoverTrack.edgeTurn = (edgeMargin - e.clientX) / edgeMargin;
+        else if (e.clientX > w - edgeMargin) hoverTrack.edgeTurn = -(e.clientX - (w - edgeMargin)) / edgeMargin;
+        else hoverTrack.edgeTurn = 0;
+
         if (!hoverTrack.hasPrev) {
           hoverTrack.hasPrev = true;
           hoverTrack.x = e.clientX;
@@ -7722,9 +7733,15 @@
           }
         }
 
-        const camDamp = bMode === 'firing' ? 3.10 : bMode === 'charging' ? 4.10 : 5.20;
-        const maxYawRate = bMode === 'firing' ? 1.05 : bMode === 'charging' ? 1.65 : 2.65;
-        const maxPitchRate = bMode === 'firing' ? 0.72 : bMode === 'charging' ? 1.15 : 1.85;
+        // Continuous smooth edge-turn when cursor is unlocked near left/right screen edge (infinite 360° turning!)
+        if (!state.aim.pointerLocked && hoverTrack.edgeTurn) {
+          cam.wantYaw += hoverTrack.edgeTurn * 2.55 * dt;
+          manualLookTimer = 1.0;
+        }
+
+        const camDamp = bMode === 'firing' ? 3.50 : bMode === 'charging' ? 4.80 : 8.50;
+        const maxYawRate = bMode === 'firing' ? 1.35 : bMode === 'charging' ? 2.40 : 5.40;
+        const maxPitchRate = bMode === 'firing' ? 0.90 : bMode === 'charging' ? 1.65 : 3.40;
 
         const yawErr = Math.atan2(Math.sin(cam.wantYaw - cam.yaw), Math.cos(cam.wantYaw - cam.yaw));
         const desiredYawStep = yawErr * (1.0 - Math.exp(-camDamp * dt));
@@ -7732,7 +7749,7 @@
 
         const pitchErr = cam.wantPitch - cam.pitch;
         const desiredPitchStep = pitchErr * (1.0 - Math.exp(-camDamp * dt));
-        cam.pitch = clamp(cam.pitch + clamp(desiredPitchStep, -maxPitchRate * dt, maxPitchRate * dt), -0.16, 0.72);
+        cam.pitch = clamp(cam.pitch + clamp(desiredPitchStep, -maxPitchRate * dt, maxPitchRate * dt), -0.34, 1.06);
 
         state.aim.leadOffsetPx[0] = clamp(-yawErr * 125.0, -48, 48);
         state.aim.leadOffsetPx[1] = clamp(pitchErr * 125.0, -42, 42);
