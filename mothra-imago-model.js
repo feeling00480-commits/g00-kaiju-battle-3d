@@ -1288,7 +1288,7 @@
       const inp = input || {};
       if (typeof inp.groundY === 'number') this.groundY = inp.groundY;
       if (typeof inp.waterDepth === 'number') this.waterDepth = inp.waterDepth;
-      if (typeof inp.aimPitch === 'number') this.aimPitch = lerp(this.aimPitch, clamp(inp.aimPitch, -0.55, 0.55), 1.0 - Math.exp(-9.0 * dt));
+      if (typeof inp.aimPitch === 'number') this.aimPitch = lerp(this.aimPitch, clamp(inp.aimPitch, -0.55, 1.00), 1.0 - Math.exp(-9.0 * dt));
 
       // Cooldowns & timers
       if (this.excelDash.cooldownLeft > 0) this.excelDash.cooldownLeft = Math.max(0, this.excelDash.cooldownLeft - dt);

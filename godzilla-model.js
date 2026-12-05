@@ -2350,7 +2350,7 @@
         this.turnRate = lerp(this.turnRate, yawStep / dt, 1.0 - Math.exp(-8.0 * dt));
       }
 
-      const targetAimPitch = typeof input.aimPitch === 'number' ? clamp(input.aimPitch, -0.42, 0.42) : 0;
+      const targetAimPitch = typeof input.aimPitch === 'number' ? clamp(input.aimPitch, -0.55, 0.95) : 0;
       const pitchRate = this.breath.state === 'firing' ? 2.1 : 5.5;
       this.aimPitch = lerp(this.aimPitch || 0, targetAimPitch, 1.0 - Math.exp(-pitchRate * dt));
 

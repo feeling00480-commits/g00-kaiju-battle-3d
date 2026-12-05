@@ -913,7 +913,7 @@
       const inp = input || {};
       if (typeof inp.groundY === 'number') this.groundY = inp.groundY;
       if (typeof inp.waterDepth === 'number') this.waterDepth = inp.waterDepth;
-      if (typeof inp.aimPitch === 'number') this.aimPitch = lerp(this.aimPitch, clamp(inp.aimPitch, -0.35, 0.45), 1.0 - Math.exp(-9.0 * dt));
+      if (typeof inp.aimPitch === 'number') this.aimPitch = lerp(this.aimPitch, clamp(inp.aimPitch, -0.50, 0.90), 1.0 - Math.exp(-9.0 * dt));
 
       // Cooldowns & Buffs
       if (this.ram.cooldownLeft > 0) this.ram.cooldownLeft = Math.max(0, this.ram.cooldownLeft - dt);
@@ -1270,8 +1270,8 @@
       this.muzzleWorldPos = m4.transformPoint(mm, [0, 0.0, 0.12]);
       // Rock-solid aim direction derived directly from Mothra's yaw + aimPitch (zero 40Hz mandible jitter or skyward drift!)
       if (hasArenaInput) {
-        const pRad = clamp(this.aimPitch, -0.32, 0.38);
-        const cp = Math.cos(pRad), sp = Math.sin(pRad);
+        const pRad = clamp(this.aimPitch, -0.50, 0.90);
+        const cp = Math.cos(pRad), sp = -Math.sin(pRad);
         this.muzzleWorldDir = [Math.sin(this.yaw) * cp, sp, Math.cos(this.yaw) * cp];
       } else {
         this.muzzleWorldDir = v3.norm(m4.transformDir(mm, [0, 0.06, 1.0]));

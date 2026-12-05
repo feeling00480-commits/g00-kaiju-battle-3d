@@ -2068,7 +2068,7 @@
         : (isGlidingNow ? clamp(-this.turnRate * 0.22, -0.34, 0.34) : 0);
       fl.bankRoll = lerp(fl.bankRoll, evadeBankTarget, 1.0 - Math.exp(-(this.evade.active ? 10.5 : 6.0) * dt));
 
-      const targetAimPitch = typeof input.aimPitch === 'number' ? clamp(input.aimPitch, -0.46, 0.48) : 0;
+      const targetAimPitch = typeof input.aimPitch === 'number' ? clamp(input.aimPitch, -0.55, 0.98) : 0;
       const pitchRate = this.beam.state === 'firing' ? 2.1 : 5.5;
       this.aimPitch = lerp(this.aimPitch || 0, targetAimPitch, 1.0 - Math.exp(-pitchRate * dt));
 
@@ -2407,7 +2407,7 @@
         const roarTremor = roarPeak * Math.sin(this.time * 48.0 + hIdx * 1.9) * 0.024;
         const headTremor = (this.beam.beamPower + gwFire * 0.8) * Math.sin(this.time * 54.0 + hIdx * 2.0) * 0.014 + roarTremor;
         const headLookYaw = hs.sideSign * (0.10 * beamSteady + (gwSide ? 0.22 : 0) + 0.16 * roarPeak) + Math.sin(ph * 0.7 + 0.9) * 0.09 * beamSteady - hs.sideSign * 0.14 * this.beam.beamPower + ripTwist * 0.75 + evLocalSide * 0.22 * evEnv;
-        const headPitch = (0.08 + 0.08 * ws + headTremor - 0.18 * coilAmt + 0.08 * lungeAmt - 0.06 * this.beam.beamPower - 0.12 * gwCharge + 0.04 * gwFire + 0.30 * gwSlam - 0.42 * roarPeak + ap * (gwCenter ? 0.82 : 0.65)) * (1.0 - db) - 0.20 * db;
+        const headPitch = (0.08 + 0.08 * ws + headTremor - 0.18 * coilAmt + 0.08 * lungeAmt - 0.06 * this.beam.beamPower - 0.12 * gwCharge + 0.04 * gwFire + 0.30 * gwSlam - 0.42 * roarPeak + ap * (gwCenter ? 0.98 : 0.88)) * (1.0 - db) - 0.20 * db;
         const headRoll = Math.sin(ph * 0.6) * 0.05 * beamSteady + ripTwist * 0.95 + (hs.sideSign === 0 ? 0.24 : hs.sideSign * 0.32) * db;
 
         setLocalChain(hs.head, headPitch, headLookYaw, headRoll);

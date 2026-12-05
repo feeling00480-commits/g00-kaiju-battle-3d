@@ -7783,7 +7783,7 @@
           playerAimYaw = Math.atan2(ax, az);
         }
       }
-      const playerAimPitch = clamp(cam.pitch - 0.16, -0.40, 0.42);
+      const playerAimPitch = clamp(cam.pitch - 0.12, -0.52, 0.98);
       // Battle Mode Intro Countdown ("1949 銀座" + BOTH Active Kaiju Skyward Roars! -> "FIGHT!" 1.0s -> Combat Unlock!)
       if (state.battleIntro.active) {
         state.battleIntro.timer += dt;
@@ -8276,15 +8276,23 @@
 
         if (gw.phase === 'firingBeam') {
           if (state.playerRole === 'ghidorah' && state.cameraMode === 'follow') {
-            const toAim = v3.norm(v3.sub(state.aim.worldPt, ro));
-            rd = v3.norm(v3.lerp(rd, toAim, v3.dot(rd, toAim) > 0.35 ? 0.95 : 0.72));
+            const aimVec = v3.sub(state.aim.worldPt, ro);
+            const aimDist = v3.len(aimVec);
+            if (aimDist > 0.35) {
+              const toAim = v3.scale(aimVec, 1 / aimDist);
+              const fwdX = Math.sin(kgAnim.yaw), fwdZ = Math.cos(kgAnim.yaw);
+              const horizFwd = toAim[0] * fwdX + toAim[2] * fwdZ;
+              if (state.aim.lockedOnEnemy || horizFwd > 0.04) {
+                rd = v3.norm(v3.lerp(rd, toAim, 0.96));
+              }
+            }
           } else {
             const toFoe = v3.norm(v3.sub(foeBodyCenter, ro));
             if (v3.dot([rd[0], 0, rd[2]], [toFoe[0], 0, toFoe[2]]) > 0.55) {
               rd = v3.norm(v3.lerp(rd, toFoe, 0.88));
             }
           }
-          let bestT = 22.0;
+          let bestT = 26.0;
           let hitSurfaceKind = null;
           let hitSurfaceNormal = [0, 1, 0];
           let hitGravBuilding = null;
@@ -8296,7 +8304,8 @@
           }
           for (const b of env.buildings) {
             if (b.destroyed) continue;
-            const tb = rayBoxHitWithNormal(ro, rd, [b.x - b.halfX, 0, b.z - b.halfZ], [b.x + b.halfX, b.h, b.z + b.halfZ], bestT);
+            const bY = b.baseY || 0.0;
+            const tb = rayBoxHitWithNormal(ro, rd, [b.x - b.halfX, bY, b.z - b.halfZ], [b.x + b.halfX, bY + b.h, b.z + b.halfZ], bestT);
             if (tb !== null && tb.t < bestT) {
               bestT = tb.t;
               hitSurfaceKind = 'building';
@@ -8431,31 +8440,32 @@
         const mlFwdX = Math.sin(mlAnim.yaw), mlFwdZ = Math.cos(mlAnim.yaw);
         const mlFwdHoriz = [mlFwdX, 0, mlFwdZ];
 
-        // Ironclad forward-only aim helper: guarantees Silk & Spiderweb NEVER spray backward even at point-blank range!
+        // True-crosshair forward-only aim helper: follows steep downward/upward camera pitch cleanly while never spraying backward!
         const computeMothraForwardAim = (ro, foeCtr) => {
           const toFoe = v3.sub(foeCtr, ro);
           const foeDist = v3.len(toFoe);
           const toFoeDir = foeDist > 0.15 ? v3.scale(toFoe, 1 / foeDist) : mlFwdHoriz;
-          const foeInFrontOfMouth = v3.dot(toFoeDir, mlFwdHoriz) > 0.48;
+          const foeInFrontOfMouth = (toFoeDir[0] * mlFwdX + toFoeDir[2] * mlFwdZ) > 0.08;
           if (state.playerRole === 'mothra' && state.cameraMode === 'follow') {
-            const camFwd = v3.norm([-Math.sin(cam.yaw) * Math.cos(cam.pitch), clamp(-Math.sin(cam.pitch) + 0.14, -0.10, 0.34), -Math.cos(cam.yaw) * Math.cos(cam.pitch)]);
+            const camFwd = v3.norm([-Math.sin(cam.yaw) * Math.cos(cam.pitch), -Math.sin(cam.pitch), -Math.cos(cam.yaw) * Math.cos(cam.pitch)]);
             const aimVec = v3.sub(state.aim.worldPt, ro);
             const aimDist = v3.len(aimVec);
             const toAimDir = aimDist > 0.25 ? v3.scale(aimVec, 1 / aimDist) : camFwd;
-            const aimInFrontOfMouth = v3.dot(toAimDir, mlFwdHoriz) > 0.55;
+            const aimHorizFwd = toAimDir[0] * mlFwdX + toAimDir[2] * mlFwdZ;
+            const aimInFrontOfMouth = aimHorizFwd > 0.06;
             let dir = camFwd;
             if (state.aim.lockedOnEnemy && aimInFrontOfMouth) {
               dir = toAimDir;
-            } else if (foeInFrontOfMouth && foeDist < 15.0 && v3.dot([camFwd[0], 0, camFwd[2]], [toFoeDir[0], 0, toFoeDir[2]]) > 0.72) {
-              dir = toFoeDir;
-            } else if (aimInFrontOfMouth && aimDist > 2.4) {
+            } else if (aimInFrontOfMouth && aimDist > 1.2) {
               dir = toAimDir;
+              if (foeInFrontOfMouth && foeDist < 15.0 && v3.dot(toAimDir, toFoeDir) > 0.90) {
+                dir = v3.norm(v3.lerp(toAimDir, toFoeDir, 0.72));
+              }
+            } else if (foeInFrontOfMouth && foeDist < 15.0) {
+              dir = toFoeDir;
             }
-            if (v3.dot(dir, mlFwdHoriz) < 0.55) {
-              dir = v3.norm([mlFwdX, clamp(camFwd[1], 0.02, 0.28), mlFwdZ]);
-            }
-            if (dir[1] < -0.14 && !state.aim.lockedOnEnemy) {
-              dir = v3.norm([dir[0], -0.02, dir[2]]);
+            if ((dir[0] * mlFwdX + dir[2] * mlFwdZ) < 0.06) {
+              dir = v3.norm([mlFwdX * Math.cos(cam.pitch), clamp(-Math.sin(cam.pitch), -0.82, 0.55), mlFwdZ * Math.cos(cam.pitch)]);
             }
             return dir;
           }
@@ -8502,7 +8512,8 @@
           if (surfMl && surfMl.t > 1.2) bestT = surfMl.t;
           for (const b of env.buildings) {
             if (b.destroyed) continue;
-            const tb = rayBoxHitWithNormal(ro, rd, [b.x - b.halfX, 0, b.z - b.halfZ], [b.x + b.halfX, b.h, b.z + b.halfZ], bestT);
+            const bY = b.baseY || 0.0;
+            const tb = rayBoxHitWithNormal(ro, rd, [b.x - b.halfX, bY, b.z - b.halfZ], [b.x + b.halfX, bY + b.h, b.z + b.halfZ], bestT);
             if (tb !== null && tb.t > 0.6 && tb.t < bestT) bestT = tb.t;
           }
           const foeRad = getTargetRadius(mlFoeKey) + 0.50;
@@ -8611,17 +8622,22 @@
         if (state.playerRole === 'godzilla' && state.cameraMode === 'follow') {
           const aimVec = v3.sub(state.aim.worldPt, ro);
           const aimDist = v3.len(aimVec);
+          const toAim = aimDist > 0.25 ? v3.scale(aimVec, 1 / aimDist) : rd;
+          const fwdX = Math.sin(gzAnim.yaw), fwdZ = Math.cos(gzAnim.yaw);
+          const aimHorizFwd = toAim[0] * fwdX + toAim[2] * fwdZ;
           const toFoe = v3.sub(gzFoeTarget, ro);
           const foeDist = v3.len(toFoe);
           const toFoeDir = foeDist > 0.1 ? v3.scale(toFoe, 1 / foeDist) : rd;
           if (state.aim.lockedOnEnemy && aimDist > 0.4) {
-            const toAim = v3.scale(aimVec, 1 / aimDist);
-            if (v3.dot(rd, toAim) > 0.45) rd = v3.norm(v3.lerp(rd, toAim, 0.95));
-          } else if (foeDist < 10.0 && v3.dot(rd, toFoeDir) > 0.88) {
+            // Exact true-crosshair lock even when firing steeply down from rooftops or high up at flying kaiju!
+            rd = v3.norm(v3.lerp(rd, toAim, 0.98));
+          } else if (aimDist > 1.2 && aimHorizFwd > 0.04) {
+            rd = v3.norm(v3.lerp(rd, toAim, 0.96));
+            if (foeDist < 14.0 && v3.dot(rd, toFoeDir) > 0.93) {
+              rd = v3.norm(v3.lerp(rd, toFoeDir, 0.65));
+            }
+          } else if (foeDist < 10.0 && (toFoeDir[0] * fwdX + toFoeDir[2] * fwdZ) > 0.25 && v3.dot(rd, toFoeDir) > 0.72) {
             rd = v3.norm(v3.lerp(rd, toFoeDir, 0.85));
-          } else if (aimDist > 7.5) {
-            const toAim = v3.scale(aimVec, 1 / aimDist);
-            if (v3.dot(rd, toAim) > 0.85) rd = v3.norm(v3.lerp(rd, toAim, 0.78));
           }
         } else {
           const toFoeDir = v3.norm(v3.sub(gzFoeTarget, ro));
@@ -8644,7 +8660,8 @@
         let hitTrap = null;
         for (const b of env.buildings) {
           if (b.destroyed) continue;
-          const tb = rayBoxHitWithNormal(ro, rd, [b.x - b.halfX, 0, b.z - b.halfZ], [b.x + b.halfX, b.h, b.z + b.halfZ], bestT);
+          const bY = b.baseY || 0.0;
+          const tb = rayBoxHitWithNormal(ro, rd, [b.x - b.halfX, bY, b.z - b.halfZ], [b.x + b.halfX, bY + b.h, b.z + b.halfZ], bestT);
           if (tb !== null && tb.t < bestT) {
             bestT = tb.t;
             hitBuilding = b;
@@ -8750,20 +8767,31 @@
           const ro = kgAnim.muzzles[m].pos;
           let rd = kgAnim.muzzles[m].dir;
           if (state.playerRole === 'ghidorah' && state.cameraMode === 'follow') {
-            const spreadOff = m === 0 ? [0, 0.08, 0] : m === 1 ? [0.28, -0.04, 0] : [-0.28, -0.04, 0];
-            const aimVec = v3.sub(v3.add(state.aim.worldPt, spreadOff), ro);
+            const fwdX = Math.sin(kgAnim.yaw), fwdZ = Math.cos(kgAnim.yaw);
+            const rgtX = Math.cos(kgAnim.yaw), rgtZ = -Math.sin(kgAnim.yaw);
+            const sideAmt = m === 0 ? 0.0 : (m === 1 ? 0.26 : -0.26);
+            const targetPt = [
+              state.aim.worldPt[0] + rgtX * sideAmt,
+              state.aim.worldPt[1] + (m === 0 ? 0.06 : -0.04),
+              state.aim.worldPt[2] + rgtZ * sideAmt
+            ];
+            const aimVec = v3.sub(targetPt, ro);
             const aimDist = v3.len(aimVec);
+            const toAim = aimDist > 0.25 ? v3.scale(aimVec, 1 / aimDist) : rd;
+            const aimHorizFwd = toAim[0] * fwdX + toAim[2] * fwdZ;
             const toFoe = v3.sub(foeTarget, ro);
             const foeDist = v3.len(toFoe);
             const toFoeDir = foeDist > 0.1 ? v3.scale(toFoe, 1 / foeDist) : rd;
             if (state.aim.lockedOnEnemy && aimDist > 0.4) {
-              const toAim = v3.scale(aimVec, 1 / aimDist);
-              if (v3.dot(rd, toAim) > 0.45) rd = v3.norm(v3.lerp(rd, toAim, 0.94));
-            } else if (foeDist < 10.0 && v3.dot(rd, toFoeDir) > 0.88) {
+              // All 3 dragon heads converge dead-on to the crosshair even when firing 65° down from Osaka Castle Keep!
+              rd = v3.norm(v3.lerp(rd, toAim, 0.98));
+            } else if (aimDist > 1.2 && aimHorizFwd > 0.04) {
+              rd = v3.norm(v3.lerp(rd, toAim, 0.96));
+              if (foeDist < 14.0 && v3.dot(rd, toFoeDir) > 0.93) {
+                rd = v3.norm(v3.lerp(rd, toFoeDir, 0.65));
+              }
+            } else if (foeDist < 10.0 && (toFoeDir[0] * fwdX + toFoeDir[2] * fwdZ) > 0.25 && v3.dot(rd, toFoeDir) > 0.72) {
               rd = v3.norm(v3.lerp(rd, toFoeDir, 0.82));
-            } else if (aimDist > 7.5) {
-              const toAim = v3.scale(aimVec, 1 / aimDist);
-              if (v3.dot(rd, toAim) > 0.85) rd = v3.norm(v3.lerp(rd, toAim, 0.76));
             }
           } else {
             const toFoeDir = v3.norm(v3.sub(foeTarget, ro));
@@ -8784,7 +8812,8 @@
           let hitTr = null;
           for (const b of env.buildings) {
             if (b.destroyed) continue;
-            const tb = rayBoxHitWithNormal(ro, rd, [b.x - b.halfX, 0, b.z - b.halfZ], [b.x + b.halfX, b.h, b.z + b.halfZ], bestT);
+            const bY = b.baseY || 0.0;
+            const tb = rayBoxHitWithNormal(ro, rd, [b.x - b.halfX, bY, b.z - b.halfZ], [b.x + b.halfX, bY + b.h, b.z + b.halfZ], bestT);
             if (tb !== null && tb.t < bestT) {
               bestT = tb.t;
               hitB = b;
@@ -8934,7 +8963,7 @@
               const foeHorizFwd = toFoeDir[0] * fwdX + toFoeDir[2] * fwdZ;
               if (state.aim.lockedOnEnemy && aimDist > 0.4) {
                 rd = toAim;
-              } else if (aimDist > 1.5 && aimHorizFwd > 0.12) {
+              } else if (aimDist > 1.2 && aimHorizFwd > 0.04) {
                 // Always shoot cleanly toward the crosshair even when diving steeply down from 6m altitude!
                 rd = toAim;
                 if (foeDist < 16.5 && foeHorizFwd > 0.45 && v3.dot(toAim, toFoeDir) > 0.90) {
@@ -8965,7 +8994,8 @@
           if (surfL) { bestT = surfL.t; hitKind = surfL.kind; }
           for (const b of env.buildings) {
             if (b.destroyed) continue;
-            const tb = rayBoxHitWithNormal(prevPos, bolt.dir, [b.x - b.halfX, 0, b.z - b.halfZ], [b.x + b.halfX, b.h, b.z + b.halfZ], bestT);
+            const bY = b.baseY || 0.0;
+            const tb = rayBoxHitWithNormal(prevPos, bolt.dir, [b.x - b.halfX, bY, b.z - b.halfZ], [b.x + b.halfX, bY + b.h, b.z + b.halfZ], bestT);
             if (tb !== null && tb.t < bestT) { bestT = tb.t; hitKind = 'building'; hitB = b; hitTr = null; }
           }
           if (env.traps) {
@@ -9409,24 +9439,31 @@
         const fw = invVP[3]*nx + invVP[7]*ny + invVP[11]*1.0 + invVP[15] || 1e-6;
         const farWorld = [fx / fw, fy / fw, fz / fw];
         const aimDir = v3.norm(v3.sub(farWorld, eye));
-        // Start aim ray past the player's muzzle plane so right-shoulder camera parallax never pulls close-range breath rightward!
-        const startT = Math.max(2.6, safeDist + 0.85);
+        // Compute Exact 3D World Point & Enemy Target Lock under the Damped Crosshair!
+        // Uses REAL terrain height (raySurfaceHit) + ignores player's own rooftop when aiming down so rooftop sniping hits enemies below dead-center!
+        const startT = Math.max(1.6, safeDist - 0.85);
         const rayStart = v3.add(eye, v3.scale(aimDir, startT));
+        const meF = state.fighters[state.playerRole];
+        const mePos = meF && meF.anim ? meF.anim.pos : [0, 0, 0];
 
-        let bestAimT = 44.0;
-        if (aimDir[1] < -0.01) {
-          const tg = (0.02 - rayStart[1]) / aimDir[1];
-          if (tg > 2.8 && tg < bestAimT) bestAimT = tg;
+        let bestAimT = 48.0;
+        const surfAim = raySurfaceHit(rayStart, aimDir, bestAimT);
+        if (surfAim && surfAim.t > 0.5 && surfAim.t < bestAimT) {
+          bestAimT = surfAim.t;
         }
         for (let i = 0; i < env.buildings.length; i++) {
           const b = env.buildings[i];
           if (b.destroyed) continue;
           const bY = b.baseY || 0.0;
-          const tb = rayBoxHit(rayStart, aimDir, [b.x - b.halfX, bY, b.z - b.halfZ], [b.x + b.halfX, bY + b.h, b.z + b.halfZ], bestAimT);
-          if (tb !== null && tb > 2.2 && tb < bestAimT) bestAimT = tb;
+          const bTop = bY + b.h;
+          // If player is standing on top of this building and aiming downward, don't let the roof edge steal the crosshair from enemies below!
+          const standingOnThis = Math.abs(mePos[0] - b.x) <= b.halfX + 0.85 && Math.abs(mePos[2] - b.z) <= b.halfZ + 0.85 && mePos[1] >= bTop - 0.85;
+          if (standingOnThis && aimDir[1] < -0.10) continue;
+          const tb = rayBoxHit(rayStart, aimDir, [b.x - b.halfX, bY, b.z - b.halfZ], [b.x + b.halfX, bTop, b.z + b.halfZ], bestAimT);
+          if (tb !== null && tb > 1.2 && tb < bestAimT) bestAimT = tb;
         }
         const foeCenter = getTargetCenter(state.opponentRole);
-        const tFoe = raySphereHit(rayStart, aimDir, foeCenter, getTargetRadius(state.opponentRole) + 0.35, bestAimT);
+        const tFoe = raySphereHit(rayStart, aimDir, foeCenter, getTargetRadius(state.opponentRole) + 0.55, bestAimT);
         if (tFoe !== null) {
           bestAimT = tFoe;
           state.aim.lockedOnEnemy = true;
