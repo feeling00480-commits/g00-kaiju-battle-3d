@@ -3142,11 +3142,10 @@
         float edgeRim = exp(-max(0.0, shoreDist) * 4.2) * (0.14 + 0.18 * foamWeb);
         col = mix(col, foamCol * 0.74, clamp(edgeRim, 0.0, 0.30));
       } else {
+        // Keep only natural shoreline contact surf (removed periodic Gerstner crestFoam polka-dot spots!)
         float shoreWaves = sin(max(0.0, shoreDist) * 4.6 - uTime * 3.2 + noise.x * 2.2);
-        float shoreFoam = exp(-max(0.0, shoreDist) * 1.10) * smoothstep(-0.10, 0.68, shoreWaves + foamWeb * 0.50) * (0.42 + 0.58 * foamWeb);
-        float slopeSteep = 1.0 - clamp(geomN.y, 0.0, 1.0);
-        float crestFoam = smoothstep(0.085, 0.18, vWaveHeight + slopeSteep * 0.42) * (0.30 + 0.70 * foamWeb);
-        col = mix(col, foamCol, clamp(shoreFoam * 0.58 + crestFoam * 0.48, 0.0, 0.68));
+        float shoreFoam = exp(-max(0.0, shoreDist) * 1.15) * smoothstep(-0.08, 0.68, shoreWaves + foamWeb * 0.50) * (0.42 + 0.58 * foamWeb);
+        col = mix(col, foamCol, clamp(shoreFoam * 0.56, 0.0, 0.62));
       }
     }
 
@@ -7903,8 +7902,9 @@
         // (ordinary buildings collapse in ~3.5-4.5s; grand landmarks/castles hold out ~12-14s!)
         if (sup.roofBld && Math.abs(ft.anim.pos[1] - sup.y) < 0.45) {
           const b = sup.roofBld;
+          const isGrandCastle = (b.maxHp >= 500);
           const isMega = (b.maxHp > 130) || b.kind === 'castle' || b.kind === 'historic_long';
-          const holdSec = isMega ? 13.0 : 4.0;
+          const holdSec = isGrandCastle ? 18.0 : (isMega ? 13.0 : 4.0);
           const weightDrain = (b.maxHp / holdSec) * dt;
           damageBuilding(b, weightDrain, false, false);
           if (Math.random() < dt * 5.0) {

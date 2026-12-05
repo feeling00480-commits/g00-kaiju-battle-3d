@@ -1174,12 +1174,6 @@
       }
     }
 
-    // Sakuramon Gatehouse (櫻門城門)
-    mb.pushBox(-0.25, HONMARU_Y, 12.6, 0.85, 1.15, 0.85, ishigakiWall, ishigakiTop, 0.5);
-    mb.pushBox( 4.65, HONMARU_Y, 12.6, 0.85, 1.15, 0.85, ishigakiWall, ishigakiTop, 0.5);
-    mb.pushBox( 2.2, HONMARU_Y + 0.95, 12.6, 3.4, 0.52, 0.95, [0.88, 0.86, 0.82], [0.22, 0.44, 0.38], 0.5);
-    mb.pushSlopedBox(2.2, HONMARU_Y + 1.45, 12.6, 3.9, 1.45, 2.8, 0.35, 0.52, [0.20, 0.42, 0.36], [0.25, 0.48, 0.42], 0.5);
-
     // Japanese Garden Pond Mossy Granite Boulders (西南日本庭園池塘水體改由統一 WATER_FS 繪製，此處僅留景石!)
     const gardenRocks = [[-12.2, 4.4, 0.55], [-11.4, 7.2, 0.48], [-6.8, 6.6, 0.52], [-7.6, 3.0, 0.44]];
     for (const [rx, rz, rs] of gardenRocks) {
@@ -1187,6 +1181,24 @@
     }
 
     const buildings = [];
+
+    // 2b) Destructible Physical Sakuramon Main Gatehouse (櫻門城門 — 具備實體碰撞防穿模，且可被怪獸撞毀坍塌通過!)
+    {
+      const startVert = mb.pos.length / 3;
+      mb.pushBox(-0.25, HONMARU_Y, 12.6, 0.85, 1.15, 0.85, ishigakiWall, ishigakiTop, 0.5);
+      mb.pushBox( 4.65, HONMARU_Y, 12.6, 0.85, 1.15, 0.85, ishigakiWall, ishigakiTop, 0.5);
+      mb.pushBox( 2.2, HONMARU_Y + 0.95, 12.6, 3.4, 0.52, 0.95, [0.88, 0.86, 0.82], [0.22, 0.44, 0.38], 0.5);
+      mb.pushSlopedBox(2.2, HONMARU_Y + 1.45, 12.6, 3.9, 1.45, 2.8, 0.35, 0.52, [0.20, 0.42, 0.36], [0.25, 0.48, 0.42], 0.5);
+      const snap = mb.snapshotRegion(startVert);
+      buildings.push({
+        id: buildings.length, name: '大阪城・櫻門', kind: 'gate',
+        x: 2.2, z: 12.6, baseY: HONMARU_Y, halfX: 3.55, halfZ: 1.05,
+        h: 2.02, maxH: 2.02, hp: 55, maxHp: 55,
+        destroyed: false, destructible: true, crushHit: 0, collapseScale: 1.0,
+        heatBlue: 0, heatGold: 0,
+        startVert, vertCount: snap.vertCount, origY: snap.origY, origCol: snap.origCol
+      });
+    }
 
     // 3. HERO LANDMARK 1: REAL OSAKA CASTLE TENSHUKAKU GLB (osaka-jo.glb — 55m authentic scale ≈ 5.1 units, same height as Godzilla, with real gold tigers, cranes, copper tiles & stonework!)
     const glbInstances = [];
@@ -1203,8 +1215,8 @@
         startVert: 0, vertCount: 0, origY: null, origCol: null
       });
     };
-    // Positioned cleanly centered at the North-West Honmaru plaza axis facing South toward Sakuramon!
-    addOsakaGlb('osaka-jo', '大阪城・天守閣', -2.4, -10.5, 0.0, 5.15, 3.2, 3.8, 320);
+    // Positioned cleanly centered at the North-West Honmaru plaza axis facing South toward Sakuramon! (High landmark HP: 850)
+    addOsakaGlb('osaka-jo', '大阪城・天守閣', -2.4, -10.5, 0.0, 5.15, 3.2, 3.8, 850);
 
     // 4. HERO LANDMARK 2: LONG LOW HISTORIC BRICK BUILDING (ミライザ大阪城 / 舊第四師團司令部 — 東側矮長紅棕磚西洋城樓!)
     {
@@ -1231,7 +1243,7 @@
       buildings.push({
         id: buildings.length, name: '舊第四師團司令部（Miraiza）', kind: 'historic_long',
         x: mx, z: mz, baseY: gy, halfX: 2.60, halfZ: 8.35,
-        h: 2.75, maxH: 2.75, hp: 190, maxHp: 190,
+        h: 2.75, maxH: 2.75, hp: 580, maxHp: 580,
         destroyed: false, destructible: true, crushHit: 0, collapseScale: 1.0,
         heatBlue: 0, heatGold: 0,
         startVert, vertCount: snap.vertCount, origY: snap.origY, origCol: snap.origCol

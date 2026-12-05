@@ -1647,10 +1647,10 @@
       }
 
       // Spread-Wing Colossal Dragon Flap Liftoff & Aerial Wing-Beat Boost!
-      if (fl.energy < 18 || (fl.flapActive && fl.flapTimer < 0.34)) {
+      if (fl.energy < 16 || (fl.flapActive && fl.flapTimer < 0.34)) {
         return false;
       }
-      fl.energy = Math.max(0, fl.energy - 22);
+      fl.energy = Math.max(0, fl.energy - 18);
       const wasGrounded = !fl.airborne;
       fl.airborne = true;
       fl.gliding = true;
@@ -1941,8 +1941,10 @@
         fl.flapTimer += dt;
         if (fl.strokeBoostPending && fl.flapTimer >= 0.34) {
           fl.strokeBoostPending = false;
-          const altFactor = clamp(1.0 - Math.max(0, this.pos[1] - 3.8) / 2.8, 0.28, 1.0);
-          fl.velY = Math.max(fl.velY * 0.45 + 6.9 * altFactor, 6.0 * altFactor);
+          // Use altitude RELATIVE to terrain groundY (fixes Osaka Castle Honmaru +1.65m elevation choking flight lift!)
+          const relAlt = Math.max(0, this.pos[1] - this.groundY);
+          const altFactor = clamp(1.0 - Math.max(0, relAlt - 7.5) / 5.5, 0.44, 1.0);
+          fl.velY = Math.max(fl.velY * 0.45 + 7.6 * altFactor, 6.8 * altFactor);
           events.wingGusts.push({ pos: [this.pos[0], Math.max(0.05, this.pos[1]), this.pos[2]], intensity: 1.28 });
         }
         if (fl.flapTimer >= fl.flapDuration) {
@@ -1967,9 +1969,9 @@
         } else {
           this.down.blend = lerp(this.down.blend, crashTarget, 1.0 - Math.exp(-11.0 * dt));
         }
-        if (!this.down.crashTriggered && t >= 0.72 && this.pos[1] <= 0.10) {
+        if (!this.down.crashTriggered && t >= 0.72 && this.pos[1] <= this.groundY + 0.10) {
           this.down.crashTriggered = true;
-          events.slams.push({ pos: [this.pos[0], 0.02, this.pos[2]], intensity: 1.5, type: 'knockdown' });
+          events.slams.push({ pos: [this.pos[0], this.groundY + 0.02, this.pos[2]], intensity: 1.5, type: 'knockdown' });
         }
       } else {
         this.down.blend = lerp(this.down.blend, 0, 1.0 - Math.exp(-8.0 * dt));
