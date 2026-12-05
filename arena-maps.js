@@ -999,6 +999,13 @@
     };
 
     // 360° Complete Deep Moat Canal SDF (> 0 inside shimmering water all the way around Honmaru, including South!)
+    // Continuous visual water mesh flows right underneath North Gokurakubashi piers while stopping cleanly at South Sakuramon stone causeway!
+    const moatWaterDist = (x, z) => {
+      const onSouthBridge = (Math.abs(x - 2.2) < 2.20 && z > 12.2 && z < 23.4);
+      if (onSouthBridge) return -2.6;
+      const hd = honmaruSignedDist(x, z);
+      return 4.7 - Math.abs(hd - 5.4);
+    };
     const shoreSignedDist = (x, z) => {
       const onSouthBridge = (Math.abs(x - 2.2) < 2.35 && z > 12.2 && z < 23.6);
       const onNorthBridge = (Math.abs(x - 1.5) < 1.85 && z < -15.0 && z > -26.2);
@@ -1051,10 +1058,10 @@
 
     const getWaterDepth = (x, z) => isWaterAt(x, z) ? Math.max(0, WATER_LEVEL - getGroundHeight(x, z)) : 0.0;
 
-    // 1. Terrain Grid (keeps bridge deck recessed slightly below stone bridge mesh so ZERO green grass ever pokes through!)
+    // 1. Terrain Grid (keeps bridge deck recessed below bridge meshes; under North Gokurakubashi plunges to full canal depth!)
     const getTerrainGridH = (x, z) => {
       if (Math.abs(x - 2.2) < 2.45 && z >= 12.6 && z <= 23.4) return -0.85;
-      if (Math.abs(x - 1.5) < 1.95 && z <= -15.4 && z >= -25.2) return -0.85;
+      if (Math.abs(x - 1.5) < 2.15 && z <= -15.6 && z >= -24.8) return -1.85;
       return getGroundHeight(x, z);
     };
     mb.buildTerrainGrid(getTerrainGridH, (x, y, z) => {
@@ -1099,8 +1106,7 @@
     mb.pushSlopedBox(-10.5, wallBot, -9.6,  1.9, 7.0, 1.0, 6.2,  wallH, ishigakiWall, ishigakiTop, 0.5);
     // Authentic Lower Yamazatomaru Terrace (山里丸下層石垣平台) tucked beside NW Tenshukaku flank!
     mb.pushSlopedBox(-12.8, wallBot, -11.4, 2.6, 4.6, 1.9, 3.8, 2.75, [0.42, 0.40, 0.36], [0.46, 0.44, 0.38], 0.5);
-    // Forecourt Kinmeisui Well Stone Terrace right in front of Osaka Castle Keep (金明水井戶石台!)
-    mb.pushSlopedBox(-1.6, HONMARU_Y - 0.1, -6.9, 2.4, 1.5, 2.1, 1.25, 0.58, [0.48, 0.46, 0.42], [0.58, 0.54, 0.46], 0.5);
+    // (Note: osaka-jo.glb already includes the authentic front Kinmeisui Well stone terrace & stairs — no duplicate stone box!)
 
     // Zero-Clip Solid Stone Sakuramon Causeway Bridge (櫻門花崗岩巨石橋 — 頂面齊平本丸高台、兩側斜坡石垣直落深水運河!)
     const brH = HONMARU_Y - wallBot;
@@ -1114,8 +1120,59 @@
       const rh = (HONMARU_Y - 0.20) * (1.0 - (rs + 0.5) / 4.2) + 0.20;
       mb.pushBox(2.2, 0.0, z0 + 0.32, 2.18, rh, 0.36, [0.52, 0.49, 0.44], [0.58, 0.54, 0.46], 0.5);
     }
-    // North Gokurakubashi Stone Bridge (北側極樂橋!)
-    mb.pushSlopedBox(1.5, wallBot, -20.2, 2.15, 5.4, 1.65, 4.9, brH, ishigakiWall, [0.56, 0.52, 0.45], 0.5);
+    // North Gokurakubashi Bridge (北側極樂橋 — 實景水泥古代風格假木橋：纖細混擬土橋墩架空於深水運河之上，兩側仿木欄干與擬寶珠橋柱!)
+    {
+      const gx = 1.5, gzMid = -20.1, gHalfLen = 4.75, gHalfW = 1.38;
+      const deckBot = HONMARU_Y - 0.24;
+      const concLight = [0.64, 0.62, 0.58];
+      const concMid   = [0.52, 0.50, 0.47];
+      const concDeck  = [0.46, 0.45, 0.43];
+      const fauxWood  = [0.40, 0.32, 0.24];
+      const fauxWoodDk= [0.28, 0.22, 0.17];
+      const bronzeCap = [0.22, 0.20, 0.16];
+      // Main concrete deck slab & darker weathered pedestrian surface
+      mb.pushBox(gx, deckBot, gzMid, gHalfW, 0.24, gHalfLen, concLight, concLight, 0.5);
+      mb.pushBox(gx, HONMARU_Y - 0.01, gzMid, gHalfW - 0.22, 0.03, gHalfLen - 0.04, concDeck, concDeck, 0.5);
+      // Longitudinal concrete girder beams underneath deck
+      mb.pushBox(gx - 0.78, deckBot - 0.18, gzMid, 0.16, 0.18, gHalfLen - 0.2, concMid, concMid, 0.5);
+      mb.pushBox(gx + 0.78, deckBot - 0.18, gzMid, 0.16, 0.18, gHalfLen - 0.2, concMid, concMid, 0.5);
+      // Two pairs of slender concrete T-piers rising from deep canal bed through flowing water
+      for (const pz of [-18.3, -21.9]) {
+        const pierH = (deckBot - 0.18) - wallBot;
+        mb.pushBox(gx - 0.78, wallBot, pz, 0.20, pierH, 0.22, concLight, concLight, 0.5);
+        mb.pushBox(gx + 0.78, wallBot, pz, 0.20, pierH, 0.22, concLight, concLight, 0.5);
+        // Horizontal pier cross-beam cap right beneath the girders
+        mb.pushBox(gx, deckBot - 0.40, pz, gHalfW - 0.12, 0.22, 0.26, concLight, concMid, 0.5);
+      }
+      // Stone-concrete bank abutments at both ends (flanking water cleanly without blocking middle canal!)
+      mb.pushBox(gx, wallBot, -15.45, gHalfW + 0.12, HONMARU_Y - wallBot, 0.45, ishigakiWall, concLight, 0.5);
+      mb.pushBox(gx, wallBot, -24.75, gHalfW + 0.12, HONMARU_Y - wallBot, 0.52, ishigakiWall, concLight, 0.5);
+      // Gentle outer concrete approach ramp (z = -24.9 -> -26.8) connecting down to North outer park path
+      for (let rs = 0; rs < 4; rs++) {
+        const z0 = -25.15 - rs * 0.48;
+        const rh = (HONMARU_Y - 0.20) * (1.0 - (rs + 0.5) / 4.2) + 0.20;
+        mb.pushBox(gx, 0.0, z0, gHalfW + 0.04, rh, 0.26, concMid, concLight, 0.5);
+      }
+      // Traditional Japanese Faux-Wood Concrete Railings (左右仿古木欄干：底檻、中橫木、上扶手、柱與擬寶珠!)
+      for (const side of [-1, 1]) {
+        const rx = gx + side * (gHalfW - 0.11);
+        // Low concrete curb + two faux-wood horizontal rails (top handrail & mid rail)
+        mb.pushBox(rx, HONMARU_Y, gzMid, 0.10, 0.10, gHalfLen, concLight, concLight, 0.5);
+        mb.pushBox(rx, HONMARU_Y + 0.24, gzMid, 0.06, 0.07, gHalfLen, fauxWood, fauxWood, 0.5);
+        mb.pushBox(rx, HONMARU_Y + 0.46, gzMid, 0.085, 0.08, gHalfLen + 0.06, fauxWood, fauxWoodDk, 0.5);
+        // Vertical balustrade posts + giboshi ornamental caps on end/mid posts
+        for (let pi = 0; pi <= 6; pi++) {
+          const pz = -15.55 - pi * ((gHalfLen * 2 - 0.4) / 6);
+          const isMajor = (pi === 0 || pi === 3 || pi === 6);
+          const postW = isMajor ? 0.11 : 0.065;
+          const postH = isMajor ? 0.58 : 0.48;
+          mb.pushBox(rx, HONMARU_Y + 0.06, pz, postW, postH, postW, fauxWoodDk, fauxWood, 0.5);
+          if (isMajor) {
+            mb.pushBox(rx, HONMARU_Y + 0.64, pz, 0.085, 0.11, 0.085, bronzeCap, bronzeCap, 0.5);
+          }
+        }
+      }
+    }
 
     // Sakuramon Gatehouse (櫻門城門)
     mb.pushBox(-0.25, HONMARU_Y, 12.6, 0.85, 1.15, 0.85, ishigakiWall, ishigakiTop, 0.5);
@@ -1123,8 +1180,7 @@
     mb.pushBox( 2.2, HONMARU_Y + 0.95, 12.6, 3.4, 0.52, 0.95, [0.88, 0.86, 0.82], [0.22, 0.44, 0.38], 0.5);
     mb.pushSlopedBox(2.2, HONMARU_Y + 1.45, 12.6, 3.9, 1.45, 2.8, 0.35, 0.52, [0.20, 0.42, 0.36], [0.25, 0.48, 0.42], 0.5);
 
-    // Japanese Garden Pond Reflective Surface & Mossy Granite Boulders (西南日本庭園池塘與景石!)
-    mb.pushBox(-9.4, HONMARU_Y - 0.14, 5.2, 3.1, 0.04, 2.3, [0.10, 0.24, 0.22], [0.12, 0.28, 0.25], 0.5);
+    // Japanese Garden Pond Mossy Granite Boulders (西南日本庭園池塘水體改由統一 WATER_FS 繪製，此處僅留景石!)
     const gardenRocks = [[-12.2, 4.4, 0.55], [-11.4, 7.2, 0.48], [-6.8, 6.6, 0.52], [-7.6, 3.0, 0.44]];
     for (const [rx, rz, rs] of gardenRocks) {
       mb.pushSlopedBox(rx, HONMARU_Y - 0.1, rz, rs * 1.2, rs, rs * 0.7, rs * 0.6, rs * 0.85, [0.36, 0.38, 0.34], [0.42, 0.46, 0.38], 0.5);
@@ -1147,8 +1203,8 @@
         startVert: 0, vertCount: 0, origY: null, origCol: null
       });
     };
-    // Positioned at the exact North-West Honmaru spot from the bird's-eye plan (facing South toward Sakuramon!)
-    addOsakaGlb('osaka-jo', '大阪城・天守閣', -3.6, -10.8, 0.0, 5.15, 3.2, 3.8, 320);
+    // Positioned cleanly centered at the North-West Honmaru plaza axis facing South toward Sakuramon!
+    addOsakaGlb('osaka-jo', '大阪城・天守閣', -2.4, -10.5, 0.0, 5.15, 3.2, 3.8, 320);
 
     // 4. HERO LANDMARK 2: LONG LOW HISTORIC BRICK BUILDING (ミライザ大阪城 / 舊第四師團司令部 — 東側矮長紅棕磚西洋城樓!)
     {
@@ -1310,7 +1366,9 @@
       colors: new Float32Array(mb.col),
       indices: mb.pos.length / 3 > 65535 ? new Uint32Array(mb.idx) : new Uint16Array(mb.idx),
       buildings, craters: [{ x: 0.5, z: 5.5, r: 2.0 }], traps,
-      isWaterAt, WATER_LEVEL, shoreSignedDist, getGroundHeight, getWaterDepth
+      isWaterAt, WATER_LEVEL, shoreSignedDist, moatWaterDist,
+      pondSurface: { cx: -9.4, cz: 5.2, rx: 3.35, rz: 2.55, y: HONMARU_Y - 0.14 },
+      getGroundHeight, getWaterDepth
     };
   }
 

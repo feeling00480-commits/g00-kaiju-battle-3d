@@ -941,6 +941,7 @@
   uniform float uHdriReady;
   uniform float uHdriExp;
   uniform sampler2D uHorizonTex;
+  uniform float uClipY;
   out vec4 outColor;
 
   vec2 eqUV(vec3 d) {
@@ -1135,6 +1136,7 @@
   uniform float uHdriExp;
   uniform vec3 uMuzzlePos;
   uniform vec3 uChestPos;
+  uniform float uClipY;
   out vec4 outColor;
 
   float hash31(vec3 p) {
@@ -1177,6 +1179,7 @@
     return clamp(1.0 - sqrt(dMin) * 1.18, 0.0, 1.0);
   }
   void main() {
+    if (vWorldPos.y < uClipY) discard;
     if (uShadowPass == 1) { outColor = vec4(0.016, 0.018, 0.022, 0.58); return; }
     float matId = vMatData.x, p1 = vMatData.y, p2 = vMatData.z;
     float camDist = length(uCamPos - vWorldPos);
@@ -1420,6 +1423,7 @@
   uniform vec3 uMuzzle0;
   uniform vec3 uMuzzle1;
   uniform vec3 uMuzzle2;
+  uniform float uClipY;
   out vec4 outColor;
 
   float hash31(vec3 p) {
@@ -1450,6 +1454,7 @@
     return vec4(h, gradH);
   }
   void main() {
+    if (vWorldPos.y < uClipY) discard;
     if (uShadowPass == 1) { outColor = vec4(0.016, 0.018, 0.022, 0.58); return; }
     float matId = vMatData.x, p1 = vMatData.y, p2 = vMatData.z;
     float camDist = length(uCamPos - vWorldPos);
@@ -1704,6 +1709,7 @@
   uniform float uHdriReady;
   uniform float uHdriExp;
   uniform sampler2D uHorizonTex;
+  uniform float uClipY;
   out vec4 outColor;
 
   float hash31(vec3 p) {
@@ -1734,6 +1740,7 @@
   }
 
   void main() {
+    if (vWorldPos.y < uClipY) discard;
     if (uShadowPass == 1) {
       outColor = vec4(0.03, 0.03, 0.04, uStudioMode == 1 ? 0.34 : 0.50);
       return;
@@ -1972,6 +1979,7 @@
   uniform float uHdriReady;
   uniform float uHdriExp;
   uniform sampler2D uHorizonTex;
+  uniform float uClipY;
   out vec4 outColor;
 
   float hash31(vec3 p) { p = fract(p * 0.3183099 + 0.13); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -2065,6 +2073,7 @@
   }
 
   void main() {
+    if (vWorldPos.y < uClipY) discard;
     if (uShadowPass == 1) {
       outColor = vec4(0.03, 0.03, 0.04, uStudioMode == 1 ? 0.32 : 0.48);
       return;
@@ -2302,6 +2311,7 @@
   uniform float uHdriReady;
   uniform float uHdriExp;
   uniform sampler2D uHorizonTex;
+  uniform float uClipY;
   out vec4 outColor;
 
   float hash21(vec2 p) {
@@ -2325,6 +2335,7 @@
     return a + ab * t;
   }
   void main() {
+    if (vWorldPos.y < uClipY) discard;
     vec3 N = normalize(vNormal);
     vec3 base = vColor.rgb;
     vec3 emi = vec3(0.0);
@@ -2686,6 +2697,7 @@
   uniform float uHdriReady;
   uniform float uHdriExp;
   uniform sampler2D uHorizonTex;
+  uniform float uClipY;
   out vec4 outColor;
   void main() {
     // Natural warm olive-forest grass gradient matching the photographed HDRI park & hillside foliage!
@@ -2751,8 +2763,10 @@
   uniform float uHdriReady;
   uniform float uHdriExp;
   uniform sampler2D uHorizonTex;
+  uniform float uClipY;
   out vec4 outColor;
   void main() {
+    if (vWPos.y < uClipY) discard;
     vec2 atlasUV = vec2(vUV.x * 0.5 + (vCol.a > 0.5 ? 0.5 : 0.0), vUV.y);
     vec4 tex = texture(uTex, atlasUV);
     if (tex.a < 0.34) discard;
@@ -2825,6 +2839,7 @@
   uniform sampler2D uHdriTex;
   uniform float uHdriReady;
   uniform float uHdriExp;
+  uniform float uClipY;
   uniform float uGzBeamPwr;
   uniform vec3 uGzMuzzle;
   uniform vec3 uGzHit;
@@ -2839,6 +2854,7 @@
     return a + ab * t;
   }
   void main() {
+    if (vWPos.y < uClipY) discard;
     vec3 N = normalize(gl_FrontFacing ? vWNrm : -vWNrm);
     vec3 V = normalize(uCamPos - vWPos);
     vec3 L = normalize(uSunDir);
@@ -2913,59 +2929,34 @@
   //    5-Layer Domain-Warped Micro-Normals, Schlick Fresnel, SSS, Triple-Lobe Specular & Anisotropic Honeycomb Foam!)
   const WATER_VS = `#version 300 es
   precision highp float;
+  precision highp int;
   layout(location = 0) in vec3 aPosition;
+  layout(location = 1) in vec2 aWaterMeta;
   uniform mat4 uViewProj;
+  uniform mat4 uReflViewProj;
   uniform float uTime;
+  uniform int uMapTheme;
   uniform vec4 uRipples[4];
   out vec3 vWorldPos;
   out vec3 vGeomNormal;
   out float vWaveHeight;
+  out vec2 vWaterMeta;
+  out vec4 vReflClip;
 
   const float PI = 3.14159265;
   const float GRAVITY = 9.8;
 
-  float hash21(vec2 p) {
-    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-    p3 += dot(p3, p3.yzx + 33.33);
-    return fract((p3.x + p3.y) * p3.z);
-  }
-  float vnoise(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
-               mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
-  }
-  float vfbm(vec2 p) {
-    float v = 0.0, a = 0.5;
-    mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
-    for (int i = 0; i < 3; i++) {
-      v += a * vnoise(p);
-      p = rot * p * 2.02 + vec2(17.1, 31.7);
-      a *= 0.5;
-    }
-    return v;
-  }
-
-  vec3 gerstnerWave(vec4 wave, vec3 p, inout vec3 tangent, inout vec3 binormal) {
-    float steepness = wave.z;
+  vec3 gerstnerWave(vec4 wave, vec3 p, float ampScale, inout vec3 tangent, inout vec3 binormal) {
+    float steepness = wave.z * ampScale;
     float wavelength = wave.w;
     float k = 2.0 * PI / wavelength;
     float c = sqrt(GRAVITY / k) * 0.42;
     vec2 d = normalize(wave.xy);
     float f = k * (dot(d, p.xz) - c * uTime);
     float a = steepness / k;
-
     float sf = sin(f), cf = cos(f);
-    tangent += vec3(
-      -d.x * d.x * (steepness * sf),
-      d.x * (steepness * cf),
-      -d.x * d.y * (steepness * sf)
-    );
-    binormal += vec3(
-      -d.x * d.y * (steepness * sf),
-      d.y * (steepness * cf),
-      -d.y * d.y * (steepness * sf)
-    );
+    tangent  += vec3(-d.x * d.x * (steepness * sf), d.x * (steepness * cf), -d.x * d.y * (steepness * sf));
+    binormal += vec3(-d.x * d.y * (steepness * sf), d.y * (steepness * cf), -d.y * d.y * (steepness * sf));
     return vec3(d.x * (a * cf), a * sf, d.y * (a * cf));
   }
 
@@ -2975,67 +2966,66 @@
     vec3 binormal = vec3(0.0, 0.0, 1.0);
     vec3 disp = vec3(0.0);
 
-    // 12 Multi-Directional Gerstner Waves (Large Swells + Cross-Swells + Medium-Short Crests)
-    disp += gerstnerWave(vec4( 0.85,  0.35, 0.085, 11.5), p, tangent, binormal);
-    disp += gerstnerWave(vec4( 0.65, -0.55, 0.072,  8.8), p, tangent, binormal);
-    disp += gerstnerWave(vec4(-0.32,  0.90, 0.062,  7.2), p, tangent, binormal);
-    disp += gerstnerWave(vec4( 0.92, -0.22, 0.056,  5.6), p, tangent, binormal);
+    // Tokyo Bay: rolling ocean swells; Osaka Moat: serene mirror-like canal ripples; Pond: calm glass
+    float waveAmp = (aWaterMeta.y > 0.5) ? 0.03 : (uMapTheme == 2 ? 0.14 : 0.62);
+    if (waveAmp > 0.04) {
+      disp += gerstnerWave(vec4( 0.85,  0.35, 0.075, 11.5), p, waveAmp, tangent, binormal);
+      disp += gerstnerWave(vec4( 0.65, -0.55, 0.062,  8.6), p, waveAmp, tangent, binormal);
+      disp += gerstnerWave(vec4(-0.32,  0.90, 0.052,  6.4), p, waveAmp, tangent, binormal);
+      disp += gerstnerWave(vec4(-0.76, -0.42, 0.042,  4.2), p, waveAmp, tangent, binormal);
+    }
 
-    disp += gerstnerWave(vec4(-0.68, -0.52, 0.050,  4.4), p, tangent, binormal);
-    disp += gerstnerWave(vec4( 0.42,  0.84, 0.046,  3.7), p, tangent, binormal);
-    disp += gerstnerWave(vec4(-0.88,  0.30, 0.042,  3.1), p, tangent, binormal);
-    disp += gerstnerWave(vec4( 0.25, -0.94, 0.038,  2.6), p, tangent, binormal);
-
-    disp += gerstnerWave(vec4( 0.78,  0.60, 0.034,  2.1), p, tangent, binormal);
-    disp += gerstnerWave(vec4(-0.48,  0.76, 0.030,  1.75), p, tangent, binormal);
-    disp += gerstnerWave(vec4( 0.54, -0.74, 0.026,  1.45), p, tangent, binormal);
-    disp += gerstnerWave(vec4(-0.76, -0.42, 0.022,  1.20), p, tangent, binormal);
-
-    // Organic FBM height & lateral perturbation to break periodic symmetry
-    float hNoise = (vfbm(p.xz * 0.22 + vec2(uTime * 0.32, uTime * 0.21)) - 0.5) * 0.14;
-    float xNoise = (vfbm(p.xz * 0.16 + vec2(-uTime * 0.14, uTime * 0.10)) - 0.5) * 0.08;
-    float zNoise = (vfbm(p.xz * 0.16 + vec2(4.7, 6.1) + vec2(uTime * 0.11, -uTime * 0.13)) - 0.5) * 0.08;
-    disp.y += hNoise;
-    disp.x += xNoise;
-    disp.z += zNoise;
-
-    // Dynamic Impact & Splash Concentric Ocean Swell Ripples (up to 4 simultaneous rings!)
-    for (int r = 0; r < 4; r++) {
-      vec4 rp = uRipples[r];
-      if (rp.w > 0.01) {
-        vec2 dv = p.xz - rp.xy;
-        float dist = length(dv);
-        float front = rp.z * 5.2;
-        float env = exp(-abs(dist - front) * 0.85) * exp(-rp.z * 1.10) * rp.w;
-        float phase = (dist - front) * 3.8;
-        float amp = 0.24 * env;
-        disp.y += sin(phase) * amp;
-        vec2 dir2 = dv / (dist + 0.001);
-        float slope = cos(phase) * 3.8 * amp;
-        tangent.y += dir2.x * slope;
-        binormal.y += dir2.y * slope;
+    // Dynamic Impact & Splash Concentric Swell Ripples (up to 4 simultaneous rings!)
+    if (aWaterMeta.y < 0.5) {
+      for (int r = 0; r < 4; r++) {
+        vec4 rp = uRipples[r];
+        if (rp.w > 0.01) {
+          vec2 dv = p.xz - rp.xy;
+          float dist = length(dv);
+          float front = rp.z * 5.2;
+          float env = exp(-abs(dist - front) * 0.85) * exp(-rp.z * 1.10) * rp.w;
+          float phase = (dist - front) * 3.8;
+          float amp = 0.22 * env;
+          disp.y += sin(phase) * amp;
+          vec2 dir2 = dv / (dist + 0.001);
+          float slope = cos(phase) * 3.8 * amp;
+          tangent.y += dir2.x * slope;
+          binormal.y += dir2.y * slope;
+        }
       }
     }
 
-    // Soft tanh crest compression prevents unnatural jagged vertex spikes
-    float softFactor = 0.28;
+    float softFactor = (uMapTheme == 2) ? 0.14 : 0.26;
     disp.y = tanh(disp.y / softFactor) * softFactor;
 
     p += disp;
     vWorldPos = p;
     vGeomNormal = normalize(cross(binormal, tangent));
     vWaveHeight = disp.y;
+    vWaterMeta = aWaterMeta;
+    // Project flat water plane point into mirrored planar reflection camera (exact alignment!)
+    vReflClip = uReflViewProj * vec4(aPosition.x, aPosition.y, aPosition.z, 1.0);
     gl_Position = uViewProj * vec4(p, 1.0);
   }`;
 
   const WATER_FS = `#version 300 es
   precision highp float;
+  precision highp int;
   in vec3 vWorldPos;
   in vec3 vGeomNormal;
   in float vWaveHeight;
+  in vec2 vWaterMeta;
+  in vec4 vReflClip;
   uniform vec3 uCamPos;
   uniform vec3 uSunDir;
   uniform float uTime;
+  uniform int uMapTheme;
+  uniform sampler2D uWaterNormalTex;
+  uniform sampler2D uReflTex;
+  uniform float uHasPlanarRefl;
+  uniform sampler2D uHdriTex;
+  uniform float uHdriReady;
+  uniform float uHdriExp;
   uniform vec3 uGzPos;
   uniform vec2 uGzVel;
   uniform vec3 uKgPos;
@@ -3047,195 +3037,171 @@
   uniform vec3 uKgHit0;
   out vec4 outColor;
 
-  float hash21(vec2 p) {
-    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-    p3 += dot(p3, p3.yzx + 33.33);
-    return fract((p3.x + p3.y) * p3.z);
+  vec2 eqUV(vec3 d) {
+    return vec2(atan(d.z, d.x) * 0.15915494 + 0.5, acos(clamp(d.y, -1.0, 1.0)) * 0.31830989);
   }
-  float noise2(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
-               mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
-  }
-  float snoise(vec2 p) {
-    return noise2(p) * 2.0 - 1.0;
-  }
-  float fbm2(vec2 p) {
-    float v = 0.0, a = 0.5;
-    mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
-    #ifdef MOBILE_GPU
-    for (int i = 0; i < 2; i++) {
-    #else
-    for (int i = 0; i < 3; i++) {
-    #endif
-      v += a * snoise(p);
-      p = rot * p * 2.03 + vec2(11.3, 27.9);
-      a *= 0.5;
-    }
-    return v;
-  }
-  float fresnelSchlick(float cosTheta, float F0) {
-    return F0 + (1.0 - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
+
+  // Native WebGL2 Port of Three.js Water.js 4-Tap Scrolling Normal Map (only 4 texture fetches — ultra-fast on PC & Mobile!)
+  vec4 getWaterNoise(vec2 uv) {
+    float t = uTime * 0.72;
+    vec2 uv0 = (uv / 10.3) + vec2(t / 17.0, t / 29.0);
+    vec2 uv1 = (uv / 10.7) - vec2(t / -19.0, t / 31.0);
+    vec2 uv2 = (uv / vec2(29.0, 32.0)) + vec2(t / 41.0, t / 37.0);
+    vec2 uv3 = (uv / vec2(17.0, 15.5)) - vec2(t / 47.0, t / -53.0);
+    vec4 n = texture(uWaterNormalTex, uv0)
+           + texture(uWaterNormalTex, uv1)
+           + texture(uWaterNormalTex, uv2)
+           + texture(uWaterNormalTex, uv3);
+    return n * 0.5 - 1.0;
   }
 
   void main() {
-    float x = vWorldPos.x, z = vWorldPos.z;
-    float coastX = 13.5 - sin(z * 0.09) * 1.8;
-    float coastZ = -14.5 + cos(x * 0.08) * 1.6;
-    float dBay = max(x - coastX, coastZ - z);
-    if (dBay < -0.35) discard;
+    float shoreDist = vWaterMeta.x;
+    bool isPond = (vWaterMeta.y > 0.5);
+    bool isOsaka = (uMapTheme == 2);
+    if (shoreDist < -0.32) discard;
 
     float camDist = length(uCamPos - vWorldPos);
-    float detailFade = 1.0 - smoothstep(14.0, 56.0, camDist);
+    float detailFade = 1.0 - smoothstep(18.0, 65.0, camDist);
 
-    // Step 2: 5-Layer Domain-Warped Micro-Normal Perturbation (destroys smooth "plastic" look!)
-    float wt = uTime * 0.42;
-    vec2 warp = vec2(
-      snoise(vWorldPos.xz * 0.24 + vec2(wt, wt * 0.70)),
-      snoise(vWorldPos.xz * 0.24 + vec2(7.3 - wt * 0.55, wt * 0.82))
-    ) * 0.85;
-
-    // Layer 1: Medium wind ripples along primary wind direction
-    vec2 p1 = vWorldPos.xz * 0.72 + warp * 0.38 + vec2(uTime * 0.55, uTime * 0.34);
-    vec2 n1 = vec2(fbm2(p1), fbm2(p1 + vec2(19.4, 7.2))) * 0.24;
-
-    // Layer 2: Cross-chop interference ripples
-    #ifdef MOBILE_GPU
-    vec2 n2 = vec2(0.0), n3 = vec2(0.0), n4 = vec2(0.0);
-    #else
-    vec2 p2 = vWorldPos.xz * 1.45 - warp * 0.25 + vec2(-uTime * 0.48, uTime * 0.62);
-    vec2 n2 = vec2(fbm2(p2), fbm2(p2 + vec2(5.1, 13.8))) * 0.18;
-
-    // High-frequency capillary & micro layers gated by detailFade to save mobile GPU ALU on distant horizon!
-    vec2 n3 = vec2(0.0), n4 = vec2(0.0);
-    if (detailFade > 0.04) {
-      vec2 p3 = vWorldPos.xz * 3.10 + warp * 0.15 + vec2(uTime * 0.85, -uTime * 0.52);
-      n3 = vec2(snoise(p3), snoise(p3 + vec2(31.2, 17.6))) * 0.12 * (0.35 + 0.65 * detailFade);
-      if (detailFade > 0.25) {
-        vec2 p4 = vWorldPos.xz * 6.80 + vec2(-uTime * 1.15, -uTime * 0.78);
-        n4 = vec2(snoise(p4), snoise(p4 + vec2(12.7, 43.1))) * 0.095 * detailFade;
-      }
-    }
-    #endif
-
-    vec2 microSlope = n1 + n2 + n3 + n4;
-    vec3 noiseNormal = normalize(vec3(microSlope.x, 1.0, microSlope.y));
+    // 1. Three.js Water.js 4-Tap Normal Map Perturbation (unified across 360° Osaka Moat, Garden Pond & Tokyo Bay!)
+    float uvScale = isPond ? 3.2 : (isOsaka ? 2.15 : 1.45);
+    vec4 noise = getWaterNoise(vWorldPos.xz * uvScale);
+    float nStrength = isPond ? 0.32 : (isOsaka ? 0.44 : 0.62);
+    vec3 surfaceNormal = normalize(vec3(noise.x * nStrength, 1.0, noise.z * nStrength));
     vec3 geomN = normalize(vGeomNormal);
-    vec3 N = normalize(mix(geomN, noiseNormal, 0.52));
+    vec3 N = normalize(mix(geomN, surfaceNormal, isOsaka ? 0.85 : 0.65));
 
     vec3 V = normalize(uCamPos - vWorldPos);
     vec3 L = normalize(uSunDir);
     vec3 R = reflect(-V, N);
     float NdotV = max(dot(N, V), 0.001);
 
-    // Step 3: Schlick Fresnel (F0 = 0.02 for water) + Procedural 1949 Storm-Sky Reflection + SSS!
-    float fresnel = fresnelSchlick(NdotV, 0.02);
+    // 2. Three.js Water.js Fresnel (elevated rf0 so planar reflections of Osaka Castle & kaiju read crisply at battle camera angles!)
+    float rf0 = isOsaka ? 0.22 : 0.14;
+    float fresnel = rf0 + (1.0 - rf0) * pow(clamp(1.0 - NdotV, 0.0, 1.0), 4.0);
 
-    // Depth-dependent Tokyo Bay water body color (shallow murky slate-jade -> deep storm ocean teal-navy)
-    float depthFactor = smoothstep(0.0, 16.0, max(0.0, dBay));
-    vec3 shallowCol = vec3(0.036, 0.088, 0.092);
-    vec3 deepCol    = vec3(0.010, 0.026, 0.044);
+    // 3. Depth-dependent Water Body Absorption Color
+    float depthFactor = isPond ? smoothstep(0.0, 1.2, shoreDist) : smoothstep(0.0, isOsaka ? 3.4 : 15.0, max(0.0, shoreDist));
+    vec3 shallowCol = isOsaka ? vec3(0.048, 0.105, 0.082) : vec3(0.036, 0.088, 0.092);
+    vec3 deepCol    = isOsaka ? vec3(0.012, 0.040, 0.031) : vec3(0.010, 0.026, 0.044);
     vec3 waterBody  = mix(shallowCol, deepCol, depthFactor);
 
-    // Subtle Wave-Crest Subsurface Scattering (translucent sea-jade glow through thin wave peaks!)
+    // Subtle Wave-Crest Subsurface Jade Glow
     float sssView = pow(clamp(dot(V, -L + N * 0.45), 0.0, 1.0), 3.0);
-    float crestMask = smoothstep(-0.02, 0.14, vWaveHeight);
-    vec3 sssCol = vec3(0.045, 0.175, 0.165) * (0.35 + 0.65 * sssView) * crestMask * (1.0 - fresnel * 0.6);
+    float crestMask = smoothstep(-0.02, 0.12, vWaveHeight);
+    vec3 sssCol = (isOsaka ? vec3(0.035, 0.115, 0.085) : vec3(0.045, 0.175, 0.165))
+                * (0.30 + 0.70 * sssView) * crestMask * (1.0 - fresnel * 0.6);
 
-    // Procedural Overcast 1949 Cloud-Band Reflection (matches SKY_FS atmosphere)
-    float skyCloud = 0.5 + 0.5 * fbm2(R.xz / (max(0.18, abs(R.y)) + 0.25) * 1.4 + vec2(uTime * 0.03, -uTime * 0.02));
-    vec3 skyHorizon = vec3(0.46, 0.49, 0.51);
-    vec3 skyZenith  = vec3(0.13, 0.155, 0.18);
-    vec3 envColor   = mix(skyHorizon, skyZenith, clamp(pow(max(R.y, 0.0), 0.65), 0.0, 1.0));
-    envColor *= mix(0.84, 1.18, skyCloud);
+    // 4. Environment Sky Reflection (Real 360° HDRI on Osaka Castle / Stormy Overcast Sky on 1949 Ginza)
+    vec3 skyRefl;
+    if (isOsaka && uHdriReady > 0.5) {
+      vec3 rDir = normalize(vec3(R.x, max(R.y, 0.015), R.z));
+      skyRefl = textureLod(uHdriTex, eqUV(rDir), 0.5).rgb * uHdriExp;
+    } else if (isOsaka) {
+      skyRefl = mix(vec3(0.50, 0.62, 0.72), vec3(0.18, 0.36, 0.64), clamp(pow(max(R.y, 0.0), 0.6), 0.0, 1.0));
+    } else {
+      vec3 skyHorizon = vec3(0.46, 0.49, 0.51);
+      vec3 skyZenith  = vec3(0.13, 0.155, 0.18);
+      skyRefl = mix(skyHorizon, skyZenith, clamp(pow(max(R.y, 0.0), 0.65), 0.0, 1.0));
+      skyRefl *= mix(0.88, 1.14, clamp(noise.y * 0.5 + 0.5, 0.0, 1.0));
+    }
 
-    vec3 col = mix(waterBody + sssCol, envColor, clamp(fresnel * 0.92, 0.02, 0.94));
+    // 5. Tiered Planar Reflection (PC Desktop: real rippling reflection of Osaka Castle, Trees, Bridge & Kaiju; Mobile/Pond: HDRI reflection!)
+    vec3 envColor = skyRefl;
+    if (uHasPlanarRefl > 0.5 && !isPond && vReflClip.w > 0.01) {
+      vec2 baseUv = (vReflClip.xy / vReflClip.w) * 0.5 + 0.5;
+      float distScale = isOsaka ? 0.044 : 0.058;
+      // Softly damp UV distortion near viewport borders to prevent edge streaking
+      vec2 edgeFade = smoothstep(vec2(0.0), vec2(0.08), baseUv) * smoothstep(vec2(1.0), vec2(0.92), baseUv);
+      float inBounds = edgeFade.x * edgeFade.y;
+      vec2 reflUv = clamp(baseUv + N.xz * distScale * (0.25 + 0.75 * inBounds), vec2(0.004), vec2(0.996));
+      vec3 planarSrgb = texture(uReflTex, reflUv).rgb;
+      // Decode sRGB FBO color back to linear space (inverse approx of ACES+gamma so reflections stay rich & vivid!)
+      vec3 planarLin = pow(max(planarSrgb, vec3(0.0)), vec3(2.2)) * 1.18;
+      envColor = mix(skyRefl, planarLin, inBounds);
+    }
 
-    // Triple-Lobe Specular Glint (Sharp Sun Disc + Medium Ripple Scatter + Broad Cloud-Break Glow)
+    vec3 col = mix(waterBody + sssCol, envColor, clamp(fresnel, 0.08, 0.94));
+
+    // 6. Crisp Three.js Water.js Dual-Lobe Sun Specular Glint
     vec3 H = normalize(V + L);
     float NdotH = max(dot(N, H), 0.0);
-    float specSharp  = pow(NdotH, 512.0) * 3.4;
-    float specMedium = pow(NdotH, 128.0) * 0.58;
-    float specBroad  = pow(NdotH,  32.0) * 0.14;
-    vec3 sunGlintCol = vec3(0.76, 0.80, 0.83);
-    col += sunGlintCol * (specSharp + specMedium + specBroad) * (0.45 + 0.55 * detailFade);
+    float specSharp = pow(NdotH, 360.0) * (isOsaka ? 2.4 : 3.2);
+    float specMed   = pow(NdotH,  72.0) * (isOsaka ? 0.34 : 0.48);
+    vec3 sunGlintCol = isOsaka ? vec3(1.00, 0.96, 0.88) : vec3(0.76, 0.80, 0.83);
+    col += sunGlintCol * (specSharp + specMed) * (0.45 + 0.55 * detailFade);
 
-    // Step 4: Anisotropic Wind-Stretched + Cellular Honeycomb Whitecap & Shoreline Foam!
-    vec2 windDir = normalize(vec2(0.85, 0.35));
-    vec2 windPerp = vec2(-windDir.y, windDir.x);
-    vec2 stretchA = vec2(dot(vWorldPos.xz, windDir) * 0.24, dot(vWorldPos.xz, windPerp) * 1.05);
-    float windStreak = smoothstep(0.08, 0.72, fbm2(stretchA + vec2(uTime * 0.16, uTime * 0.06)) * 0.5 + 0.5);
+    // 7. Fast Foam Mask (derived from waternormals texture — zero extra FBM loops!)
+    float foamWeb = smoothstep(0.10, 0.82, abs(noise.x) + abs(noise.z) + noise.y * 0.35);
+    vec3 foamCol = (isOsaka ? vec3(0.88, 0.92, 0.90) : vec3(0.86, 0.90, 0.93)) * (0.78 + 0.22 * max(dot(N, L), 0.0));
 
-    // 2-Layer Cellular Honeycomb Webbing (gives foam lacy, breathable ocean bubbles instead of solid paint!)
-    float cell1 = 1.0 - abs(snoise(vWorldPos.xz * 2.1 + warp * 0.25 + vec2(uTime * 0.22, -uTime * 0.14)));
-    float cell2 = 1.0 - abs(snoise(vWorldPos.xz * 4.4 + vec2(5.3 - uTime * 0.30, uTime * 0.20)));
-    float foamWeb = clamp(pow(cell1, 1.7) * 0.65 + pow(cell2, 2.0) * 0.55, 0.0, 1.0);
-
-    // Offshore wave-crest whitecaps (peak height + steepness + wind streak * cellular web)
-    float slopeSteep = 1.0 - clamp(geomN.y, 0.0, 1.0);
-    float crestFoam = smoothstep(0.065, 0.165, vWaveHeight + slopeSteep * 0.42) * (0.45 + 0.55 * windStreak) * (0.35 + 0.65 * foamWeb);
-
-    // Shoreline crashing surf bands against Ginza Seawall
-    float shoreWaves = sin(max(0.0, dBay) * 4.6 - uTime * 3.2 + warp.x * 1.6);
-    float shoreFoam = exp(-max(0.0, dBay) * 0.78) * smoothstep(-0.22, 0.62, shoreWaves + foamWeb * 0.58) * (0.48 + 0.52 * foamWeb);
-
-    vec3 foamCol = vec3(0.86, 0.90, 0.93) * (0.78 + 0.22 * max(dot(N, L), 0.0));
-    col = mix(col, foamCol, clamp(shoreFoam * 0.88 + crestFoam * 0.76, 0.0, 0.90));
-
-    // Kaiju Wading Lacy Churning Foam Collar + Directional V-Shaped Kelvin Bow Wake!
-    vec2 gRel = vWorldPos.xz - uGzPos.xz;
-    float dGz = length(gRel);
-    if (uGzPos.y < -0.15 && dGz < 7.2) {
-      float gzSpd = length(uGzVel);
-      float collar = exp(-max(0.0, dGz - 1.18) * 1.35) * (0.58 + 0.42 * foamWeb);
-      float churn = (0.5 + 0.5 * sin(dGz * 7.2 - uTime * 7.4 + warp.x * 2.2)) * exp(-max(0.0, dGz - 0.9) * 0.55) * (0.55 + 0.45 * foamWeb);
-      float bowWake = 0.0;
-      if (gzSpd > 0.22) {
-        vec2 fwd = uGzVel / gzSpd;
-        vec2 rgt = vec2(-fwd.y, fwd.x);
-        float along = dot(gRel, fwd);
-        float side = abs(dot(gRel, rgt));
-        // V-shaped Kelvin wake arms trailing behind moving kaiju + frothy bow surge at front chest!
-        float vArm = exp(-pow((side - (0.85 - along * 0.52)), 2.0) * 1.8) * smoothstep(0.6, -0.4, along) * smoothstep(-6.5, -1.0, along);
-        float bowFront = exp(-pow(along - 1.15, 2.0) * 1.6) * exp(-side * side * 0.55);
-        bowWake = (vArm * 0.85 + bowFront * 0.95) * clamp(gzSpd * 0.45, 0.25, 1.0) * (0.48 + 0.52 * foamWeb);
-      }
-      col = mix(col, foamCol * 1.06, clamp(collar * 0.90 + churn * 0.48 + bowWake * 0.82, 0.0, 0.94));
-    }
-    vec2 kRel = vWorldPos.xz - uKgPos.xz;
-    float dKg = length(kRel);
-    if (uKgPos.y < 1.8 && dKg < 7.6) {
-      float subFactor = uKgPos.y < -0.15 ? 1.0 : clamp(1.0 - (uKgPos.y + 0.15) * 0.45, 0.25, 0.85);
-      float kgSpd = length(uKgVel);
-      float collar = exp(-max(0.0, dKg - 1.30) * 1.30) * (0.55 + 0.45 * foamWeb) * subFactor;
-      float ring = (0.5 + 0.5 * sin(dKg * 6.0 - uTime * 7.6)) * exp(-dKg * 0.42) * (0.58 + 0.42 * foamWeb) * subFactor;
-      float bowWake = 0.0;
-      if (kgSpd > 0.25) {
-        vec2 fwd = uKgVel / kgSpd;
-        vec2 rgt = vec2(-fwd.y, fwd.x);
-        float along = dot(kRel, fwd);
-        float side = abs(dot(kRel, rgt));
-        float vArm = exp(-pow((side - (1.0 - along * 0.48)), 2.0) * 1.6) * smoothstep(0.8, -0.5, along) * smoothstep(-7.0, -1.0, along);
-        bowWake = vArm * clamp(kgSpd * 0.35, 0.25, 1.0) * (0.45 + 0.55 * foamWeb) * subFactor;
-      }
-      col = mix(col, foamCol * 1.05, clamp(collar * 0.86 + ring * 0.46 + bowWake * 0.78, 0.0, 0.92));
-    }
-
-    // Dynamic Expanding Splash & Beam-Impact Whitewater Foam Rings (uRipples[4])!
-    for (int r = 0; r < 4; r++) {
-      vec4 rp = uRipples[r];
-      if (rp.w > 0.01) {
-        float rd = length(vWorldPos.xz - rp.xy);
-        float front = rp.z * 5.2;
-        float crest = exp(-pow((rd - front) / (0.65 + rp.z * 0.32), 2.0));
-        float innerFoam = exp(-rd * 0.65) * exp(-rp.z * 1.85) * 0.85;
-        float ringF = (crest * 0.95 + innerFoam) * exp(-rp.z * 0.92) * rp.w * (0.52 + 0.48 * foamWeb);
-        col = mix(col, foamCol * 1.12, clamp(ringF, 0.0, 0.92));
+    // Gentle shoreline contact line (subtle emerald-white rim on Osaka stone walls, crashing surf on 1949 Ginza!)
+    if (!isPond) {
+      if (isOsaka) {
+        float edgeRim = exp(-max(0.0, shoreDist) * 3.8) * (0.18 + 0.22 * foamWeb);
+        col = mix(col, foamCol * 0.78, clamp(edgeRim, 0.0, 0.36));
+      } else {
+        float shoreWaves = sin(max(0.0, shoreDist) * 4.6 - uTime * 3.2 + noise.x * 2.2);
+        float shoreFoam = exp(-max(0.0, shoreDist) * 0.78) * smoothstep(-0.22, 0.62, shoreWaves + foamWeb * 0.55) * (0.48 + 0.52 * foamWeb);
+        float slopeSteep = 1.0 - clamp(geomN.y, 0.0, 1.0);
+        float crestFoam = smoothstep(0.07, 0.16, vWaveHeight + slopeSteep * 0.42) * (0.35 + 0.65 * foamWeb);
+        col = mix(col, foamCol, clamp(shoreFoam * 0.84 + crestFoam * 0.68, 0.0, 0.88));
       }
     }
 
-    // Beam impact sea glow (Atomic Breath cyan & Gravity Beam gold!)
+    // 8. Kaiju Wading Foam Collar, Directional Kelvin Bow Wake & 4-Slot Impact Ripple Rings
+    if (!isPond) {
+      vec2 gRel = vWorldPos.xz - uGzPos.xz;
+      float dGz = length(gRel);
+      if (uGzPos.y < -0.10 && dGz < 7.2) {
+        float gzSpd = length(uGzVel);
+        float collar = exp(-max(0.0, dGz - 1.18) * 1.35) * (0.55 + 0.45 * foamWeb);
+        float churn = (0.5 + 0.5 * sin(dGz * 7.2 - uTime * 7.4 + noise.x * 2.0)) * exp(-max(0.0, dGz - 0.9) * 0.55) * (0.55 + 0.45 * foamWeb);
+        float bowWake = 0.0;
+        if (gzSpd > 0.22) {
+          vec2 fwd = uGzVel / gzSpd;
+          vec2 rgt = vec2(-fwd.y, fwd.x);
+          float along = dot(gRel, fwd);
+          float side = abs(dot(gRel, rgt));
+          float vArm = exp(-pow((side - (0.85 - along * 0.52)), 2.0) * 1.8) * smoothstep(0.6, -0.4, along) * smoothstep(-6.5, -1.0, along);
+          float bowFront = exp(-pow(along - 1.15, 2.0) * 1.6) * exp(-side * side * 0.55);
+          bowWake = (vArm * 0.85 + bowFront * 0.95) * clamp(gzSpd * 0.45, 0.25, 1.0) * (0.48 + 0.52 * foamWeb);
+        }
+        col = mix(col, foamCol * 1.06, clamp(collar * 0.88 + churn * 0.45 + bowWake * 0.80, 0.0, 0.92));
+      }
+      vec2 kRel = vWorldPos.xz - uKgPos.xz;
+      float dKg = length(kRel);
+      if (uKgPos.y < 1.8 && dKg < 7.6) {
+        float subFactor = uKgPos.y < -0.10 ? 1.0 : clamp(1.0 - (uKgPos.y + 0.10) * 0.45, 0.25, 0.85);
+        float kgSpd = length(uKgVel);
+        float collar = exp(-max(0.0, dKg - 1.30) * 1.30) * (0.55 + 0.45 * foamWeb) * subFactor;
+        float ring = (0.5 + 0.5 * sin(dKg * 6.0 - uTime * 7.6)) * exp(-dKg * 0.42) * (0.58 + 0.42 * foamWeb) * subFactor;
+        float bowWake = 0.0;
+        if (kgSpd > 0.25) {
+          vec2 fwd = uKgVel / kgSpd;
+          vec2 rgt = vec2(-fwd.y, fwd.x);
+          float along = dot(kRel, fwd);
+          float side = abs(dot(kRel, rgt));
+          float vArm = exp(-pow((side - (1.0 - along * 0.48)), 2.0) * 1.6) * smoothstep(0.8, -0.5, along) * smoothstep(-7.0, -1.0, along);
+          bowWake = vArm * clamp(kgSpd * 0.35, 0.25, 1.0) * (0.45 + 0.55 * foamWeb) * subFactor;
+        }
+        col = mix(col, foamCol * 1.05, clamp(collar * 0.84 + ring * 0.44 + bowWake * 0.76, 0.0, 0.90));
+      }
+      for (int r = 0; r < 4; r++) {
+        vec4 rp = uRipples[r];
+        if (rp.w > 0.01) {
+          float rd = length(vWorldPos.xz - rp.xy);
+          float front = rp.z * 5.2;
+          float crest = exp(-pow((rd - front) / (0.65 + rp.z * 0.32), 2.0));
+          float innerFoam = exp(-rd * 0.65) * exp(-rp.z * 1.85) * 0.85;
+          float ringF = (crest * 0.95 + innerFoam) * exp(-rp.z * 0.92) * rp.w * (0.52 + 0.48 * foamWeb);
+          col = mix(col, foamCol * 1.12, clamp(ringF, 0.0, 0.92));
+        }
+      }
+    }
+
+    // 9. Beam Impact Sea Glow (Atomic Breath cyan & Gravity Beam gold!)
     if (uGzBeamPwr > 0.01) {
       float d = length(uGzHit.xz - vWorldPos.xz);
       col += vec3(0.15, 0.78, 1.65) * (uGzBeamPwr * 2.4 / (1.0 + d * d * 0.24));
@@ -3245,10 +3211,12 @@
       col += vec3(1.45, 1.02, 0.22) * (uKgBeamPwr * 2.1 / (1.0 + d * d * 0.24));
     }
 
-    // Step 5: Seamless 1949 Atmospheric Horizon Fog & ACES Filmic Tone Mapping
-    float alpha = mix(0.82, 0.97, clamp(depthFactor * 0.72 + fresnel * 0.55, 0.0, 1.0));
-    float fogAmt = clamp(1.0 - exp(-max(0.0, camDist - 8.5) * 0.030), 0.0, 0.90);
-    col = mix(col, vec3(0.20, 0.215, 0.225), fogAmt);
+    // 10. Clean ACES Filmic Tone Mapping (Ginza keeps 1949 fog; Osaka Castle HDRI stays crisp & clear!)
+    float alpha = mix(isOsaka ? 0.88 : 0.82, 0.98, clamp(depthFactor * 0.68 + fresnel * 0.55, 0.0, 1.0));
+    if (!isOsaka) {
+      float fogAmt = clamp(1.0 - exp(-max(0.0, camDist - 8.5) * 0.030), 0.0, 0.90);
+      col = mix(col, vec3(0.20, 0.215, 0.225), fogAmt);
+    }
     col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
     outColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), alpha);
   }`;
@@ -3914,17 +3882,17 @@
       return out;
     };
     const uSky = cacheUniforms(progSky, ['uInvViewProj', 'uCamPos', 'uTime', 'uStudioMode', 'uMapTheme', 'uHdriTex', 'uHdriReady', 'uHdriExp', 'uHorizonTex']);
-    const uEnv = cacheUniforms(progEnv, ['uViewProj', 'uCamPos', 'uSunDir', 'uTime', 'uMapTheme', 'uGzBeamPwr', 'uGzMuzzle', 'uGzHit', 'uKgBeamPwr', 'uKgHit0', 'uKgHit1', 'uKgHit2', 'uHdriTex', 'uHdriReady', 'uHdriExp']);
+    const uEnv = cacheUniforms(progEnv, ['uViewProj', 'uCamPos', 'uSunDir', 'uTime', 'uMapTheme', 'uGzBeamPwr', 'uGzMuzzle', 'uGzHit', 'uKgBeamPwr', 'uKgHit0', 'uKgHit1', 'uKgHit2', 'uHdriTex', 'uHdriReady', 'uHdriExp', 'uClipY']);
     const uGrass = cacheUniforms(progGrass, ['uViewProj', 'uTime', 'uCamPos', 'uSunDir', 'uKaiju0', 'uKaiju1', 'uHdriTex', 'uHdriReady', 'uHdriExp']);
-    const uFoliage = cacheUniforms(progFoliage, ['uViewProj', 'uTime', 'uTex', 'uCamPos', 'uSunDir', 'uHdriTex', 'uHdriReady', 'uHdriExp']);
-    const uGlb = cacheUniforms(progGlb, ['uViewProj', 'uCamPos', 'uSunDir', 'uTime', 'uMapTheme', 'uGlbTex', 'uHasTex', 'uHdriTex', 'uHdriReady', 'uHdriExp', 'uGzBeamPwr', 'uGzMuzzle', 'uGzHit', 'uKgBeamPwr', 'uKgHit0', 'uKgHit1', 'uKgHit2']);
-    const uGz  = cacheUniforms(progGz,  ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uShadowPlane', 'uCamPos', 'uSunDir', 'uTime', 'uDorsalProgress', 'uDorsalIntensity', 'uMouthGlow', 'uBeamPower', 'uChestEmber', 'uHitFlash', 'uFreezeLevel', 'uGuardGlow', 'uStudioMode', 'uAltSkin', 'uMuzzlePos', 'uChestPos', 'uHdriTex', 'uHdriReady', 'uHdriExp']);
-    const uKg  = cacheUniforms(progKg,  ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uShadowPlane', 'uCamPos', 'uSunDir', 'uTime', 'uNeckProgress', 'uNeckIntensity', 'uMouthGlow', 'uBeamPower', 'uResidualSpark', 'uHitFlash', 'uFreezeLevel', 'uEvadeGlow', 'uBlueGravGlow', 'uStudioMode', 'uAltSkin', 'uMuzzle0', 'uMuzzle1', 'uMuzzle2', 'uHdriTex', 'uHdriReady', 'uHdriExp']);
-    const uMl  = progMl ? cacheUniforms(progMl, ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uShadowPlane', 'uCamPos', 'uSunDir', 'uTime', 'uSilkPower', 'uSilkArmorGlow', 'uHitFlash', 'uFreezeLevel', 'uStudioMode', 'uAltSkin', 'uHdriTex', 'uHdriReady', 'uHdriExp']) : null;
-    const uLeo = progLeo ? cacheUniforms(progLeo, ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uShadowPlane', 'uCamPos', 'uSunDir', 'uTime', 'uShellH', 'uFurLenScale', 'uScalePower', 'uMirrorGlow', 'uHitFlash', 'uFreezeLevel', 'uStudioMode', 'uAltSkin', 'uHdriTex', 'uHdriReady', 'uHdriExp']) : null;
+    const uFoliage = cacheUniforms(progFoliage, ['uViewProj', 'uTime', 'uTex', 'uCamPos', 'uSunDir', 'uHdriTex', 'uHdriReady', 'uHdriExp', 'uClipY']);
+    const uGlb = cacheUniforms(progGlb, ['uViewProj', 'uCamPos', 'uSunDir', 'uTime', 'uMapTheme', 'uGlbTex', 'uHasTex', 'uHdriTex', 'uHdriReady', 'uHdriExp', 'uClipY', 'uGzBeamPwr', 'uGzMuzzle', 'uGzHit', 'uKgBeamPwr', 'uKgHit0', 'uKgHit1', 'uKgHit2']);
+    const uGz  = cacheUniforms(progGz,  ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uShadowPlane', 'uCamPos', 'uSunDir', 'uTime', 'uDorsalProgress', 'uDorsalIntensity', 'uMouthGlow', 'uBeamPower', 'uChestEmber', 'uHitFlash', 'uFreezeLevel', 'uGuardGlow', 'uStudioMode', 'uAltSkin', 'uMuzzlePos', 'uChestPos', 'uHdriTex', 'uHdriReady', 'uHdriExp', 'uClipY']);
+    const uKg  = cacheUniforms(progKg,  ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uShadowPlane', 'uCamPos', 'uSunDir', 'uTime', 'uNeckProgress', 'uNeckIntensity', 'uMouthGlow', 'uBeamPower', 'uResidualSpark', 'uHitFlash', 'uFreezeLevel', 'uEvadeGlow', 'uBlueGravGlow', 'uStudioMode', 'uAltSkin', 'uMuzzle0', 'uMuzzle1', 'uMuzzle2', 'uHdriTex', 'uHdriReady', 'uHdriExp', 'uClipY']);
+    const uMl  = progMl ? cacheUniforms(progMl, ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uShadowPlane', 'uCamPos', 'uSunDir', 'uTime', 'uSilkPower', 'uSilkArmorGlow', 'uHitFlash', 'uFreezeLevel', 'uStudioMode', 'uAltSkin', 'uHdriTex', 'uHdriReady', 'uHdriExp', 'uClipY']) : null;
+    const uLeo = progLeo ? cacheUniforms(progLeo, ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uShadowPlane', 'uCamPos', 'uSunDir', 'uTime', 'uShellH', 'uFurLenScale', 'uScalePower', 'uMirrorGlow', 'uHitFlash', 'uFreezeLevel', 'uStudioMode', 'uAltSkin', 'uHdriTex', 'uHdriReady', 'uHdriExp', 'uClipY']) : null;
     const uLeoVfx = progLeoVfx ? cacheUniforms(progLeoVfx, ['uViewProj', 'uCamPos']) : null;
     const uLeoMirage = progLeoMirage ? cacheUniforms(progLeoMirage, ['uViewProj', 'uCamPos']) : null;
-    const uWat = cacheUniforms(progWater, ['uViewProj', 'uCamPos', 'uSunDir', 'uTime', 'uGzPos', 'uGzVel', 'uKgPos', 'uKgVel', 'uRipples[0]', 'uGzBeamPwr', 'uGzHit', 'uKgBeamPwr', 'uKgHit0']);
+    const uWat = cacheUniforms(progWater, ['uViewProj', 'uReflViewProj', 'uCamPos', 'uSunDir', 'uTime', 'uMapTheme', 'uWaterNormalTex', 'uReflTex', 'uHasPlanarRefl', 'uHdriTex', 'uHdriReady', 'uHdriExp', 'uGzPos', 'uGzVel', 'uKgPos', 'uKgVel', 'uRipples[0]', 'uGzBeamPwr', 'uGzHit', 'uKgBeamPwr', 'uKgHit0']);
     const uVfx = cacheUniforms(progVfx, ['uViewProj', 'uModel', 'uTime', 'uSeed', 'uPower', 'uTint']);
     const uIP  = cacheUniforms(progInstPart, ['uViewProj', 'uCamRight', 'uCamUp', 'uTime']);
     const uIR  = cacheUniforms(progInstRock, ['uViewProj', 'uSunDir']);
@@ -4186,7 +4154,79 @@
     let envIdxType = env.indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
     gl.bindVertexArray(null);
 
-    // Build Pre-Culled Subdivided Water Mesh (Tokyo Bay or Himeji Castle Moat; dynamically rebuilt on map switch!)
+    // Procedural Seamless 256x256 Tileable Water Normal Map (replaces external waternormals.jpg with 0 network latency!)
+    const waterNormalTex = (() => {
+      const sz = 256;
+      const px = new Uint8Array(sz * sz * 4);
+      // 20 periodic integer-frequency wave harmonics for organic, 100% seamless crisscrossing ripples
+      const waves = [
+        [ 1,  2, 0.28, 0.4], [ 2, -1, 0.26, 1.7], [-2,  3, 0.22, 2.9], [ 3,  1, 0.20, 4.1],
+        [-3, -2, 0.18, 0.9], [ 4, -3, 0.15, 2.2], [-1,  5, 0.14, 3.6], [ 5,  2, 0.13, 5.0],
+        [-4,  4, 0.11, 1.3], [ 6, -2, 0.10, 4.5], [-5, -4, 0.09, 2.8], [ 3,  6, 0.09, 0.6],
+        [ 7,  3, 0.075, 3.1], [-7,  2, 0.07, 5.4], [ 4, -7, 0.065, 1.8], [-6, -6, 0.06, 4.2],
+        [ 9, -4, 0.05, 0.3], [-8,  6, 0.048, 2.5], [ 5,  9, 0.044, 3.9], [-10,-3, 0.04, 1.1]
+      ];
+      const TWO_PI = Math.PI * 2;
+      for (let y = 0; y < sz; y++) {
+        const v = y / sz;
+        for (let x = 0; x < sz; x++) {
+          const u = x / sz;
+          let dhdu = 0, dhdv = 0;
+          for (let w = 0; w < waves.length; w++) {
+            const [kx, ky, amp, ph] = waves[w];
+            const ang = TWO_PI * (kx * u + ky * v) + ph;
+            const c = Math.cos(ang) * amp;
+            dhdu += c * kx * 0.22;
+            dhdv += c * ky * 0.22;
+          }
+          const nx = -dhdu, ny = 1.0, nz = -dhdv;
+          const invL = 1.0 / Math.hypot(nx, ny, nz);
+          const o = (y * sz + x) * 4;
+          // Store (nx, ny, nz) mapped to [0..255] so shader `n * 0.5 - 1.0` matches Three.js Water.js normal conventions!
+          px[o]     = Math.max(0, Math.min(255, Math.round((nx * invL * 0.5 + 0.5) * 255)));
+          px[o + 1] = Math.max(0, Math.min(255, Math.round((ny * invL * 0.5 + 0.5) * 255)));
+          px[o + 2] = Math.max(0, Math.min(255, Math.round((nz * invL * 0.5 + 0.5) * 255)));
+          px[o + 3] = 255;
+        }
+      }
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, sz, sz, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, isTouchDevice ? gl.LINEAR_MIPMAP_NEAREST : gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      return tex;
+    })();
+
+    // Tiered Planar Reflection FBO (PC Desktop: 512x512 real-time rippling reflection of Castle, Trees, Bridge & Kaiju; Mobile: skipped to keep 60 FPS!)
+    const REFL_SIZE = 512;
+    let reflFbo = null, reflColorTex = null, reflDepthRb = null;
+    if (!isTouchDevice) {
+      reflFbo = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, reflFbo);
+      reflColorTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, reflColorTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, REFL_SIZE, REFL_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, reflColorTex, 0);
+      reflDepthRb = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, reflDepthRb);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, REFL_SIZE, REFL_SIZE);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, reflDepthRb);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+        console.warn('Planar reflection FBO incomplete; falling back to HDRI reflection.');
+        reflFbo = null;
+        reflColorTex = null;
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+
+    // Build Pre-Culled Subdivided Unified Water Mesh (Tokyo Bay, 360° Osaka Moat + Japanese Garden Pond!)
     let waterSurfaceY = typeof env.WATER_LEVEL === 'number' ? env.WATER_LEVEL : -0.58;
     const vaoWater = gl.createVertexArray();
     gl.bindVertexArray(vaoWater);
@@ -4194,6 +4234,10 @@
     gl.bindBuffer(gl.ARRAY_BUFFER, wb);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    const wmb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, wmb);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
     const wib = gl.createBuffer();
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, wib);
     gl.bindVertexArray(null);
@@ -4205,12 +4249,16 @@
         wIdxCount = 0;
         return;
       }
-      const wPos = [], wIdx = [];
+      const wPos = [], wMeta = [], wIdx = [];
       const wN = isTouchDevice ? 56 : 100, wMin = -46, wMax = 68;
-      const sdFn = curEnv.shoreSignedDist || (() => -99);
+      // Use unbroken 360° moatWaterDist on Osaka Castle (flows cleanly under Gokurakubashi piers!) or shoreSignedDist on Ginza!
+      const sdFn = curEnv.moatWaterDist || curEnv.shoreSignedDist || (() => -99);
       for (let j = 0; j <= wN; j++) {
+        const z = lerp(wMin, wMax, j / wN);
         for (let i = 0; i <= wN; i++) {
-          wPos.push(lerp(wMin, wMax, i / wN), waterSurfaceY, lerp(wMin, wMax, j / wN));
+          const x = lerp(wMin, wMax, i / wN);
+          wPos.push(x, waterSurfaceY, z);
+          wMeta.push(sdFn(x, z), 0.0);
         }
       }
       for (let j = 0; j < wN; j++) {
@@ -4224,9 +4272,34 @@
           wIdx.push(a, d, c, a, c, b);
         }
       }
+      // Append unified Japanese Garden Pond surface mesh (waterMode = 1.0 -> same waternormals + HDRI shader!)
+      if (curEnv.pondSurface) {
+        const ps = curEnv.pondSurface;
+        const pN = 12;
+        const baseV = wPos.length / 3;
+        for (let j = 0; j <= pN; j++) {
+          const v = (j / pN) * 2 - 1;
+          const pz = ps.cz + v * ps.rz * 1.12;
+          for (let i = 0; i <= pN; i++) {
+            const u = (i / pN) * 2 - 1;
+            const px = ps.cx + u * ps.rx * 1.12;
+            const rDist = (1.0 - Math.hypot(u, v)) * 2.2;
+            wPos.push(px, ps.y, pz);
+            wMeta.push(rDist, 1.0);
+          }
+        }
+        for (let j = 0; j < pN; j++) {
+          for (let i = 0; i < pN; i++) {
+            const a = baseV + j * (pN + 1) + i, b = a + 1, c = a + pN + 2, d = a + pN + 1;
+            wIdx.push(a, d, c, a, c, b);
+          }
+        }
+      }
       gl.bindVertexArray(vaoWater);
       gl.bindBuffer(gl.ARRAY_BUFFER, wb);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(wPos), gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, wmb);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(wMeta), gl.STATIC_DRAW);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, wib);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(wIdx), gl.STATIC_DRAW);
       gl.bindVertexArray(null);
@@ -9356,6 +9429,7 @@
       // 1a) Draw Clean Neutral-Grey Studio Floor OR 1949 Bombed-Out Ginza Land, Ruins, Wako Clock Tower & Sunk Ships
       const isStudio = (isShowcase && state.showcase.envMode === 'studio');
       const activeHdri = (!isStudio && hdriBank[env.theme || 0] && hdriBank[env.theme || 0].ready) ? hdriBank[env.theme || 0] : null;
+      let curClipY = -9999.0;
       gl.activeTexture(gl.TEXTURE2);
       gl.bindTexture(gl.TEXTURE_2D, activeHdri ? activeHdri.tex : hdriFallbackTex);
       const bindHdriUniforms = (uObj) => {
@@ -9363,17 +9437,14 @@
         if (uObj.uHdriTex) gl.uniform1i(uObj.uHdriTex, 2);
         if (uObj.uHdriReady) gl.uniform1f(uObj.uHdriReady, activeHdri ? 1.0 : 0.0);
         if (uObj.uHdriExp) gl.uniform1f(uObj.uHdriExp, activeHdri ? activeHdri.exposure : 1.0);
+        if (uObj.uClipY) gl.uniform1f(uObj.uClipY, curClipY);
       };
-      if (isStudio) {
-        gl.useProgram(progStudioFloor);
-        gl.uniformMatrix4fv(uSF.uViewProj, false, vp);
-        gl.uniform3fv(uSF.uCamPos, eye);
-        gl.bindVertexArray(vaoStudioFloor);
-        gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
-      } else {
+
+      const drawEnvWorld = (passVP, passEye, isRefl) => {
+        gl.disable(gl.CULL_FACE);
         gl.useProgram(progEnv);
-        gl.uniformMatrix4fv(uEnv.uViewProj, false, vp);
-        gl.uniform3fv(uEnv.uCamPos, eye);
+        gl.uniformMatrix4fv(uEnv.uViewProj, false, passVP);
+        gl.uniform3fv(uEnv.uCamPos, passEye);
         gl.uniform3fv(uEnv.uSunDir, sunDir);
         gl.uniform1f(uEnv.uTime, nowSec);
         gl.uniform1i(uEnv.uMapTheme, env.theme || 0);
@@ -9388,13 +9459,13 @@
         gl.bindVertexArray(vaoEnv);
         gl.drawElements(gl.TRIANGLES, env.indices.length, envIdxType, 0);
 
-        // 1b) Draw GPU-Instanced Wind-Animated Meadow Grass Field (1 single draw call + Kaiju trample bending!)
-        if (grassInstCount > 0) {
+        // 1b) Draw GPU-Instanced Wind-Animated Meadow Grass Field (skipped in planar reflection pass for speed!)
+        if (!isRefl && grassInstCount > 0) {
           gl.disable(gl.CULL_FACE);
           gl.useProgram(progGrass);
-          gl.uniformMatrix4fv(uGrass.uViewProj, false, vp);
+          gl.uniformMatrix4fv(uGrass.uViewProj, false, passVP);
           gl.uniform1f(uGrass.uTime, nowSec);
-          gl.uniform3fv(uGrass.uCamPos, eye);
+          gl.uniform3fv(uGrass.uCamPos, passEye);
           gl.uniform3fv(uGrass.uSunDir, sunDir);
           bindHdriUniforms(uGrass);
           const actRoles = getActiveRoles();
@@ -9407,13 +9478,13 @@
           gl.enable(gl.CULL_FACE);
         }
 
-        // 1c) Draw Alpha-Cutout Realistic Pine & Sakura Branch-Card Foliage (double-sided crisp needles!)
+        // 1c) Draw Alpha-Cutout Realistic Pine & Sakura Branch-Card Foliage (single draw call -> included in PC reflection!)
         if (foliageIdxCount > 0) {
           gl.disable(gl.CULL_FACE);
           gl.useProgram(progFoliage);
-          gl.uniformMatrix4fv(uFoliage.uViewProj, false, vp);
+          gl.uniformMatrix4fv(uFoliage.uViewProj, false, passVP);
           gl.uniform1f(uFoliage.uTime, nowSec);
-          gl.uniform3fv(uFoliage.uCamPos, eye);
+          gl.uniform3fv(uFoliage.uCamPos, passEye);
           gl.uniform3fv(uFoliage.uSunDir, sunDir);
           gl.activeTexture(gl.TEXTURE0);
           gl.bindTexture(gl.TEXTURE_2D, foliageTex);
@@ -9424,12 +9495,12 @@
           gl.enable(gl.CULL_FACE);
         }
 
-        // 1d) Draw Hardware-Instanced Free GLB City & Osaka Castle Models (supports multi-material textured GLBs!)
+        // 1d) Draw Hardware-Instanced Free GLB City & Osaka Castle Models (multi-material textured GLBs!)
         if (env.glbInstances && env.glbInstances.length > 0 && env.glbModelNames) {
           gl.disable(gl.CULL_FACE);
           gl.useProgram(progGlb);
-          gl.uniformMatrix4fv(uGlb.uViewProj, false, vp);
-          gl.uniform3fv(uGlb.uCamPos, eye);
+          gl.uniformMatrix4fv(uGlb.uViewProj, false, passVP);
+          gl.uniform3fv(uGlb.uCamPos, passEye);
           gl.uniform3fv(uGlb.uSunDir, sunDir);
           gl.uniform1f(uGlb.uTime, nowSec);
           gl.uniform1i(uGlb.uMapTheme, env.theme || 0);
@@ -9477,7 +9548,7 @@
             }
           }
         }
-      }
+      };
 
       const showGz = isRoleActive('godzilla');
       const showKg = isRoleActive('ghidorah');
@@ -9488,13 +9559,13 @@
       const mirrorF = state.fighters.mirror;
       const mirrorA = mirrorF.anim;
 
-      const drawGzSolid = (anim, ft, altFlag) => {
+      const drawGzSolid = (anim, ft, altFlag, passVP, passEye) => {
         gl.useProgram(progGz);
-        gl.uniformMatrix4fv(uGz.uViewProj, false, vp);
+        gl.uniformMatrix4fv(uGz.uViewProj, false, passVP);
         gl.uniformMatrix4fv(uGz['uBones[0]'], false, anim.skinMatrices);
         gl.uniform1i(uGz.uShadowPass, 0);
         gl.uniform1f(uGz.uShadowY, isStudio ? 0.012 : (anim.groundY + 0.032));
-        gl.uniform3fv(uGz.uCamPos, eye);
+        gl.uniform3fv(uGz.uCamPos, passEye);
         gl.uniform3fv(uGz.uSunDir, sunDir);
         gl.uniform1f(uGz.uTime, nowSec);
         gl.uniform1f(uGz.uDorsalProgress, anim.breath.dorsalProgress);
@@ -9514,13 +9585,13 @@
         gl.drawElements(gl.TRIANGLES, gzGL.count, gzGL.type, 0);
       };
 
-      const drawKgSolid = (anim, ft, altFlag) => {
+      const drawKgSolid = (anim, ft, altFlag, passVP, passEye) => {
         gl.useProgram(progKg);
-        gl.uniformMatrix4fv(uKg.uViewProj, false, vp);
+        gl.uniformMatrix4fv(uKg.uViewProj, false, passVP);
         gl.uniformMatrix4fv(uKg['uBones[0]'], false, anim.skinMatrices);
         gl.uniform1i(uKg.uShadowPass, 0);
         gl.uniform1f(uKg.uShadowY, isStudio ? 0.012 : (anim.groundY + 0.032));
-        gl.uniform3fv(uKg.uCamPos, eye);
+        gl.uniform3fv(uKg.uCamPos, passEye);
         gl.uniform3fv(uKg.uSunDir, sunDir);
         gl.uniform1f(uKg.uTime, nowSec);
         gl.uniform1f(uKg.uNeckProgress, anim.beam.neckProgress);
@@ -9542,13 +9613,13 @@
         gl.drawElements(gl.TRIANGLES, kgGL.count, kgGL.type, 0);
       };
 
-      const drawMlSolid = (anim, ft, altFlag) => {
+      const drawMlSolid = (anim, ft, altFlag, passVP, passEye) => {
         gl.useProgram(progMl);
-        gl.uniformMatrix4fv(uMl.uViewProj, false, vp);
+        gl.uniformMatrix4fv(uMl.uViewProj, false, passVP);
         gl.uniformMatrix4fv(uMl['uBones[0]'], false, anim.skinMatrices);
         gl.uniform1i(uMl.uShadowPass, 0);
         gl.uniform1f(uMl.uShadowY, isStudio ? 0.012 : (anim.groundY + 0.032));
-        gl.uniform3fv(uMl.uCamPos, eye);
+        gl.uniform3fv(uMl.uCamPos, passEye);
         gl.uniform3fv(uMl.uSunDir, sunDir);
         gl.uniform1f(uMl.uTime, nowSec);
         gl.uniform1f(uMl.uSilkPower, anim.silk ? anim.silk.beamPower : 0.0);
@@ -9562,14 +9633,14 @@
         gl.drawElements(gl.TRIANGLES, mlGL.count, mlGL.type, 0);
       };
 
-      const drawLeoSolid = (anim, ft, altFlag) => {
+      const drawLeoSolid = (anim, ft, altFlag, passVP, passEye, isRefl) => {
         gl.disable(gl.CULL_FACE);
         gl.useProgram(progLeo);
-        gl.uniformMatrix4fv(uLeo.uViewProj, false, vp);
+        gl.uniformMatrix4fv(uLeo.uViewProj, false, passVP);
         gl.uniformMatrix4fv(uLeo['uBones[0]'], false, anim.skinMatrices);
         gl.uniform1i(uLeo.uShadowPass, 0);
         gl.uniform1f(uLeo.uShadowY, isStudio ? 0.012 : (anim.groundY + 0.032));
-        gl.uniform3fv(uLeo.uCamPos, eye);
+        gl.uniform3fv(uLeo.uCamPos, passEye);
         gl.uniform3fv(uLeo.uSunDir, sunDir);
         gl.uniform1f(uLeo.uTime, nowSec);
         gl.uniform1f(uLeo.uFurLenScale, 0.60);
@@ -9583,25 +9654,85 @@
         gl.uniform1f(uLeo.uShellH, 0.0);
         gl.bindVertexArray(leoGL.base.vao);
         gl.drawElements(gl.TRIANGLES, leoGL.base.count, leoGL.base.type, 0);
-        const leoShells = isTouchDevice ? 4 : 10;
-        gl.bindVertexArray(leoGL.fur.vao);
-        for (let sh = 1; sh <= leoShells; sh++) {
-          gl.uniform1f(uLeo.uShellH, sh / leoShells);
-          gl.drawElements(gl.TRIANGLES, leoGL.fur.count, leoGL.fur.type, 0);
+        if (!isRefl) {
+          const leoShells = isTouchDevice ? 4 : 10;
+          gl.bindVertexArray(leoGL.fur.vao);
+          for (let sh = 1; sh <= leoShells; sh++) {
+            gl.uniform1f(uLeo.uShellH, sh / leoShells);
+            gl.drawElements(gl.TRIANGLES, leoGL.fur.count, leoGL.fur.type, 0);
+          }
         }
       };
 
-      // 1b..1c-3) Draw Active Kaiju Meshes (Normal + Alternate-Color Mirror Opponent!)
-      if (showGz) drawGzSolid(gzAnim, state.fighters.godzilla, 0);
-      if (showKg) drawKgSolid(kgAnim, state.fighters.ghidorah, 0);
-      if (showMl) drawMlSolid(mlAnim, state.fighters.mothra, 0);
-      if (showLeo) drawLeoSolid(leoAnim, state.fighters.leo, 0);
-      if (showMirror) {
-        if (mirrorSp === 'godzilla') drawGzSolid(mirrorA, mirrorF, 1);
-        else if (mirrorSp === 'ghidorah') drawKgSolid(mirrorA, mirrorF, 1);
-        else if (mirrorSp === 'mothra' && progMl) drawMlSolid(mirrorA, mirrorF, 1);
-        else if (mirrorSp === 'leo' && progLeo && leoGL) drawLeoSolid(mirrorA, mirrorF, 1);
+      const drawAllKaiju = (passVP, passEye, isRefl) => {
+        if (showGz) drawGzSolid(gzAnim, state.fighters.godzilla, 0, passVP, passEye);
+        if (showKg) drawKgSolid(kgAnim, state.fighters.ghidorah, 0, passVP, passEye);
+        if (showMl) drawMlSolid(mlAnim, state.fighters.mothra, 0, passVP, passEye);
+        if (showLeo) drawLeoSolid(leoAnim, state.fighters.leo, 0, passVP, passEye, isRefl);
+        if (showMirror) {
+          if (mirrorSp === 'godzilla') drawGzSolid(mirrorA, mirrorF, 1, passVP, passEye);
+          else if (mirrorSp === 'ghidorah') drawKgSolid(mirrorA, mirrorF, 1, passVP, passEye);
+          else if (mirrorSp === 'mothra' && progMl) drawMlSolid(mirrorA, mirrorF, 1, passVP, passEye);
+          else if (mirrorSp === 'leo' && progLeo && leoGL) drawLeoSolid(mirrorA, mirrorF, 1, passVP, passEye, isRefl);
+        }
+      };
+
+      const drawSkyDome = (passInvVP, passEye) => {
+        gl.depthFunc(gl.LEQUAL);
+        gl.depthMask(false);
+        gl.useProgram(progSky);
+        gl.uniformMatrix4fv(uSky.uInvViewProj, false, passInvVP);
+        gl.uniform3fv(uSky.uCamPos, passEye);
+        gl.uniform1f(uSky.uTime, nowSec);
+        gl.uniform1i(uSky.uStudioMode, isStudio ? 1 : 0);
+        gl.uniform1i(uSky.uMapTheme, env.theme || 0);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, horizonForestTex);
+        gl.uniform1i(uSky.uHorizonTex, 1);
+        bindHdriUniforms(uSky);
+        gl.bindVertexArray(vaoEmpty);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.depthFunc(gl.LESS);
+      };
+
+      // ======================== PASS 0: TIERED PLANAR WATER REFLECTION FBO (PC ONLY; 0 COST ON MOBILE!) ========================
+      let reflVP = vp;
+      let hasPlanarRefl = 0.0;
+      if (!isStudio && !isTouchDevice && env.hasWater && wIdxCount > 0 && reflFbo) {
+        const reflEye = [eye[0], 2.0 * waterSurfaceY - eye[1], eye[2]];
+        const reflTgt = [tgt[0], 2.0 * waterSurfaceY - tgt[1], tgt[2]];
+        const reflView = matLookAt(reflEye, reflTgt, [0, 1, 0]);
+        reflVP = matMul(proj, reflView);
+        const reflInvVP = invertMat4(reflVP);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, reflFbo);
+        gl.viewport(0, 0, REFL_SIZE, REFL_SIZE);
+        gl.depthMask(true);
+        gl.clearColor(0.18, 0.24, 0.28, 1.0);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        curClipY = waterSurfaceY - 0.04;
+        drawEnvWorld(reflVP, reflEye, true);
+        drawAllKaiju(reflVP, reflEye, true);
+        drawSkyDome(reflInvVP, reflEye);
+        curClipY = -9999.0;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, cw, ch);
+        gl.depthMask(true);
+        gl.depthFunc(gl.LESS);
+        hasPlanarRefl = 1.0;
       }
+
+      if (isStudio) {
+        gl.useProgram(progStudioFloor);
+        gl.uniformMatrix4fv(uSF.uViewProj, false, vp);
+        gl.uniform3fv(uSF.uCamPos, eye);
+        gl.bindVertexArray(vaoStudioFloor);
+        gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+      } else {
+        drawEnvWorld(vp, eye, false);
+      }
+
+      // 1b..1c-3) Draw Active Kaiju Meshes (Normal + Alternate-Color Mirror Opponent!)
+      drawAllKaiju(vp, eye, false);
 
       // 1d) Hardware-Instanced 3D Concrete/Brick Rubble, Shrapnel & Gravity-Levitated Blocks (1 single draw call!)
       if (levitatingRocks.length > 0 || debrisShards.length > 0) {
@@ -9638,21 +9769,7 @@
       }
 
       // ======================== PASS 2: EARLY-Z SKY DOME (skips ~70% occluded sky FBM pixels!) ========================
-      gl.depthFunc(gl.LEQUAL);
-      gl.depthMask(false);
-      gl.useProgram(progSky);
-      gl.uniformMatrix4fv(uSky.uInvViewProj, false, invVP);
-      gl.uniform3fv(uSky.uCamPos, eye);
-      gl.uniform1f(uSky.uTime, nowSec);
-      gl.uniform1i(uSky.uStudioMode, isStudio ? 1 : 0);
-      gl.uniform1i(uSky.uMapTheme, env.theme || 0);
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, horizonForestTex);
-      gl.uniform1i(uSky.uHorizonTex, 1);
-      bindHdriUniforms(uSky);
-      gl.bindVertexArray(vaoEmpty);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.depthFunc(gl.LESS);
+      drawSkyDome(invVP, eye);
 
       // ======================== PASS 3: STENCIL SHADOWS, SCORCH DECALS & TOKYO BAY OCEAN ========================
       gl.enable(gl.BLEND);
@@ -9771,13 +9888,23 @@
         gl.disable(gl.POLYGON_OFFSET_FILL);
       }
 
-      // 3c) Animated Ocean / Castle Moat Water Surface (skipped in Studio or dry maps like Forest & Metropolis!)
+      // 3c) Unified Native Water.js Ocean / 360° Osaka Moat / Garden Pond Surface (with Tiered Planar Reflection on PC!)
       if (!isStudio && env.hasWater && wIdxCount > 0) {
         gl.useProgram(progWater);
         gl.uniformMatrix4fv(uWat.uViewProj, false, vp);
+        gl.uniformMatrix4fv(uWat.uReflViewProj, false, reflVP);
         gl.uniform3fv(uWat.uCamPos, eye);
         gl.uniform3fv(uWat.uSunDir, sunDir);
         gl.uniform1f(uWat.uTime, nowSec);
+        gl.uniform1i(uWat.uMapTheme, env.theme || 0);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, waterNormalTex);
+        gl.uniform1i(uWat.uWaterNormalTex, 0);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, reflColorTex || hdriFallbackTex);
+        gl.uniform1i(uWat.uReflTex, 1);
+        gl.uniform1f(uWat.uHasPlanarRefl, hasPlanarRefl);
+        bindHdriUniforms(uWat);
         gl.uniform3fv(uWat.uGzPos, gzAnim.pos);
         gl.uniform2f(uWat.uGzVel, gzVelXZ[0], gzVelXZ[1]);
         gl.uniform3fv(uWat.uKgPos, kgAnim.pos);
