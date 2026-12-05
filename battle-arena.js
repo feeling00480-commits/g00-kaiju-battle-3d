@@ -1312,9 +1312,14 @@
       vec2 nUV = vec2(atan(N.z, N.x) * 0.15915494 + 0.5, acos(clamp(N.y, -1.0, 1.0)) * 0.31830989);
       vec3 R = reflect(-V, N);
       vec2 rUV = vec2(atan(R.z, R.x) * 0.15915494 + 0.5, acos(clamp(R.y, -1.0, 1.0)) * 0.31830989);
-      hemi = textureLod(uHdriTex, nUV, 6.0).rgb * uHdriExp * 0.48 * underAO;
-      iblSpecCol = textureLod(uHdriTex, rUV, 3.0).rgb * uHdriExp * (0.14 * sheenScale + 0.22 * wetMask);
-      sunIrr = vec3(0.95, 0.90, 0.80);
+      vec3 id = textureLod(uHdriTex, nUV, 6.0).rgb * uHdriExp;
+      id = id / (vec3(1.0) + id);
+      vec3 ispec = textureLod(uHdriTex, rUV, 3.2).rgb * uHdriExp;
+      ispec = ispec / (vec3(1.0) + ispec);
+      hemi = id * 0.32 * underAO;
+      // Multiply specular IBL by albedo so Godzilla's dark charcoal scales NEVER turn chalky white!
+      iblSpecCol = ispec * (albedo * 1.15 + vec3(0.008)) * (0.10 * sheenScale + 0.20 * wetMask);
+      sunIrr = vec3(1.04, 0.96, 0.82);
     }
 
     vec3 color = albedo * (hemi + sunIrr * wrapNdl + vec3(0.82, 0.86, 0.90) * scaleGlint)
@@ -1589,9 +1594,13 @@
     if (uHdriReady > 0.5 && uStudioMode == 0) {
       vec2 nUV = vec2(atan(N.z, N.x) * 0.15915494 + 0.5, acos(clamp(N.y, -1.0, 1.0)) * 0.31830989);
       vec2 rUV = vec2(atan(R.z, R.x) * 0.15915494 + 0.5, acos(clamp(R.y, -1.0, 1.0)) * 0.31830989);
-      hemi = textureLod(uHdriTex, nUV, 6.0).rgb * uHdriExp * 0.52 * underAO;
-      iblBronze = textureLod(uHdriTex, rUV, 2.5).rgb * uHdriExp * 0.42 * specScale;
-      sunIrr = vec3(0.98, 0.92, 0.80);
+      vec3 id = textureLod(uHdriTex, nUV, 6.0).rgb * uHdriExp;
+      id = id / (vec3(1.0) + id);
+      vec3 ir = textureLod(uHdriTex, rUV, 2.5).rgb * uHdriExp;
+      ir = ir / (vec3(1.0) + ir);
+      hemi = id * 0.36 * underAO;
+      iblBronze = ir * 0.34 * specScale;
+      sunIrr = vec3(1.06, 0.96, 0.80);
     }
 
     vec3 color = albedo * (hemi + sunIrr * wrapNdl + vec3(1.05, 0.98, 0.86) * goldSpec + iblBronze)
@@ -1839,10 +1848,21 @@
     vec3 amb = (uStudioMode == 1
       ? mix(vec3(0.14, 0.12, 0.11), vec3(0.38, 0.39, 0.41), hemi)
       : mix(vec3(0.12, 0.11, 0.11), vec3(0.30, 0.32, 0.35), hemi)) * (0.38 + 0.62 * ao);
-    float fres = pow(1.0 - max(dot(N, V), 0.0), 3.2);
-    vec3 col = albedo * (amb + vec3(1.10, 1.03, 0.96) * (diff * 0.82 + wrapDiff * 0.22))
-             + vec3(1.0, 0.97, 0.94) * spec * (0.35 + 0.65 * ao)
-             + vec3(0.32, 0.30, 0.28) * fres * 0.18 * ao + emissive;
+    vec3 sunIrr = vec3(1.10, 1.03, 0.96);
+    float fres = pow(1.0 - max(dot(N, V), 0.0), 3.6);
+    vec3 specTint = mix(albedo * 1.3 + vec3(0.08), vec3(1.0, 0.97, 0.94), step(1.5, matId));
+    vec3 rimCol = vec3(0.32, 0.30, 0.28) * 0.16;
+    if (uHdriReady > 0.5 && uStudioMode == 0) {
+      vec2 nUV = vec2(atan(N.z, N.x) * 0.15915494 + 0.5, acos(clamp(N.y, -1.0, 1.0)) * 0.31830989);
+      vec3 id = textureLod(uHdriTex, nUV, 6.0).rgb * uHdriExp;
+      id = id / (vec3(1.0) + id);
+      amb = id * 0.34 * (0.34 + 0.66 * ao);
+      sunIrr = vec3(1.06, 0.96, 0.80);
+      rimCol = id * albedo * 0.22;
+    }
+    vec3 col = albedo * (amb + sunIrr * (diff * 0.84 + wrapDiff * 0.18))
+             + specTint * spec * (0.35 + 0.65 * ao)
+             + rimCol * fres * ao + emissive;
 
     if (uFreezeLevel > 0.01) {
       vec3 iceCol = mix(vec3(0.42, 0.78, 0.98), vec3(0.84, 0.96, 1.0), fres);
@@ -1853,7 +1873,7 @@
       // Alternate Skin: Deep Crimson-Copper / Royal-Violet-Gold Variant (異色摩斯拉!)
       col = vec3(col.r * 1.12 + col.g * 0.22, col.g * 0.58 + col.b * 0.20, col.b * 1.18 + col.g * 0.36);
     }
-    if (uStudioMode == 0) {
+    if (uStudioMode == 0 && uHdriReady < 0.5) {
       float dCam = length(uCamPos - vWorldPos);
       float fog = clamp(1.0 - exp(-dCam * 0.0085), 0.0, 0.55);
       col = mix(col, vec3(0.34, 0.36, 0.38), fog);
@@ -2131,8 +2151,10 @@
     vec3 sunCol = uStudioMode == 1 ? vec3(1.06, 1.04, 1.00) : vec3(1.18, 0.98, 0.78);
     if (uHdriReady > 0.5 && uStudioMode == 0) {
       vec2 nUV = vec2(atan(N.z, N.x) * 0.15915494 + 0.5, acos(clamp(N.y, -1.0, 1.0)) * 0.31830989);
-      amb = textureLod(uHdriTex, nUV, 6.0).rgb * uHdriExp * 0.52;
-      sunCol = vec3(1.02, 0.96, 0.84);
+      vec3 id = textureLod(uHdriTex, nUV, 6.0).rgb * uHdriExp;
+      id = id / (vec3(1.0) + id);
+      amb = id * 0.38;
+      sunCol = vec3(1.04, 0.95, 0.82);
     }
     vec3 col = albedo * (amb + sunCol * diffKey * 1.05) * totalAO;
     col += fuzzTint * fuzzHalo * (0.28 + 0.36 * diffKey) * totalAO + sunCol * spec * totalAO + emissive;
@@ -3898,7 +3920,7 @@
     const uGlb = cacheUniforms(progGlb, ['uViewProj', 'uCamPos', 'uSunDir', 'uTime', 'uMapTheme', 'uGlbTex', 'uHasTex', 'uHdriTex', 'uHdriReady', 'uHdriExp', 'uGzBeamPwr', 'uGzMuzzle', 'uGzHit', 'uKgBeamPwr', 'uKgHit0', 'uKgHit1', 'uKgHit2']);
     const uGz  = cacheUniforms(progGz,  ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uShadowPlane', 'uCamPos', 'uSunDir', 'uTime', 'uDorsalProgress', 'uDorsalIntensity', 'uMouthGlow', 'uBeamPower', 'uChestEmber', 'uHitFlash', 'uFreezeLevel', 'uGuardGlow', 'uStudioMode', 'uAltSkin', 'uMuzzlePos', 'uChestPos', 'uHdriTex', 'uHdriReady', 'uHdriExp']);
     const uKg  = cacheUniforms(progKg,  ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uShadowPlane', 'uCamPos', 'uSunDir', 'uTime', 'uNeckProgress', 'uNeckIntensity', 'uMouthGlow', 'uBeamPower', 'uResidualSpark', 'uHitFlash', 'uFreezeLevel', 'uEvadeGlow', 'uBlueGravGlow', 'uStudioMode', 'uAltSkin', 'uMuzzle0', 'uMuzzle1', 'uMuzzle2', 'uHdriTex', 'uHdriReady', 'uHdriExp']);
-    const uMl  = progMl ? cacheUniforms(progMl, ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uShadowPlane', 'uCamPos', 'uSunDir', 'uTime', 'uSilkPower', 'uSilkArmorGlow', 'uHitFlash', 'uFreezeLevel', 'uStudioMode', 'uAltSkin']) : null;
+    const uMl  = progMl ? cacheUniforms(progMl, ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uShadowPlane', 'uCamPos', 'uSunDir', 'uTime', 'uSilkPower', 'uSilkArmorGlow', 'uHitFlash', 'uFreezeLevel', 'uStudioMode', 'uAltSkin', 'uHdriTex', 'uHdriReady', 'uHdriExp']) : null;
     const uLeo = progLeo ? cacheUniforms(progLeo, ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uShadowPlane', 'uCamPos', 'uSunDir', 'uTime', 'uShellH', 'uFurLenScale', 'uScalePower', 'uMirrorGlow', 'uHitFlash', 'uFreezeLevel', 'uStudioMode', 'uAltSkin', 'uHdriTex', 'uHdriReady', 'uHdriExp']) : null;
     const uLeoVfx = progLeoVfx ? cacheUniforms(progLeoVfx, ['uViewProj', 'uCamPos']) : null;
     const uLeoMirage = progLeoMirage ? cacheUniforms(progLeoMirage, ['uViewProj', 'uCamPos']) : null;
@@ -9535,6 +9557,7 @@
         gl.uniform1f(uMl.uFreezeLevel, anim.freeze ? anim.freeze.level : 0.0);
         gl.uniform1i(uMl.uStudioMode, isStudio ? 1 : 0);
         gl.uniform1i(uMl.uAltSkin, altFlag);
+        bindHdriUniforms(uMl);
         gl.bindVertexArray(mlGL.vao);
         gl.drawElements(gl.TRIANGLES, mlGL.count, mlGL.type, 0);
       };
