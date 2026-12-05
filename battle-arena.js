@@ -7141,7 +7141,9 @@
       let dirtyPos = false, dirtyCol = false, dirtyFoliage = false;
       for (const b of env.buildings) {
         if (b.crushHit > 0) {
-          damageBuilding(b, b.crushHit, false, false);
+          // Reduced passive body-bump / collision wear on buildings (attacks & beams keep full damage!)
+          const bumpScale = b.kind === 'tree' ? 1.0 : (b.kind === 'gate' ? 0.60 : 0.32);
+          damageBuilding(b, b.crushHit * bumpScale, false, false);
           b.crushHit = 0;
         }
         if (b.destroyed && b.collapseScale > 0.16) {
@@ -7897,14 +7899,12 @@
         const sup = getSupportSurfaceAt(ft.anim.pos[0], ft.anim.pos[2], ft.anim.pos[1]);
         raw.groundY = sup.y;
         raw.waterDepth = sup.roofBld ? 0.0 : (env.getWaterDepth ? env.getWaterDepth(ft.anim.pos[0], ft.anim.pos[2]) : 0.0);
-        // Physical Rooftop Structural Load Collapse:
-        // Kaiju standing on a building continuously drains its structural HP
-        // (ordinary buildings collapse in ~3.5-4.5s; grand landmarks/castles hold out ~12-14s!)
+        // Physical Rooftop Structural Load Collapse (gentle standing wear: ~10s ordinary, ~28s large, ~42s grand castle!)
         if (sup.roofBld && Math.abs(ft.anim.pos[1] - sup.y) < 0.45) {
           const b = sup.roofBld;
           const isGrandCastle = (b.maxHp >= 500);
           const isMega = (b.maxHp > 130) || b.kind === 'castle' || b.kind === 'historic_long';
-          const holdSec = isGrandCastle ? 18.0 : (isMega ? 13.0 : 4.0);
+          const holdSec = isGrandCastle ? 42.0 : (isMega ? 28.0 : 10.0);
           const weightDrain = (b.maxHp / holdSec) * dt;
           damageBuilding(b, weightDrain, false, false);
           if (Math.random() < dt * 5.0) {
@@ -9801,9 +9801,9 @@
       const computeShadowPlane = (anim) => {
         if (isStudio) return [0, 1, 0, 0.015];
         const px = anim.pos[0], pz = anim.pos[2];
-        const gy = anim.groundY;
+        // Always project shadows onto actual terrain ground height (NEVER onto a floating rooftop sky-plane!)
         const terrY = env.getGroundHeight ? env.getGroundHeight(px, pz) : 0.0;
-        if ((env.theme || 0) === 1 && Math.abs(gy - terrY) < 0.35 && env.getGroundHeight) {
+        if ((env.theme || 0) === 1 && env.getGroundHeight) {
           // Sample smooth hillside slope centered under the cast shadow!
           const sx = px - sunDir[0] * 1.4, sz = pz - sunDir[2] * 1.4;
           const e = 1.8;
@@ -9812,11 +9812,11 @@
           let nx = -(hR - hL) / (2 * e), ny = 1.0, nz = -(hU - hD) / (2 * e);
           const len = Math.hypot(nx, ny, nz) || 1;
           nx /= len; ny /= len; nz /= len;
-          const sy = Math.max(gy, env.getGroundHeight(sx, sz));
+          const sy = Math.max(terrY, env.getGroundHeight(sx, sz));
           const d = sx * nx + sy * ny + sz * nz + 0.12;
           return [nx, ny, nz, d];
         }
-        return [0, 1, 0, gy + 0.042];
+        return [0, 1, 0, terrY + 0.042];
       };
 
       if (showGz) {
