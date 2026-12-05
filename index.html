@@ -268,15 +268,14 @@
     }
     #introFightText {
       display: none;
-      font-family: Impact, "Arial Black", "Noto Sans TC", sans-serif;
-      font-size: clamp(58px, 11vw, 124px); font-weight: 900; font-style: italic;
-      letter-spacing: 0.14em; padding-left: 0.10em;
-      color: #ffffff;
-      -webkit-text-stroke: 2px rgba(10, 12, 18, 0.85);
-      text-shadow:
-        0 0 28px rgba(255, 255, 255, 0.88),
-        0 0 64px rgba(140, 215, 255, 0.55),
-        0 8px 26px rgba(0, 0, 0, 0.95);
+      width: clamp(240px, 46vw, 520px);
+      height: auto;
+      user-select: none;
+      pointer-events: none;
+      filter:
+        drop-shadow(0 0 18px rgba(255, 255, 255, 0.78))
+        drop-shadow(0 0 46px rgba(140, 215, 255, 0.48))
+        drop-shadow(0 8px 24px rgba(0, 0, 0, 0.94));
     }
 
     /* Bottom Clean Strip (Battle Hint, Training Mode Dock, OR Showcase Studio Dock) */
@@ -607,7 +606,7 @@
         <div class="intro-main">1949 銀座</div>
         <div class="intro-rule"></div>
       </div>
-      <div id="introFightText">FIGHT!</div>
+      <img id="introFightText" src="fight-text.png" alt="Fight!" draggable="false" />
     </div>
 
     <!-- Victory Banner -->
@@ -1375,7 +1374,7 @@
       const startSelected = (role) => {
         arena.audio.unlock();
         if (arena.state.isTouchDevice) tryLockMobileLandscape();
-        const oppArg = (pendingOpp !== 'auto' && pendingOpp !== role) ? pendingOpp : undefined;
+        const oppArg = (pendingOpp !== 'auto' && pendingOpp !== role) ? pendingOpp : 'auto';
         arena.enterMode(pendingMode, role, oppArg);
         syncScreens(arena.state.gameMode);
       };

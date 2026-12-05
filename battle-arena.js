@@ -3133,6 +3133,7 @@
       isTouchDevice,
       playerRole: opts.initialRole || 'godzilla', // 'godzilla' | 'ghidorah' | 'mothra'
       opponentRole: opts.initialRole === 'ghidorah' ? 'godzilla' : (opts.initialRole === 'mothra' ? 'godzilla' : 'ghidorah'),
+      autoOpponent: true,
       aiEnabled: opts.aiEnabled !== undefined ? opts.aiEnabled : true,
       cameraMode: opts.cameraMode || 'follow', // 'follow' | 'free' | 'cinematic'
       winner: null,
@@ -3210,7 +3211,12 @@
     const activeWebs = [];
     const ALL_ROLES = ['godzilla', 'ghidorah', 'mothra'];
     const isValidRole = (r) => r === 'godzilla' || r === 'ghidorah' || (r === 'mothra' && !!mlAnim);
-    const defaultOpponentFor = (r) => (r === 'godzilla' ? 'ghidorah' : 'godzilla');
+    const randomOpponentFor = (r) => {
+      const pool = ALL_ROLES.filter((k) => k !== r && isValidRole(k));
+      if (!pool.length) return r === 'godzilla' ? 'ghidorah' : 'godzilla';
+      return pool[Math.floor(Math.random() * pool.length)];
+    };
+    const defaultOpponentFor = randomOpponentFor;
     const getActiveRoles = () => (state.gameMode === 'showcase' ? [state.playerRole] : [state.playerRole, state.opponentRole]);
     const isRoleActive = (r) => r === state.playerRole || (state.gameMode !== 'showcase' && r === state.opponentRole);
     const getFoeKey = (r) => (r === state.playerRole ? state.opponentRole : state.playerRole);
@@ -3888,10 +3894,14 @@
 
     function resetMatch(newRole, newOpponent) {
       if (newRole && isValidRole(newRole)) state.playerRole = newRole;
-      if (newOpponent && isValidRole(newOpponent) && newOpponent !== state.playerRole) {
+      if (newOpponent === 'auto') {
+        state.autoOpponent = true;
+        state.opponentRole = randomOpponentFor(state.playerRole);
+      } else if (newOpponent && isValidRole(newOpponent) && newOpponent !== state.playerRole) {
+        state.autoOpponent = false;
         state.opponentRole = newOpponent;
-      } else if (state.opponentRole === state.playerRole || !isValidRole(state.opponentRole)) {
-        state.opponentRole = defaultOpponentFor(state.playerRole);
+      } else if (state.autoOpponent || state.opponentRole === state.playerRole || !isValidRole(state.opponentRole)) {
+        state.opponentRole = randomOpponentFor(state.playerRole);
       }
       if (state.gameMode === 'showcase') {
         resetShowcasePose(state.playerRole);
@@ -4494,14 +4504,24 @@
         resetShowcasePose(role);
         return;
       }
-      const nextOpp = (opponentRole && isValidRole(opponentRole) && opponentRole !== role)
-        ? opponentRole
-        : (state.opponentRole !== role ? state.opponentRole : defaultOpponentFor(role));
+      const nextOpp = (opponentRole === 'auto')
+        ? 'auto'
+        : ((opponentRole && isValidRole(opponentRole) && opponentRole !== role)
+          ? opponentRole
+          : (state.autoOpponent ? 'auto' : (state.opponentRole !== role ? state.opponentRole : 'auto')));
       resetMatch(role, nextOpp);
     }
 
     function setOpponentRole(oppRole) {
+      if (oppRole === 'auto') {
+        state.autoOpponent = true;
+        if (state.gameMode !== 'showcase') {
+          resetMatch(state.playerRole, 'auto');
+        }
+        return;
+      }
       if (!isValidRole(oppRole) || oppRole === state.playerRole) return;
+      state.autoOpponent = false;
       state.opponentRole = oppRole;
       if (state.gameMode !== 'showcase') {
         resetMatch(state.playerRole, oppRole);
