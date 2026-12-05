@@ -1759,7 +1759,17 @@
     }
 
     isInvulnerable() {
-      return this.evade.active;
+      // First 0.68s of E Side-Evade = full invulnerability; tail 0.68s~1.16s braking phase grants -45% damage reduction!
+      return this.evade.active && this.evade.timer <= 0.68;
+    }
+
+    isEvadeBraking() {
+      return this.evade.active && this.evade.timer > 0.68;
+    }
+
+    hasSuperArmor() {
+      // Folded-wing quadruped predator finisher (3rd center head snap) gains brief Super-Armor!
+      return !this.wingsSpread && this.bite.active && !this.down.active && this.bite.timer >= 1.10 && this.bite.timer <= 1.58;
     }
 
     isEvadeVulnerable() {
@@ -1864,7 +1874,8 @@
     updateCombatStates(dt) {
       if (this.bite.cooldownLeft > 0) this.bite.cooldownLeft = Math.max(0, this.bite.cooldownLeft - dt);
       if (this.bite.active) {
-        this.bite.timer += dt;
+        // Folded-wing quadruped hunting stance executes Triple-Viper Bite 15% faster!
+        this.bite.timer += dt * (this.wingsSpread ? 1.0 : 1.15);
         if (this.bite.timer >= this.bite.duration) {
           this.bite.active = false;
           this.bite.timer = 0;
@@ -1906,6 +1917,8 @@
         if (b.timer >= b.fireDuration) {
           b.state = 'cooling';
           b.timer = 0;
+          // Unified cooldown model: starts immediately when beam finishes (3.5s total wait, parallel with 1.15s cooling visual!)
+          b.cooldownLeft = 3.50;
         }
       } else if (b.state === 'cooling') {
         const u = clamp(b.timer / b.coolDuration, 0, 1);
@@ -1918,7 +1931,6 @@
         if (b.timer >= b.coolDuration) {
           b.state = 'idle';
           b.timer = 0;
-          b.cooldownLeft = 0.55;
         }
       }
     }
@@ -2097,8 +2109,8 @@
         }
       } else {
         this.pos[1] = lerp(this.pos[1], this.groundY, 1 - Math.exp(-16 * dt));
-        // Rapidly recharge wing-flight stamina while grounded!
-        fl.energy = Math.min(fl.maxEnergy, fl.energy + dt * 42.0);
+        // Recharge wing-flight stamina while grounded (30/s -> ~3.3s full recharge)
+        fl.energy = Math.min(fl.maxEnergy, fl.energy + dt * 30.0);
       }
 
       const downLock = (this.down.active || this.gravLift.active) ? 0.0 : 1.0;
@@ -2225,7 +2237,7 @@
         }
         if (et >= this.evade.duration) {
           this.evade.active = false;
-          this.evade.cooldownLeft = this.wingsSpread ? 5.5 : 5.0;
+          this.evade.cooldownLeft = 6.0;
         }
       }
 

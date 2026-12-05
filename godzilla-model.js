@@ -1831,10 +1831,12 @@
       this.freeze = { active: false, timer: 0, duration: 2.0, immuneTimer: 0, dmgAccum: 0, level: 0 };
       this.roar = { active: false, timer: 0, duration: 2.45 };
 
-      // F-Key Tactical Form Toggle:
-      //   overheatMode = false (Default — 普通防禦型態): Zero chest red glow (unless in 2s post-Atomic-Breath window)
-      //   overheatMode = true  (過載灼傷型態): Blazing chest charcoal ember glow, -34% Atomic Breath recovery time, +12% attack!
+      // F-Key Tactical Form Toggle (5.0s Cooldown to prevent zero-risk stance-dancing):
+      //   overheatMode = false (Default — 普通防禦型態): -15% damage taken (0.85x), zero chest red glow
+      //   overheatMode = true  (過載灼傷型態): Blazing charcoal ember glow, +20% damage taken (1.20x), faster/stronger purple beam!
       this.overheatMode = false;
+      this.overheatCooldown = 5.0;
+      this.overheatCooldownLeft = 0;
       this.postBreathEmberTimer = 0;
 
       this.arenaLimit = 36;
@@ -1842,8 +1844,9 @@
     }
 
     toggleOverheatMode() {
-      if (this.down.active) return this.overheatMode;
+      if (this.down.active || this.overheatCooldownLeft > 0.01) return this.overheatMode;
       this.overheatMode = !this.overheatMode;
+      this.overheatCooldownLeft = this.overheatCooldown;
       this.breath.previewEmberLock = this.overheatMode;
       return this.overheatMode;
     }
@@ -2012,7 +2015,7 @@
     }
 
     hasSuperArmor() {
-      return (this.bite.active && !this.down.active && this.bite.timer >= 0.06 && this.bite.timer <= 1.12) || this.isGuarding();
+      return (this.bite.active && !this.down.active && this.bite.timer >= 0.22 && this.bite.timer <= 1.02) || this.isGuarding();
     }
 
     triggerFlinch(amount = 1.0) {
@@ -2048,6 +2051,7 @@
       this.down.blend = 0;
       this.flinch = 0;
       this.overheatMode = false;
+      this.overheatCooldownLeft = 0;
       this.postBreathEmberTimer = 0;
       this.breath.previewEmberLock = false;
       this.breath.chestEmber = 0;
@@ -2087,6 +2091,7 @@
       if (this.dash.cooldownLeft > 0) this.dash.cooldownLeft = Math.max(0, this.dash.cooldownLeft - dt);
       if (this.guard.cooldownLeft > 0) this.guard.cooldownLeft = Math.max(0, this.guard.cooldownLeft - dt);
       if (this.tailWhip.cooldownLeft > 0) this.tailWhip.cooldownLeft = Math.max(0, this.tailWhip.cooldownLeft - dt);
+      if (this.overheatCooldownLeft > 0) this.overheatCooldownLeft = Math.max(0, this.overheatCooldownLeft - dt);
       if (this.freeze.immuneTimer > 0) this.freeze.immuneTimer = Math.max(0, this.freeze.immuneTimer - dt);
 
       this.flinch = Math.max(0, this.flinch - dt * 2.8);
@@ -2845,7 +2850,8 @@
         if (b.timer >= b.fireDuration) {
           b.state = 'cooling';
           b.timer = 0;
-          b.cooldownLeft = this.overheatMode ? 0.62 : 0.95;
+          // True total wait from beam-end to next beam (runs in parallel with 2.0s cooling visual): 4.2s normal / 3.2s overheat!
+          b.cooldownLeft = this.overheatMode ? 3.20 : 4.20;
           // Trigger exact 2.0-second post-Atomic-Breath chest red glow!
           this.postBreathEmberTimer = 2.00;
         }

@@ -5318,8 +5318,8 @@
         },
         leo: {
           name: '摩斯拉 LEO',
-          hp: 550,
-          maxHp: 550,
+          hp: 600,
+          maxHp: 600,
           stagger: 0,
           hitFlash: 0,
           timeSinceHit: 99,
@@ -5360,13 +5360,13 @@
         breathMode: 'normal',
         pointerLocked: false
       },
-      // Mothra Larva F-Ultimate Summoned Allied Mothra Imago (HP 200, Duration 20s, vanishes early if killed!)
+      // Mothra Larva F-Ultimate Summoned Allied Mothra Imago (HP 240, -20% Beam Dmg Taken, Duration 20s!)
       allyImago: {
         active: false,
         ownerRole: null,
         targetRole: null,
-        hp: 200,
-        maxHp: 200,
+        hp: 240,
+        maxHp: 240,
         timer: 0,
         duration: 20.0,
         hitFlash: 0,
@@ -5520,10 +5520,11 @@
       al.timer = 0;
     };
 
-    const damageAllyImago = (dmg, hitPos, sparkCol) => {
+    const damageAllyImago = (dmg, hitPos, sparkCol, isBeam) => {
       const al = state.allyImago;
       if (!al || !al.active || state.gameMode === 'showcase' || dmg <= 0) return false;
-      al.hp = Math.max(0, al.hp - dmg);
+      const effDmg = isBeam ? dmg * 0.80 : dmg;
+      al.hp = Math.max(0, al.hp - effDmg);
       al.hitFlash = 1.0;
       if (al.ownerRole !== state.playerRole) state.aim.hitMarker = 1.0;
       const hpPt = hitPos || [al.anim.pos[0], al.anim.pos[1] + 0.25, al.anim.pos[2]];
@@ -5633,8 +5634,8 @@
       if (f.cocoon.active || (f.anim.down && f.anim.down.active && f.anim.down.fatal)) return;
       f.silkTrapMeter = Math.min(100, (f.silkTrapMeter || 0) + 20);
       if (Math.random() * 100 < f.silkTrapMeter) {
-        // Trigger cocoon wrap for 3.0..5.0 seconds!
-        triggerCocoon(targetKey, 3.0 + Math.random() * 2.0);
+        // Fixed 3.0s Cocoon duration (preserves exciting lucky RNG rolls without 5s over-lockdown!)
+        triggerCocoon(targetKey, 3.0);
       }
     };
 
@@ -6749,6 +6750,7 @@
       if (gzAnim.dash) gzAnim.dash.cooldownLeft = 0;
       gzAnim.guard.cooldownLeft = 0;
       gzAnim.tailWhip.cooldownLeft = 0;
+      gzAnim.overheatCooldownLeft = 0;
       kgAnim.beam.cooldownLeft = 0;
       kgAnim.bite.cooldownLeft = 0;
       kgAnim.flight.cooldownLeft = 0;
@@ -7141,16 +7143,18 @@
         }
       }
 
-      const atkMult = (!optsDmg.isEnvTrap && aSp === 'godzilla' && atkAnim && atkAnim.overheatMode) ? 1.12 : 1.0;
-      const gzStanceDef = (tSp === 'godzilla') ? (anim.overheatMode ? 1.05 : 0.70) : 1.0;
+      const atkMult = (!optsDmg.isEnvTrap && !optsDmg.isBeam && aSp === 'godzilla' && atkAnim && atkAnim.overheatMode) ? 1.12 : 1.0;
+      const gzStanceDef = (tSp === 'godzilla') ? (anim.overheatMode ? 1.20 : 0.85) : 1.0;
       const gzGuardDef = gzGuarding ? 0.20 : 1.0;
       const combinedGzDef = Math.max(0.16, gzStanceDef * gzGuardDef);
       const gzStagDef = (tSp === 'godzilla' && !anim.overheatMode) ? 0.75 : 1.0;
       const kgAirStag = ((tSp === 'ghidorah' && anim.flight && anim.flight.airborne) || (tSp === 'leo' && (anim.pos[1] - anim.groundY) > 2.2)) ? 1.20 : 1.0;
+      // Ghidorah E Evade tail braking phase (0.68s~1.16s): -45% damage reduction (0.55x) so early dodges aren't punished for 100% full damage!
+      const kgEvadeBrakeDef = (tSp === 'ghidorah' && typeof anim.isEvadeBraking === 'function' && anim.isEvadeBraking()) ? 0.55 : 1.0;
 
-      const superArmor = (tSp === 'godzilla' && typeof anim.hasSuperArmor === 'function' && anim.hasSuperArmor());
+      const superArmor = ((tSp === 'godzilla' || tSp === 'ghidorah') && typeof anim.hasSuperArmor === 'function' && anim.hasSuperArmor());
       const downProt = (anim.down.active && !optsDmg.ignoreDownMult) ? 0.35 : 1.0;
-      const biteArmorMult = (superArmor && !gzGuarding) ? 0.55 : 1.0;
+      const biteArmorMult = (tSp === 'godzilla' && superArmor && !gzGuarding) ? 0.85 : 1.0;
       // Cryo Ice-Shell Protection (0.75x damage, shatters early at 140 accumulated damage!)
       const freezeMult = (anim.freeze && anim.freeze.active) ? 0.75 : 1.0;
       // Mothra Larva E Skill: 白絲護甲 (+30% Defense -> 0.70x damage taken for 10 seconds!)
@@ -7159,7 +7163,7 @@
       const leoMirrorOn = (tSp === 'leo' && anim.mirror && anim.mirror.active);
       const leoMirrorDef = leoMirrorOn ? 0.30 : 1.0;
       if (leoMirrorOn && optsDmg.isBeam && !optsDmg.isCounter && anim.mirror.reflectCooldown <= 0 && attackerKey !== targetKey) {
-        anim.mirror.reflectCooldown = 0.48;
+        anim.mirror.reflectCooldown = 0.72;
         anim.addUltEnergy(18);
         audio.playGuardClang(true);
         const lCtr = getTargetCenter(targetKey);
@@ -7169,7 +7173,7 @@
         applyDamage(attackerKey, 42, 22, aCtr, v3.norm(v3.sub(aCtr, lCtr)), [0.65, 1.0, 0.78], { isCounter: true });
       }
 
-      const finalDmg = dmg * downProt * biteArmorMult * combinedGzDef * mlArmorDef * leoMirrorDef * atkMult * vulnDmgMult * freezeMult;
+      const finalDmg = dmg * downProt * biteArmorMult * combinedGzDef * kgEvadeBrakeDef * mlArmorDef * leoMirrorDef * atkMult * vulnDmgMult * freezeMult;
       target.hp = Math.max(0, target.hp - finalDmg);
       // Mothra Leo builds Ultimate Energy (0..100%) via dealing damage (~1 full Shine Strike Buster per match!)
       if (aSp === 'leo' && atkAnim && !optsDmg.isUlt && !optsDmg.isEnvTrap && !optsDmg.isSummon && finalDmg > 0) {
@@ -9227,14 +9231,14 @@
           hitBuilding = null; hitTrap = null; hitSurfaceKind = null;
           const hitPt = v3.add(ro, v3.scale(rd, bestT));
           const sparkCol = isGzOver ? [1.0, 0.28, 0.85] : [0.25, 0.86, 1.0];
-          const beamDps = isGzOver ? 180 : 148;
-          damageAllyImago(beamDps * dt * gzAnim.breath.beamPower, hitPt, sparkCol);
+          const beamDps = isGzOver ? 162 : 128;
+          damageAllyImago(beamDps * dt * gzAnim.breath.beamPower, hitPt, sparkCol, true);
         } else if (tFoe !== null) {
           bestT = tFoe;
           hitBuilding = null; hitTrap = null; hitSurfaceKind = null;
           const hitPt = v3.add(ro, v3.scale(rd, bestT));
           const sparkCol = isGzOver ? [1.0, 0.28, 0.85] : [0.25, 0.86, 1.0];
-          const beamDps = isGzOver ? 180 : 148;
+          const beamDps = isGzOver ? 162 : 128;
           applyDamage(gzFoeKey, beamDps * dt * gzAnim.breath.beamPower, 52 * dt, Math.random() < 0.35 ? hitPt : null, [rd[0], 0, rd[2]], sparkCol, { isBeam: true, beamOrigin: ro });
         } else if (hitTrap) {
           detonateTrap(hitTrap);
@@ -9396,12 +9400,12 @@
             bestT = tAllyKg;
             hitB = null; hitTr = null; hitSurfaceKind = null;
             const hitPt = v3.add(ro, v3.scale(rd, bestT));
-            damageAllyImago(52 * dt * kgAnim.beam.beamPower, hitPt, [1.0, 0.82, 0.20]);
+            damageAllyImago(46 * dt * kgAnim.beam.beamPower, hitPt, [1.0, 0.82, 0.20], true);
           } else if (tFoe !== null) {
             bestT = tFoe;
             hitB = null; hitTr = null; hitSurfaceKind = null;
             const hitPt = v3.add(ro, v3.scale(rd, bestT));
-            applyDamage(kgFoeKey, 52 * dt * kgAnim.beam.beamPower, 18 * dt, Math.random() < 0.22 ? hitPt : null, [rd[0], 0, rd[2]], [1.0, 0.82, 0.20], { isBeam: true, beamOrigin: ro });
+            applyDamage(kgFoeKey, 46 * dt * kgAnim.beam.beamPower, 18 * dt, Math.random() < 0.22 ? hitPt : null, [rd[0], 0, rd[2]], [1.0, 0.82, 0.20], { isBeam: true, beamOrigin: ro });
           } else if (hitTr) {
             detonateTrap(hitTr);
           } else if (hitB) {
@@ -9533,10 +9537,10 @@
               } else if (aimDist > 1.2 && aimHorizFwd > 0.14) {
                 // Always shoot cleanly toward the crosshair even when diving steeply down from 6m altitude!
                 rd = toAim;
-                if (foeDist < 16.5 && foeHorizFwd > 0.45 && v3.dot(toAim, toFoeDir) > 0.90) {
+                if (foeDist < 18.5 && foeHorizFwd > 0.45 && v3.dot(toAim, toFoeDir) > 0.90) {
                   rd = v3.norm(v3.lerp(toAim, toFoeDir, 0.72));
                 }
-              } else if (foeDist < 16.5 && foeHorizFwd > 0.35) {
+              } else if (foeDist < 18.5 && foeHorizFwd > 0.35) {
                 rd = toFoeDir;
               }
               if ((rd[0] * fwdX + rd[2] * fwdZ) < 0.12) {
@@ -9548,7 +9552,7 @@
             }
             activeLeoLasers.push({
               owner: 'leo', origin: ro.slice(), pos: ro.slice(), dir: v3.norm(rd),
-              speed: 44.0, boltLen: 3.8, distTraveled: 0, age: 0, life: 0.375, seed: Math.random() * 10.0
+              speed: 44.0, boltLen: 3.8, distTraveled: 0, age: 0, life: 0.42, seed: Math.random() * 10.0
             });
           }
         }
@@ -9726,7 +9730,7 @@
           bolt.pos[2] = prevPos[2] + bolt.dir[2] * bestT;
           bolt.distTraveled += bestT;
           if (hitKind === 'ally') {
-            damageAllyImago(bolt.dmg || 36, bolt.pos, [1.0, 0.82, 0.92]);
+            damageAllyImago(bolt.dmg || 36, bolt.pos, [1.0, 0.82, 0.92], true);
             spawnLeoBoltSparks(bolt.pos);
             activeLeoLasers.splice(i, 1);
           } else if (hitKind === 'foe') {
@@ -9776,7 +9780,7 @@
               }
               if (!ccImmune) fFt.webSlow.timer = Math.max(fFt.webSlow.timer, 0.75);
               audio.playExplosion(0.32);
-              applyDamage(ms.targetKey, 12, 10, ms.pos, [0, 0.1, 0], [0.55, 1.0, 0.72]);
+              applyDamage(ms.targetKey, 9, 7, ms.pos, [0, 0.1, 0], [0.55, 1.0, 0.72]);
             }
           }
         }
@@ -9833,7 +9837,7 @@
             if (tFoe !== null) {
               bestT = tFoe;
               const hp = v3.add(ro, v3.scale(rd, bestT));
-              applyDamage(mFoeKey, (mAnim.overheatMode ? 170 : 142) * dt * mAnim.breath.beamPower, 50 * dt, Math.random() < 0.35 ? hp : null, [rd[0], 0, rd[2]], [1.0, 0.32, 0.75], { isBeam: true, beamOrigin: ro });
+              applyDamage(mFoeKey, (mAnim.overheatMode ? 156 : 122) * dt * mAnim.breath.beamPower, 50 * dt, Math.random() < 0.35 ? hp : null, [rd[0], 0, rd[2]], [1.0, 0.32, 0.75], { isBeam: true, beamOrigin: ro });
             }
             mirrorGzBeamHit = v3.add(ro, v3.scale(rd, bestT));
           }
@@ -9853,7 +9857,7 @@
               if (tFoe !== null) {
                 bestT = tFoe;
                 const hp = v3.add(ro, v3.scale(rd, bestT));
-                applyDamage(mFoeKey, 50 * dt * mAnim.beam.beamPower, 18 * dt, Math.random() < 0.22 ? hp : null, [rd[0], 0, rd[2]], [0.85, 0.90, 1.0], { isBeam: true, beamOrigin: ro });
+                applyDamage(mFoeKey, 44 * dt * mAnim.beam.beamPower, 18 * dt, Math.random() < 0.22 ? hp : null, [rd[0], 0, rd[2]], [0.85, 0.90, 1.0], { isBeam: true, beamOrigin: ro });
               }
               mirrorKgBeamHits[m] = v3.add(ro, v3.scale(rd, bestT));
             }
@@ -9897,7 +9901,7 @@
             }
           }
           for (const ls of mEv.laserShots || []) {
-            activeLeoLasers.push({ owner: 'mirror', origin: ls.origin.slice(), pos: ls.origin.slice(), dir: v3.norm(v3.sub(mFoeCtr, ls.origin)), speed: 44.0, boltLen: 3.8, distTraveled: 0, age: 0, life: 0.375, seed: Math.random() * 10.0 });
+            activeLeoLasers.push({ owner: 'mirror', origin: ls.origin.slice(), pos: ls.origin.slice(), dir: v3.norm(v3.sub(mFoeCtr, ls.origin)), speed: 44.0, boltLen: 3.8, distTraveled: 0, age: 0, life: 0.42, seed: Math.random() * 10.0 });
           }
           for (const m of mEv.mirages || []) {
             activeLeoMirages.push({ targetKey: mFoeKey, origin: m.origin.slice(), pos: mFoeCtr.slice(), age: 0, life: 3.6, tickTimer: 0.25, interrupted: false });

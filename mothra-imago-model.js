@@ -1379,7 +1379,7 @@
         let vx = 0, vz = 0;
         const canSteer = !this.excelDash.active && !this.shineStrike.active;
         const speedMult = this.crossLaser.state === 'firing' ? 0.62 : 1.0;
-        const baseSpd = 7.6 * speedMult;
+        const baseSpd = 6.8 * speedMult;
 
         if (canSteer && (Math.abs(inp.worldMoveX || 0) > 0.04 || Math.abs(inp.worldMoveZ || 0) > 0.04)) {
           vx = inp.worldMoveX * baseSpd;

@@ -460,14 +460,23 @@
       content: ''; position: absolute; inset: 3.5px; border-radius: 50%;
       border: 1px solid rgba(255,255,255,0.16); pointer-events: none;
     }
-    .tbtn svg { width: 64%; height: 64%; opacity: 0.92; pointer-events: none; filter: drop-shadow(0 1.5px 4px rgba(0,0,0,0.65)); }
+    .tbtn svg { width: 64%; height: 64%; opacity: 0.92; pointer-events: none; filter: drop-shadow(0 1.5px 4px rgba(0,0,0,0.65)); transition: opacity 0.14s ease, filter 0.14s ease; }
     .tbtn:active, .tbtn.pressed { transform: scale(0.91); border-color: #ffffff; background: rgba(255,255,255,0.28); }
-    .tbtn.on-cd { opacity: 0.38; border-color: rgba(255,255,255,0.16); }
+    /* Mobile Cooldown State: fade button border/fill & desaturate icon, while keeping center countdown number crisp 100% opaque white! */
+    .tbtn.on-cd {
+      border-color: rgba(255, 255, 255, 0.18) !important;
+      background: radial-gradient(circle at 50% 50%, rgba(16, 20, 28, 0.42) 0%, rgba(8, 10, 14, 0.56) 100%) !important;
+      box-shadow: inset 0 1px 2px rgba(255,255,255,0.06), 0 2px 8px rgba(0,0,0,0.28) !important;
+    }
+    .tbtn.on-cd svg { opacity: 0.22; filter: grayscale(0.90) brightness(0.75); }
     .tbtn .cd-num {
       position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
-      font-size: 14px; font-weight: 700; color: #ffffff; text-shadow: 0 1px 6px #000;
-      background: rgba(8,10,14,0.42); border-radius: 50%; pointer-events: none;
+      font-size: 16px; font-weight: 800; color: #ffffff; letter-spacing: 0.01em;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 1px 6px rgba(0,0,0,0.98), 0 0 10px rgba(0,0,0,0.88);
+      border-radius: 50%; pointer-events: none; z-index: 2;
     }
+    #tbtnBite .cd-num, #tbtnBreath .cd-num { font-size: 19px; }
     .tbtn.on-cd .cd-num { display: flex; }
 
     /* Ergonomic Layout: Equal-Sized Bite & Breath Side-by-Side at Bottom, 4 Skills Arcing Above (F-Form in Translucent Red!) */
@@ -1549,16 +1558,16 @@
     </div>
   </div>
 
-  <script type="module" src="./glb-loader.js?v=20261205-34"></script>
-  <script src="./title-asset.js?v=20261205-34"></script>
-  <script src="./title-screen.js?v=20261205-34"></script>
-  <script src="./godzilla-model.js?v=20261205-34"></script>
-  <script src="./ghidorah-model.js?v=20261205-34"></script>
-  <script src="./mothra-larva-model.js?v=20261205-34"></script>
-  <script src="./mothra-imago-model.js?v=20261205-34"></script>
-  <script src="./ginza-1949-env.js?v=20261205-34"></script>
-  <script src="./arena-maps.js?v=20261205-34"></script>
-  <script src="./battle-arena.js?v=20261205-34"></script>
+  <script type="module" src="./glb-loader.js?v=20261205-36"></script>
+  <script src="./title-asset.js?v=20261205-36"></script>
+  <script src="./title-screen.js?v=20261205-36"></script>
+  <script src="./godzilla-model.js?v=20261205-36"></script>
+  <script src="./ghidorah-model.js?v=20261205-36"></script>
+  <script src="./mothra-larva-model.js?v=20261205-36"></script>
+  <script src="./mothra-imago-model.js?v=20261205-36"></script>
+  <script src="./ginza-1949-env.js?v=20261205-36"></script>
+  <script src="./arena-maps.js?v=20261205-36"></script>
+  <script src="./battle-arena.js?v=20261205-36"></script>
   <script>
     (function () {
       const titleScreen = document.getElementById('titleScreen');
@@ -1807,9 +1816,9 @@
           tag: '宇宙三頭黃金龍 ｜ HP 1100 ｜ 空戰壓制＆無敵側閃',
           portrait: './portraits/ghidorah.png',
           skills: [
-            { key: '左鍵', title: '三頭蛇撲', desc: '高機動力三首連咬突進，壓迫感十足' },
+            { key: '左鍵', title: '三頭蛇撲', desc: '三首連咬突進（收翼趴地時攻速 +15%、終結咬附帶短霸體）' },
             { key: '右鍵', title: '三道引力射線', desc: '36m 遠距三道金色閃電光束集中掃射（支援高打低）' },
-            { key: 'E 技', title: '無敵高速側閃', desc: '全程無敵瞬移閃避所有光線與重擊' },
+            { key: 'E 技', title: '高速側閃', desc: '前段絕對無敵閃避所有攻擊，尾段煞車附帶 -45% 減傷' },
             { key: 'Q 技', title: '藍色引力場', desc: '將敵人浮空牽引壓制並重摔造成持續傷害' },
             { key: 'Space', title: '展翅飛行 / 伏地疾撲', desc: '展翅時拍翼升空滑翔；收翼趴地時高速四足前撲突進' }
           ]
@@ -1820,17 +1829,17 @@
           jpSub: 'MOTHRA LEO // モスラ・レオ',
           enSub: 'MOTHRA LEO // 高機動空戰聖獸',
           seal: '綠之守護神',
-          hp: 550,
-          badgeText: 'HP 550',
+          hp: 600,
+          badgeText: 'HP 600',
           statLabels: ['耐久', '破壞', '機動', '控場'],
-          statVals: ['550', '90', '100', '84'],
-          statPcts: [52, 90, 100, 84],
-          stats: { hpPct: 52, atk: 90, mob: 100, ctrl: 84 },
-          tag: '高機動空戰聖獸 ｜ HP 550 ｜ 鱗粉反彈＆必殺爆裂',
+          statVals: ['600', '90', '100', '84'],
+          statPcts: [56, 90, 100, 84],
+          stats: { hpPct: 56, atk: 90, mob: 100, ctrl: 84 },
+          tag: '高機動空戰聖獸 ｜ HP 600 ｜ 鱗粉反彈＆必殺爆裂',
           portrait: './portraits/leo.png',
           skills: [
             { key: '左鍵', title: '超越突擊', desc: '馬赫衝擊錐高速翼斬突進，空中可連段追擊' },
-            { key: '右鍵', title: '十字熱光線', desc: '中近距 16.5m 單發三點七彩雷射高頻射擊' },
+            { key: '右鍵', title: '十字熱光線', desc: '中距 18.5m 單發三點七彩雷射高頻射擊' },
             { key: 'E 技', title: '反光鱗粉鏡壁', desc: '周身翡翠鱗粉減傷 70%，成功格擋光線即時折射反擊' },
             { key: 'Q 技', title: '蜃樓幻影蛾群', desc: '召喚海量金色微蛾衝擊干擾視野並持續削血控場' },
             { key: 'F 必殺', title: '閃耀強襲爆裂', desc: '集滿必殺能量召喚天降太陽神光大十字毀滅打擊！' }
@@ -1852,10 +1861,10 @@
           portrait: './portraits/mothra.png',
           skills: [
             { key: '左鍵', title: '猛力衝撞', desc: '貼地高速衝撞，靈活打斷大型怪獸蓄力節奏' },
-            { key: '右鍵', title: '連發白絲噴射', desc: '長按連發疊加受困值，滿 100% 以 3D 白絲繭封鎖敵人 3–5 秒' },
+            { key: '右鍵', title: '連發白絲噴射', desc: '長按連發疊加受困值並拚機率即時觸發 3 秒白絲繭封鎖' },
             { key: 'E 技', title: '白絲防禦護甲', desc: '全身包覆白絲條紋，10 秒內防禦力大幅提升 +30%' },
             { key: 'Q 技', title: '懸鏈蜘蛛網彈', desc: '遠距射出 12 輻巨網，命中降低敵人 50% 移速長達 5 秒' },
-            { key: 'F 必殺', title: '聖蛾降臨援護', desc: '集滿必殺能量召喚摩斯拉成蟲助戰（HP 200／持續 20 秒，被擊倒提早消失）' }
+            { key: 'F 必殺', title: '聖蛾降臨援護', desc: '集滿必殺能量召喚摩斯拉成蟲助戰（HP 240／持續 20 秒）' }
           ]
         }
       };
@@ -1981,11 +1990,16 @@
         setBtnIcon(tbtnForm, isMl ? SVG_ICONS.mlSummon : (isGz ? SVG_ICONS.gzForm : SVG_ICONS.kgForm));
       };
 
-      const setCooldownVisual = (el, cdSec) => {
-        const onCd = cdSec > 0.08;
+      const setCooldownVisual = (el, cdSec, customText) => {
+        const hasCustom = (typeof customText === 'string' && customText.length > 0);
+        const onCd = hasCustom || cdSec > 0.08;
         el.classList.toggle('on-cd', onCd);
         const span = el.querySelector('.cd-num');
-        if (span) span.textContent = onCd ? (cdSec >= 10 ? Math.ceil(cdSec) : cdSec.toFixed(1)) : '';
+        if (span) {
+          span.textContent = hasCustom
+            ? customText
+            : (onCd ? (cdSec >= 1.0 ? String(Math.ceil(cdSec)) : cdSec.toFixed(1)) : '');
+        }
       };
 
       const shouldShowTouchHUD = (st) => {
@@ -2195,10 +2209,12 @@
             }
             if (mShowWalk) mShowWalk.classList.toggle('active', st.showcase.demoWalk);
             if (mShowRot) mShowRot.classList.toggle('active', st.showcase.autoRotate);
+            setCooldownVisual(tbtnBite, 0);
             setCooldownVisual(tbtnSkillE, 0);
             setCooldownVisual(tbtnSkillQ, 0);
             setCooldownVisual(tbtnBreath, 0);
             setCooldownVisual(tbtnJump, 0);
+            setCooldownVisual(tbtnForm, 0);
             tbtnForm.classList.toggle('active-form', isLeo ? true : (isMl ? !!(st.allyImago && st.allyImago.active) : (isGz ? !!gz.anim.overheatMode : !!kg.anim.wingsSpread)));
             return;
           }
@@ -2262,7 +2278,8 @@
               const eTxt = a.guard.active ? '格擋中!' : (a.guard.cooldownLeft > 0.05 ? `${a.guard.cooldownLeft.toFixed(1)}s` : '就緒');
               const qTxt = a.tailWhip.active ? '甩尾中' : (a.tailWhip.cooldownLeft > 0.05 ? `${a.tailWhip.cooldownLeft.toFixed(1)}s` : '就緒');
               const dTxt = (a.dash && a.dash.cooldownLeft > 0.05) ? `${a.dash.cooldownLeft.toFixed(1)}s` : '就緒';
-              skillEl.textContent = `E格擋:${eTxt} · Q甩尾:${qTxt} · 突進:${dTxt}`;
+              const fPart = (a.overheatCooldownLeft > 0.05) ? ` · F切換:${a.overheatCooldownLeft.toFixed(1)}s` : '';
+              skillEl.textContent = `E格擋:${eTxt} · Q甩尾:${qTxt} · 突進:${dTxt}${fPart}`;
               skillEl.style.color = '#9ed9ff';
             } else if (sp === 'ghidorah') {
               const eTxt = a.evade.active ? '無敵閃避!' : (a.evade.cooldownLeft > 0.05 ? `${a.evade.cooldownLeft.toFixed(1)}s` : '就緒');
@@ -2490,19 +2507,34 @@
             const myAnim = st.fighters[role].anim;
             syncTouchIcons(role, role === 'ghidorah' ? !!myAnim.wingsSpread : true);
             tbtnLock.classList.toggle('lock-active', !!st.softLockOn);
+            const mCd = isLeo ? (myAnim.excelDash ? myAnim.excelDash.cooldownLeft : 0) : (isMl ? (myAnim.ram ? myAnim.ram.cooldownLeft : 0) : (myAnim.bite ? myAnim.bite.cooldownLeft : 0));
             const eCd = isLeo ? (myAnim.mirror ? myAnim.mirror.cooldownLeft : 0) : (isMl ? (myAnim.silkArmor ? myAnim.silkArmor.cooldownLeft : 0) : (isGz ? (myAnim.guard ? myAnim.guard.cooldownLeft : 0) : (myAnim.evade ? myAnim.evade.cooldownLeft : 0)));
             const qCd = isLeo ? (myAnim.mirage ? myAnim.mirage.cooldownLeft : 0) : (isMl ? (myAnim.webShot ? myAnim.webShot.cooldownLeft : 0) : (isGz ? (myAnim.tailWhip ? myAnim.tailWhip.cooldownLeft : 0) : (myAnim.gravWave ? myAnim.gravWave.cooldownLeft : 0)));
             const bCd = isLeo ? (myAnim.crossLaser ? myAnim.crossLaser.cooldownLeft : 0) : (isMl ? (myAnim.silk ? myAnim.silk.cooldownLeft : 0) : (isGz ? (myAnim.breath ? myAnim.breath.cooldownLeft : 0) : (myAnim.beam ? myAnim.beam.cooldownLeft : 0)));
-            const jCd = isGz ? (myAnim.dash ? myAnim.dash.cooldownLeft : 0) : (role === 'ghidorah' && !myAnim.wingsSpread && myAnim.pounceDash ? myAnim.pounceDash.cooldownLeft : 0);
+            const jCd = isGz ? (myAnim.dash ? myAnim.dash.cooldownLeft : 0) : (role === 'ghidorah' && !myAnim.wingsSpread && myAnim.pounceDash ? myAnim.pounceDash.cooldownLeft : (isMl && myAnim.jump ? myAnim.jump.cooldownLeft : 0));
+            const fCd = isGz ? (myAnim.overheatCooldownLeft || 0) : 0;
+            let fCustom = '';
+            if (isLeo && myAnim.shineStrike && myAnim.shineStrike.ultEnergy < 100 && !myAnim.shineStrike.active) {
+              fCustom = `${Math.floor(myAnim.shineStrike.ultEnergy)}%`;
+            } else if (isMl && myAnim.summonUlt) {
+              const allyMine = !!(st.allyImago && st.allyImago.active && st.allyImago.ownerRole === role);
+              if (allyMine) {
+                fCustom = `${Math.max(1, Math.ceil(st.allyImago.duration - st.allyImago.timer))}s`;
+              } else if (myAnim.summonUlt.ultEnergy < 100) {
+                fCustom = `${Math.floor(myAnim.summonUlt.ultEnergy)}%`;
+              }
+            }
+            setCooldownVisual(tbtnBite, mCd);
             setCooldownVisual(tbtnSkillE, eCd);
             setCooldownVisual(tbtnSkillQ, qCd);
             setCooldownVisual(tbtnBreath, bCd);
             setCooldownVisual(tbtnJump, jCd);
+            setCooldownVisual(tbtnForm, fCd, fCustom);
             const formActive = isLeo
               ? (myAnim.shineStrike && myAnim.shineStrike.ultEnergy >= 100)
               : (isMl
                 ? ((myAnim.summonUlt && myAnim.summonUlt.ultEnergy >= 100) || !!(st.allyImago && st.allyImago.active && st.allyImago.ownerRole === role))
-                : (isGz ? !!myAnim.overheatMode : !!myAnim.wingsSpread));
+                : (isGz ? (!!myAnim.overheatMode && fCd <= 0.08) : !!myAnim.wingsSpread));
             tbtnForm.classList.toggle('active-form', formActive);
           }
         }

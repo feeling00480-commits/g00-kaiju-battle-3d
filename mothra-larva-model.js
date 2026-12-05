@@ -985,7 +985,7 @@
         let vx = 0, vz = 0;
         const canSteer = !this.ram.active && !this.silkArmor.active && this.jump.state !== 'coil';
         if (canSteer && (Math.abs(inp.worldMoveX || 0) > 0.04 || Math.abs(inp.worldMoveZ || 0) > 0.04)) {
-          const speed = (this.silk.state === 'firing' ? 2.4 : 6.4) * wadeMult;
+          const speed = (this.silk.state === 'firing' ? 2.4 : 5.8) * wadeMult;
           vx = inp.worldMoveX * speed;
           vz = inp.worldMoveZ * speed;
           moveAmt = Math.min(1, Math.hypot(inp.worldMoveX, inp.worldMoveZ));
@@ -996,7 +996,7 @@
           }
         } else if (canSteer && (Math.abs(inp.forward || 0) > 0.04 || Math.abs(inp.turn || 0) > 0.04)) {
           this.yaw += (inp.turn || 0) * 2.8 * dt;
-          const speed = (this.silk.state === 'firing' ? 2.4 : 6.2) * wadeMult * (inp.forward || 0);
+          const speed = (this.silk.state === 'firing' ? 2.4 : 5.6) * wadeMult * (inp.forward || 0);
           vx = Math.sin(this.yaw) * speed;
           vz = Math.cos(this.yaw) * speed;
           moveAmt = Math.min(1, Math.abs(inp.forward || 0));

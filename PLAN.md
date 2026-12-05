@@ -8,9 +8,9 @@
 
 ## 1. 目前版本與線上狀態
 
-- **目前線上版本**：`v20261205-34`（已驗證並推送至 GitHub Pages）
+- **目前線上版本**：`v20261205-36`（已驗證並推送至 GitHub Pages）
 - **GitHub Repo**：`feeling00480-commits/g00-kaiju-battle-3d`（`main` 分支）
-- **線上測試網址**：https://feeling00480-commits.github.io/g00-kaiju-battle-3d/?v=20261205-34
+- **線上測試網址**：https://feeling00480-commits.github.io/g00-kaiju-battle-3d/?v=20261205-36
 - **最後更新日期**：`2026-12-05`
 - **目前驗證狀態**：
   - PC 端：Headless Chrome WebGL2 驗證 3 張啟用地圖（1949 銀座／晴空山林／大阪古城）＋真實 360° 實拍 HDRI 與多材質貼圖 `osaka-jo.glb` 0 JS / 0 WebGL 錯誤。
