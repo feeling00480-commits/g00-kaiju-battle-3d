@@ -10,6 +10,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <link rel="manifest" href="./manifest.json?v=20261204-11" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Yuji+Boku&display=swap" rel="stylesheet" />
   <title>G -0.0 ｜ 1949 焦土銀座與東京灣 怪獸大決戰</title>
   <script type="importmap">
     {
@@ -507,19 +510,63 @@
       #landscapeGate { display: flex; }
     }
 
-    /* ==================== Fighting-Game Arcade Select, 4-Stage Ladder & Champion Overlay ==================== */
+    /* ==================== Fighting-Game Arcade Radial Wheel Select, 4-Stage Ladder & Champion Overlay ==================== */
     #arcadeOverlay {
       position: fixed; inset: 0; z-index: 60;
       display: none; align-items: center; justify-content: center;
-      background: radial-gradient(ellipse at center, rgba(16, 22, 32, 0.92), rgba(6, 8, 12, 0.97));
-      backdrop-filter: blur(8px);
-      padding: 18px;
+      background: radial-gradient(ellipse at 32% 50%, rgba(18, 26, 40, 0.94), rgba(4, 6, 10, 0.985) 75%);
+      backdrop-filter: blur(10px);
+      padding: 16px;
       pointer-events: auto;
+      overflow: hidden;
     }
     #arcadeOverlay.open, #arcadeOverlay.visible { display: flex; }
+
+    /* Dynamic Kaiju Theme Tokens on Radial Character Select */
+    #arcadeSelectView {
+      --k-accent: #38d9ff;
+      --k-accent-2: #0284c7;
+      --k-glow: rgba(56, 217, 255, 0.55);
+      --k-bg-wash: rgba(14, 165, 233, 0.16);
+      position: relative;
+      width: min(1160px, 97vw);
+      height: min(690px, 93vh);
+      max-height: 94vh;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 28% 50%, var(--k-bg-wash), transparent 58%),
+        linear-gradient(125deg, rgba(10, 13, 19, 0.97) 0%, rgba(7, 9, 14, 0.98) 60%, rgba(14, 18, 26, 0.96) 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      border-radius: 16px;
+      padding: 18px 26px 20px;
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.88), inset 0 0 60px var(--k-bg-wash);
+      display: flex; flex-direction: column; gap: 12px;
+      transition: box-shadow 0.45s ease, background 0.45s ease;
+    }
+    #arcadeSelectView[data-theme="godzilla"] {
+      --k-accent: #4be1ff; --k-accent-2: #0ea5e9; --k-glow: rgba(75, 225, 255, 0.62); --k-bg-wash: rgba(14, 165, 233, 0.18);
+    }
+    #arcadeSelectView[data-theme="ghidorah"] {
+      --k-accent: #ffd447; --k-accent-2: #ea8c00; --k-glow: rgba(255, 212, 71, 0.62); --k-bg-wash: rgba(245, 158, 11, 0.18);
+    }
+    #arcadeSelectView[data-theme="leo"] {
+      --k-accent: #52f09a; --k-accent-2: #eab308; --k-glow: rgba(82, 240, 154, 0.58); --k-bg-wash: rgba(34, 197, 94, 0.17);
+    }
+    #arcadeSelectView[data-theme="mothra"] {
+      --k-accent: #ff9f43; --k-accent-2: #38bdf8; --k-glow: rgba(255, 159, 67, 0.58); --k-bg-wash: rgba(234, 88, 12, 0.16);
+    }
+
+    /* Subtle Diagonal Fighting-Game Speed-Lines Backdrop */
+    #arcadeSelectView::before {
+      content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+      background:
+        repeating-linear-gradient(-24deg, rgba(255,255,255,0.018) 0px, rgba(255,255,255,0.018) 2px, transparent 2px, transparent 26px),
+        radial-gradient(circle at 43% 52%, transparent 24%, rgba(0, 0, 0, 0.55) 85%);
+    }
+
     .arcade-panel {
       width: min(940px, 96vw); max-height: 92vh; overflow-y: auto;
-      background: rgba(14, 18, 26, 0.92);
+      background: rgba(14, 18, 26, 0.94);
       border: 1px solid rgba(255, 220, 130, 0.34);
       border-radius: 14px;
       padding: 20px 24px;
@@ -527,58 +574,342 @@
       display: flex; flex-direction: column; gap: 14px;
     }
     .arcade-hdr {
+      position: relative; z-index: 4;
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.14); padding-bottom: 10px;
+      flex-shrink: 0;
     }
     .arcade-title {
-      font-size: 22px; font-weight: 800; letter-spacing: 0.16em;
-      color: #ffe38b; text-shadow: 0 2px 14px rgba(255, 190, 60, 0.45);
+      font-family: "Yuji Boku", "Noto Serif TC", "DFKai-SB", "BiauKai", serif;
+      font-size: 28px; font-weight: 900; letter-spacing: 0.18em;
+      color: #ffffff;
+      text-shadow: 0 3px 16px rgba(0, 0, 0, 0.95), 0 0 20px var(--k-glow, rgba(255, 190, 60, 0.5));
     }
-    .arcade-sub { font-size: 12px; color: rgba(226, 232, 240, 0.76); letter-spacing: 0.08em; }
-    .arcade-select-grid {
-      display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; align-items: stretch;
+    .arcade-sub { font-size: 13px; color: rgba(226, 232, 240, 0.78); letter-spacing: 0.08em; margin-top: 2px; }
+
+    /* Fighting-Game Split Stage: Left Radial Disc Wheel + Right Skill Intel Panel */
+    .wheel-stage {
+      position: relative; z-index: 2; flex: 1; min-height: 0;
+      display: grid; grid-template-columns: 1.08fr 1fr; gap: 22px; align-items: center;
     }
-    .roster-grid {
-      display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
+
+    /* Left Radial Disc Viewport */
+    .wheel-viewport {
+      position: relative; width: 100%; height: 100%; min-height: 440px;
+      display: flex; align-items: center; justify-content: flex-start;
+      overflow: visible;
+      touch-action: pan-x;
     }
-    .roster-card {
-      position: relative; cursor: pointer;
-      background: rgba(22, 28, 38, 0.85);
-      border: 2px solid rgba(255, 255, 255, 0.16);
-      border-radius: 10px; overflow: hidden;
-      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
-      display: flex; flex-direction: column;
+
+    /* Giant Circular Metallic Disc Ring & Radiating Spokes (matches hand-drawn sketch!) */
+    .wheel-disc-bg {
+      position: absolute;
+      right: -130px; top: 50%; transform: translateY(-50%);
+      width: 540px; height: 540px; border-radius: 50%;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at center,
+          rgba(6, 9, 14, 0.96) 0%,
+          rgba(12, 16, 24, 0.88) 23%,
+          rgba(255, 255, 255, 0.04) 24%,
+          rgba(16, 22, 32, 0.65) 58%,
+          rgba(8, 12, 18, 0.25) 76%,
+          transparent 78%);
+      border: 1.5px solid rgba(255, 255, 255, 0.10);
+      box-shadow: inset 0 0 55px var(--k-bg-wash), 0 0 40px rgba(0, 0, 0, 0.65);
     }
-    .roster-card:hover { transform: translateY(-2px); border-color: rgba(255, 226, 138, 0.65); }
-    .roster-card.selected {
-      border-color: #ffe27a;
-      box-shadow: 0 0 0 2px rgba(255, 220, 100, 0.35), 0 10px 26px rgba(255, 185, 55, 0.25);
-      transform: scale(1.02);
+    .wheel-disc-spokes {
+      position: absolute; inset: 0; border-radius: 50%;
+      background:
+        conic-gradient(from -10deg,
+          transparent 0deg, transparent 25deg, rgba(255,255,255,0.12) 26deg, transparent 27.2deg,
+          transparent 63deg, rgba(255,255,255,0.12) 64deg, transparent 65.2deg,
+          transparent 115deg, rgba(255,255,255,0.12) 116deg, transparent 117.2deg,
+          transparent 158deg, rgba(255,255,255,0.15) 159deg, transparent 160.2deg,
+          transparent 200deg, rgba(255,255,255,0.15) 201deg, transparent 202.2deg,
+          transparent 244deg, rgba(255,255,255,0.12) 245deg, transparent 246.2deg,
+          transparent 295deg, rgba(255,255,255,0.12) 296deg, transparent 297.2deg,
+          transparent 360deg);
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .roster-card img {
-      width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: center 26%;
-      display: block; background: #1e232c;
+    .wheel-disc-outer-arc {
+      position: absolute; inset: 14px; border-radius: 50%;
+      border: 1px dashed rgba(255, 255, 255, 0.16);
+      animation: wheelSlowSpin 48s linear infinite;
     }
-    .roster-card-meta {
-      padding: 8px 10px; display: flex; justify-content: space-between; align-items: center;
-      background: linear-gradient(180deg, rgba(16, 20, 28, 0.85), rgba(10, 13, 18, 0.96));
+    @keyframes wheelSlowSpin {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
     }
-    .roster-name { font-size: 14px; font-weight: 700; color: #ffffff; letter-spacing: 0.08em; }
-    .roster-hp { font-size: 11px; font-weight: 700; color: #8ef5b8; }
-    .roster-detail {
-      background: rgba(18, 24, 34, 0.86);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 10px; padding: 14px 16px;
-      display: flex; flex-direction: column; gap: 10px;
+
+    /* Central Glowing Disc Hub Emblem (center circle from sketch — cleanly framed between wheel & intel panel!) */
+    .wheel-hub {
+      position: absolute;
+      right: 82px; top: 50%; transform: translate(50%, -50%);
+      width: 112px; height: 112px; border-radius: 50%;
+      z-index: 15; pointer-events: none;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 38% 35%, #1d2432, #070a10 72%);
+      border: 2.5px solid var(--k-accent);
+      box-shadow: 0 0 28px var(--k-glow), inset 0 0 22px var(--k-bg-wash), 0 0 0 7px rgba(8, 11, 16, 0.90), 0 0 0 8.5px rgba(255,255,255,0.18);
+      transition: border-color 0.35s ease, box-shadow 0.35s ease;
     }
-    .detail-top { display: flex; gap: 12px; align-items: center; }
+    .wheel-hub-logo {
+      font-family: "Yuji Boku", "Noto Serif TC", "DFKai-SB", serif;
+      font-size: 23px; font-weight: 900; letter-spacing: 0.04em;
+      color: #ffffff; line-height: 1.05;
+      text-shadow: 0 0 14px var(--k-glow), 0 2px 6px #000;
+    }
+    .wheel-hub-sub {
+      font-size: 9.5px; font-weight: 800; letter-spacing: 0.22em;
+      color: var(--k-accent); margin-top: 3px; text-transform: uppercase;
+    }
+
+    /* Vertical Wheel Controls (Up / Down Arrows) */
+    .wheel-nav-btn {
+      position: absolute; left: 170px; z-index: 16;
+      width: 46px; height: 28px; border-radius: 999px;
+      background: rgba(10, 14, 22, 0.82);
+      border: 1.5px solid rgba(255, 255, 255, 0.30);
+      color: #ffffff; font-size: 14px; font-weight: 900;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.7);
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+    .wheel-nav-btn:hover {
+      border-color: var(--k-accent); background: rgba(255, 255, 255, 0.16);
+      transform: scale(1.12);
+    }
+    .wheel-nav-btn.up { top: 6px; }
+    .wheel-nav-btn.down { bottom: 6px; }
+
+    /* Rotating Radial Fighter Cards */
+    .wheel-cards {
+      position: absolute; inset: 0; pointer-events: none;
+    }
+    .wheel-card {
+      position: absolute;
+      left: 12px; top: 50%;
+      width: 326px; height: 182px;
+      margin-top: -91px;
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+      pointer-events: auto;
+      background: #0d1118;
+      border: 2px solid rgba(255, 255, 255, 0.20);
+      transform-origin: center center;
+      transition:
+        transform 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+        filter 0.42s ease,
+        opacity 0.42s ease,
+        border-color 0.35s ease,
+        box-shadow 0.35s ease;
+      will-change: transform, filter, opacity;
+      clip-path: polygon(0 0, 96% 0, 100% 14%, 100% 100%, 4% 100%, 0 86%);
+    }
+    .wheel-card img {
+      width: 100%; height: 100%; object-fit: cover; object-position: center 22%;
+      display: block;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    /* Dark Ink Vignette Over Portrait so White Calligraphy Name Pops with Maximum Impact! */
+    .wheel-card::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      background:
+        linear-gradient(180deg, rgba(0,0,0,0.06) 0%, rgba(0,0,0,0.18) 46%, rgba(4,6,10,0.88) 100%),
+        linear-gradient(90deg, rgba(4,6,10,0.72) 0%, transparent 62%);
+    }
+
+    /* Slot Positions along Circular Arc */
+    .wheel-card[data-slot="0"] {
+      transform: translate3d(0px, 0px, 0) rotate(0deg) scale(1.09);
+      filter: grayscale(0%) brightness(1.06) contrast(1.06);
+      opacity: 1; z-index: 14;
+      border: 2.5px solid var(--k-accent);
+      box-shadow:
+        0 0 0 2px rgba(255, 255, 255, 0.85),
+        0 0 36px var(--k-glow),
+        0 20px 50px rgba(0, 0, 0, 0.88);
+    }
+    .wheel-card[data-slot="0"] img { transform: scale(1.06); }
+    .wheel-card[data-slot="-1"] {
+      transform: translate3d(52px, -162px, 0) rotate(13deg) scale(0.79);
+      filter: grayscale(100%) brightness(0.46) contrast(1.28);
+      opacity: 0.78; z-index: 6;
+      border-color: rgba(255, 255, 255, 0.22);
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.75);
+    }
+    .wheel-card[data-slot="-1"]:hover {
+      filter: grayscale(70%) brightness(0.70) contrast(1.18);
+      opacity: 0.94;
+    }
+    .wheel-card[data-slot="1"] {
+      transform: translate3d(52px, 162px, 0) rotate(-13deg) scale(0.79);
+      filter: grayscale(100%) brightness(0.46) contrast(1.28);
+      opacity: 0.78; z-index: 6;
+      border-color: rgba(255, 255, 255, 0.22);
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.75);
+    }
+    .wheel-card[data-slot="1"]:hover {
+      filter: grayscale(70%) brightness(0.70) contrast(1.18);
+      opacity: 0.94;
+    }
+    .wheel-card[data-slot="2"] {
+      transform: translate3d(118px, -250px, 0) rotate(26deg) scale(0.56);
+      filter: grayscale(100%) brightness(0.28) contrast(1.3);
+      opacity: 0.22; z-index: 2;
+      pointer-events: none;
+    }
+    .wheel-card[data-slot="-2"] {
+      transform: translate3d(118px, 250px, 0) rotate(-26deg) scale(0.56);
+      filter: grayscale(100%) brightness(0.28) contrast(1.3);
+      opacity: 0.22; z-index: 2;
+      pointer-events: none;
+    }
+
+    /* Corner Fighting-Game Target Brackets on Active Card */
+    .wheel-card-frame {
+      position: absolute; inset: 7px; z-index: 4; pointer-events: none;
+      opacity: 0; transition: opacity 0.3s ease;
+    }
+    .wheel-card[data-slot="0"] .wheel-card-frame { opacity: 1; }
+    .wheel-card-frame::before, .wheel-card-frame::after {
+      content: ''; position: absolute; width: 18px; height: 18px;
+      border-color: #ffffff; border-style: solid;
+      filter: drop-shadow(0 0 6px var(--k-accent));
+    }
+    .wheel-card-frame::before { top: 0; left: 0; border-width: 3px 0 0 3px; }
+    .wheel-card-frame::after { bottom: 0; right: 0; border-width: 0 3px 3px 0; }
+
+    /* Dramatic White Brush Calligraphy Monster Name Overlaid Inside Portrait! */
+    .wheel-card-overlay {
+      position: absolute; left: 14px; right: 14px; bottom: 10px; z-index: 5;
+      display: flex; align-items: flex-end; justify-content: space-between; gap: 8px;
+      pointer-events: none;
+    }
+    .wheel-brush-name {
+      font-family: "Yuji Boku", "DFKai-SB", "BiauKai", "標楷體", "Noto Serif TC", serif;
+      font-size: 35px; font-weight: 900; line-height: 1.02;
+      letter-spacing: 0.08em;
+      color: #ffffff;
+      text-shadow:
+        -2px -2px 0 rgba(0, 0, 0, 0.92),
+         2px -2px 0 rgba(0, 0, 0, 0.92),
+        -2px  2px 0 rgba(0, 0, 0, 0.92),
+         2px  2px 0 rgba(0, 0, 0, 0.92),
+         0px  5px 16px rgba(0, 0, 0, 0.98),
+         0px  0px 22px var(--k-glow);
+      transform: skewX(-5deg);
+    }
+    .wheel-card:not([data-slot="0"]) .wheel-brush-name {
+      font-size: 27px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+    }
+    .wheel-jp-sub {
+      font-size: 10.5px; font-weight: 800; letter-spacing: 0.22em;
+      color: rgba(255, 255, 255, 0.82); text-transform: uppercase;
+      margin-bottom: 2px;
+      text-shadow: 0 2px 6px #000;
+    }
+    .wheel-hp-pill {
+      padding: 3px 9px; border-radius: 4px;
+      background: rgba(6, 10, 16, 0.84);
+      border: 1px solid var(--k-accent);
+      color: #ffffff; font-size: 12px; font-weight: 800; letter-spacing: 0.08em;
+      box-shadow: 0 0 12px var(--k-glow);
+      white-space: nowrap;
+    }
+    .wheel-card:not([data-slot="0"]) .wheel-hp-pill {
+      border-color: rgba(255, 255, 255, 0.35); box-shadow: none; opacity: 0.8;
+    }
+
+    /* Right Panel: High-Impact Fighting-Game Skill & Power Intel */
+    .wheel-intel {
+      position: relative; z-index: 4;
+      background: linear-gradient(160deg, rgba(14, 19, 28, 0.90), rgba(8, 11, 17, 0.94));
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-left: 3.5px solid var(--k-accent);
+      border-radius: 12px;
+      padding: 18px 20px;
+      display: flex; flex-direction: column; gap: 12px;
+      height: 100%; max-height: 550px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), inset 0 0 32px var(--k-bg-wash);
+      transition: border-color 0.35s ease, box-shadow 0.35s ease;
+    }
+    .intel-head {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12); padding-bottom: 10px;
+    }
+    .intel-brush-title {
+      font-family: "Yuji Boku", "DFKai-SB", "BiauKai", "標楷體", "Noto Serif TC", serif;
+      font-size: 38px; font-weight: 900; line-height: 1.05;
+      letter-spacing: 0.10em; color: #ffffff;
+      text-shadow: 0 4px 18px rgba(0, 0, 0, 0.95), 0 0 24px var(--k-glow);
+      transform: skewX(-4deg);
+    }
+    .intel-en-sub {
+      font-size: 12px; font-weight: 800; letter-spacing: 0.22em;
+      color: var(--k-accent); text-transform: uppercase; margin-top: 4px;
+    }
+    .intel-seal {
+      padding: 5px 10px; border-radius: 4px;
+      border: 1.5px solid #ef4444;
+      background: rgba(185, 28, 28, 0.22);
+      color: #fecaca;
+      font-family: "Yuji Boku", "Noto Serif TC", serif;
+      font-size: 14px; font-weight: 900; letter-spacing: 0.14em;
+      white-space: nowrap; flex-shrink: 0;
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.30);
+    }
+    .intel-stats {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+    }
+    .istat-box {
+      background: rgba(6, 9, 14, 0.65); border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 6px; padding: 6px 8px;
+    }
+    .istat-lbl { font-size: 11px; color: rgba(255, 255, 255, 0.68); display: flex; justify-content: space-between; margin-bottom: 4px; }
+    .istat-lbl b { color: #ffffff; }
+    .istat-bar { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+    .istat-fill {
+      height: 100%; border-radius: 3px;
+      background: linear-gradient(90deg, var(--k-accent-2), var(--k-accent));
+      box-shadow: 0 0 10px var(--k-glow);
+      transition: width 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .intel-skills {
+      display: flex; flex-direction: column; gap: 7px; flex: 1; overflow-y: auto;
+    }
+    .iskill-row {
+      display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start;
+      background: rgba(6, 10, 16, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-left: 3px solid var(--k-accent);
+      border-radius: 7px; padding: 8px 11px;
+    }
+    .iskill-key {
+      min-width: 50px; text-align: center;
+      padding: 3px 7px; border-radius: 4px;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid var(--k-accent);
+      color: var(--k-accent);
+      font-size: 11.5px; font-weight: 800; letter-spacing: 0.06em;
+      white-space: nowrap;
+    }
+    .iskill-body { font-size: 13px; line-height: 1.48; color: rgba(226, 234, 245, 0.90); }
+    .iskill-body b { color: #ffffff; font-size: 13.5px; }
+
+    .intel-footer {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    .wheel-hint-txt { font-size: 12px; color: rgba(203, 213, 225, 0.75); letter-spacing: 0.06em; white-space: nowrap; }
+
     .detail-portrait {
       width: 92px; height: 92px; border-radius: 10px; object-fit: cover;
       border: 2px solid rgba(255, 220, 120, 0.55); flex-shrink: 0; background: #1b2029;
-    }
-    .detail-skills {
-      font-size: 12px; line-height: 1.65; color: #dbe6f3;
-      background: rgba(8, 12, 18, 0.55); border-radius: 8px; padding: 10px 12px;
     }
     .ladder-row {
       display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
@@ -607,48 +938,88 @@
       letter-spacing: 0.08em; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
     }
     .stage-badge { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; color: #ffe27a; }
-    .stage-opp { font-size: 13px; font-weight: 700; color: #fff; }
-    .stage-map { font-size: 11px; color: #9be0ff; }
+    .stage-opp { font-size: 14px; font-weight: 700; color: #fff; }
+    .stage-map { font-size: 12px; color: #9be0ff; }
     .arcade-cta {
-      background: linear-gradient(90deg, #f59e0b, #fbbf24);
-      color: #121418; border: none; border-radius: 8px;
-      padding: 11px 22px; font-size: 15px; font-weight: 800; letter-spacing: 0.14em;
-      cursor: pointer; transition: transform 0.12s, filter 0.12s;
+      background: linear-gradient(100deg, var(--k-accent-2, #f59e0b), var(--k-accent, #fbbf24));
+      color: #090c12; border: none; border-radius: 7px;
+      padding: 12px 26px; font-size: 16px; font-weight: 900; letter-spacing: 0.16em;
+      cursor: pointer; transition: transform 0.14s, filter 0.14s, box-shadow 0.2s;
+      box-shadow: 0 0 24px var(--k-glow, rgba(251, 191, 36, 0.45));
+      clip-path: polygon(4% 0, 100% 0, 96% 100%, 0 100%);
+      white-space: nowrap;
     }
-    .arcade-cta:hover { transform: scale(1.03); filter: brightness(1.08); }
+    .arcade-cta:hover { transform: scale(1.04); filter: brightness(1.12); }
     .menu-link.arcade-gold {
       color: #ffe58a;
       text-shadow: 0 2px 14px rgba(255, 190, 60, 0.55);
     }
-    @media (max-width: 780px) {
-      .arcade-select-grid { grid-template-columns: 1fr; }
+    @media (max-width: 960px) {
+      #arcadeSelectView { height: auto; min-height: 86vh; overflow-y: auto; }
+      .wheel-stage { grid-template-columns: 1fr; gap: 14px; }
+      .wheel-viewport { min-height: 320px; }
+      .wheel-card { width: 280px; height: 152px; margin-top: -76px; }
+      .wheel-card[data-slot="-1"] { transform: translate3d(38px, -124px, 0) rotate(12deg) scale(0.76); }
+      .wheel-card[data-slot="1"]  { transform: translate3d(38px,  124px, 0) rotate(-12deg) scale(0.76); }
+      .wheel-hub { right: 56px; width: 92px; height: 92px; }
+      .wheel-disc-bg { width: 390px; height: 390px; right: -80px; }
       .ladder-row { grid-template-columns: repeat(2, 1fr); }
     }
-    /* Mobile Landscape Compact Arcade UI (fits 844x390 / 932x430 phones with zero clipping!) */
+    /* Mobile Landscape Compact Radial Wheel Arcade UI (fits 844x390 / 932x430 phones cleanly!) */
     @media (max-height: 500px) {
-      #arcadeOverlay { padding: 8px 12px; }
+      #arcadeOverlay { padding: 6px 10px; }
+      #arcadeSelectView {
+        width: 98vw; height: 95vh; padding: 8px 14px 10px; gap: 6px; overflow: hidden;
+      }
       .arcade-panel {
         width: min(920px, 96vw); max-height: 94vh; overflow-y: auto;
         padding: 10px 14px; gap: 8px;
       }
-      .arcade-title { font-size: 16px; letter-spacing: 0.12em; }
-      .arcade-sub { font-size: 10.5px; }
-      .arcade-select-grid { grid-template-columns: 1.05fr 0.95fr; gap: 10px; }
-      .roster-grid { gap: 7px; }
-      .roster-card img { aspect-ratio: 16 / 10; }
-      .roster-card-meta { padding: 4px 6px; }
-      .roster-name { font-size: 11.5px; }
-      .roster-hp { font-size: 10px; }
-      .roster-detail { padding: 9px 11px; gap: 6px; }
-      .detail-portrait { width: 52px; height: 52px; }
-      .detail-skills { font-size: 10.5px; line-height: 1.45; }
+      .arcade-hdr { padding-bottom: 4px; }
+      .arcade-title { font-size: 17px; letter-spacing: 0.12em; }
+      .arcade-sub { font-size: 10px; }
+      .wheel-stage { grid-template-columns: 0.90fr 1.10fr; gap: 10px; min-height: 0; height: 100%; align-items: stretch; }
+      .wheel-viewport { min-height: 0; height: 100%; }
+      .wheel-disc-bg { width: 290px; height: 290px; right: -86px; }
+      .wheel-hub { right: 56px; width: 64px; height: 64px; }
+      .wheel-hub-logo { font-size: 14px; }
+      .wheel-hub-sub { font-size: 7px; }
+      .wheel-nav-btn { left: 96px; width: 34px; height: 20px; font-size: 10px; }
+      .wheel-nav-btn.up { top: 2px; }
+      .wheel-nav-btn.down { bottom: 2px; }
+      .wheel-card { left: 4px; width: 214px; height: 106px; margin-top: -53px; }
+      .wheel-card[data-slot="0"] { transform: translate3d(0px, 0px, 0) scale(1.05); }
+      .wheel-card[data-slot="-1"] { transform: translate3d(32px, -84px, 0) rotate(11deg) scale(0.74); }
+      .wheel-card[data-slot="1"]  { transform: translate3d(32px,  84px, 0) rotate(-11deg) scale(0.74); }
+      .wheel-card[data-slot="2"]  { transform: translate3d(66px, -145px, 0) rotate(22deg) scale(0.5); opacity: 0; }
+      .wheel-card[data-slot="-2"] { transform: translate3d(66px,  145px, 0) rotate(-22deg) scale(0.5); opacity: 0; }
+      .wheel-brush-name { font-size: 21px; }
+      .wheel-card:not([data-slot="0"]) .wheel-brush-name { font-size: 16px; }
+      .wheel-jp-sub { font-size: 8px; }
+      .wheel-hp-pill { font-size: 9.5px; padding: 2px 5px; }
+      .wheel-intel { padding: 7px 10px; gap: 4px; height: 100%; max-height: 100%; min-height: 0; }
+      .intel-head { padding-bottom: 4px; }
+      .intel-brush-title { font-size: 20px; }
+      .intel-en-sub { font-size: 9px; margin-top: 1px; }
+      .intel-seal { font-size: 10.5px; padding: 2px 6px; }
+      .intel-stats { gap: 5px; }
+      .istat-box { padding: 3px 5px; }
+      .istat-lbl { font-size: 8.5px; margin-bottom: 2px; }
+      .istat-bar { height: 4px; }
+      .intel-skills { gap: 4px; min-height: 0; }
+      .iskill-row { padding: 3px 7px; gap: 6px; }
+      .iskill-key { min-width: 36px; font-size: 9px; padding: 1.5px 4px; }
+      .iskill-body { font-size: 9.8px; line-height: 1.28; }
+      .iskill-body b { font-size: 10.2px; }
+      .intel-footer { padding-top: 4px; justify-content: flex-end; }
+      .wheel-hint-txt { display: none; }
+      .arcade-cta { padding: 6px 14px; font-size: 12px; }
       .ladder-row { grid-template-columns: repeat(4, 1fr); gap: 8px; }
       .stage-card { padding: 5px; gap: 3px; }
       .stage-card img { aspect-ratio: 4 / 3; max-height: 108px; }
       .stage-badge { font-size: 10px; }
       .stage-opp { font-size: 11.5px; }
       .stage-map { font-size: 10px; }
-      .arcade-cta { padding: 7px 14px; font-size: 12.5px; }
       #champPortrait { width: 84px !important; height: 84px !important; }
     }
   </style>
@@ -713,45 +1084,107 @@
 
   <!-- ==================== Fighting-Game Arcade Select, 4-Stage Ladder & Champion Overlay ==================== -->
   <div id="arcadeOverlay">
-    <!-- View 1: Fighting-Game Portrait Character Select -->
-    <div id="arcadeSelectView" class="arcade-panel">
+    <!-- View 1: Dramatic Fighting-Game Radial Wheel Character Select -->
+    <div id="arcadeSelectView" data-theme="godzilla">
       <div class="arcade-hdr">
         <div>
-          <div class="arcade-title">★ 怪獸爭霸戰 — 選擇出擊怪獸</div>
-          <div class="arcade-sub">4 連戰淘汰階梯（含隨機異色鏡像對手）｜每勝一場僅回復 +50% 血量｜3 大戰場輪替決戰</div>
+          <div class="arcade-title">怪獸爭霸戰 — 選擇出擊怪獸</div>
+          <div class="arcade-sub">4 連戰淘汰階梯（含隨機異色鏡像對手）｜每勝一場回復 +50% 血量｜3 大戰場輪替決戰</div>
         </div>
         <button id="btnArcadeCancel" class="ghost-btn" type="button">返回主選單</button>
       </div>
-      <div class="arcade-select-grid">
-        <div class="roster-grid">
-          <div class="roster-card selected" data-role="godzilla">
-            <img src="./portraits/godzilla.png" alt="哥吉拉" />
-            <div class="roster-card-meta"><span class="roster-name">哥吉拉</span><span class="roster-hp">HP 1150</span></div>
+      <div class="wheel-stage">
+        <!-- Left: Rotating Circular Disc Fighter Wheel -->
+        <div id="arcadeWheelViewport" class="wheel-viewport">
+          <div class="wheel-disc-bg">
+            <div id="wheelSpokes" class="wheel-disc-spokes"></div>
+            <div class="wheel-disc-outer-arc"></div>
           </div>
-          <div class="roster-card" data-role="ghidorah">
-            <img src="./portraits/ghidorah.png" alt="王者基多拉" />
-            <div class="roster-card-meta"><span class="roster-name">王者基多拉</span><span class="roster-hp">HP 1100</span></div>
+          <div class="wheel-hub">
+            <div class="wheel-hub-logo">G -0.0</div>
+            <div class="wheel-hub-sub">SELECT</div>
           </div>
-          <div class="roster-card" data-role="leo">
-            <img src="./portraits/leo.png" alt="摩斯拉 LEO" />
-            <div class="roster-card-meta"><span class="roster-name">摩斯拉 LEO</span><span class="roster-hp">HP 550</span></div>
-          </div>
-          <div class="roster-card" data-role="mothra">
-            <img src="./portraits/mothra.png" alt="摩斯拉幼蟲" />
-            <div class="roster-card-meta"><span class="roster-name">摩斯拉幼蟲</span><span class="roster-hp">HP 550</span></div>
-          </div>
-        </div>
-        <div class="roster-detail">
-          <div class="detail-top">
-            <img id="arcadeDetailImg" class="detail-portrait" src="./portraits/godzilla.png" alt="角色頭像" />
-            <div>
-              <div id="arcadeDetailName" style="font-size:20px; font-weight:800; color:#ffe27a; letter-spacing:0.1em;">哥吉拉 (1949 / -1.0)</div>
-              <div id="arcadeDetailTag" style="font-size:12px; color:#9be0ff; margin-top:4px;">重裝核能怪獸王 ｜ HP 1150</div>
+          <button id="btnWheelPrev" class="wheel-nav-btn up" type="button" aria-label="上一隻怪獸">▲</button>
+          <button id="btnWheelNext" class="wheel-nav-btn down" type="button" aria-label="下一隻怪獸">▼</button>
+          <div class="wheel-cards">
+            <div class="wheel-card" data-role="godzilla" data-slot="0">
+              <img src="./portraits/godzilla.png" alt="哥吉拉" />
+              <div class="wheel-card-frame"></div>
+              <div class="wheel-card-overlay">
+                <div>
+                  <div class="wheel-jp-sub">GODZILLA -1.0 // ゴジラ</div>
+                  <div class="wheel-brush-name">哥吉拉</div>
+                </div>
+                <span class="wheel-hp-pill">HP 1150</span>
+              </div>
+            </div>
+            <div class="wheel-card" data-role="ghidorah" data-slot="1">
+              <img src="./portraits/ghidorah.png" alt="王者基多拉" />
+              <div class="wheel-card-frame"></div>
+              <div class="wheel-card-overlay">
+                <div>
+                  <div class="wheel-jp-sub">KING GHIDORAH // キングギドラ</div>
+                  <div class="wheel-brush-name">王者基多拉</div>
+                </div>
+                <span class="wheel-hp-pill">HP 1100</span>
+              </div>
+            </div>
+            <div class="wheel-card" data-role="leo" data-slot="2">
+              <img src="./portraits/leo.png" alt="摩斯拉 LEO" />
+              <div class="wheel-card-frame"></div>
+              <div class="wheel-card-overlay">
+                <div>
+                  <div class="wheel-jp-sub">MOTHRA LEO // モスラ・レオ</div>
+                  <div class="wheel-brush-name">摩斯拉 LEO</div>
+                </div>
+                <span class="wheel-hp-pill">HP 550</span>
+              </div>
+            </div>
+            <div class="wheel-card" data-role="mothra" data-slot="-1">
+              <img src="./portraits/mothra.png" alt="摩斯拉幼蟲" />
+              <div class="wheel-card-frame"></div>
+              <div class="wheel-card-overlay">
+                <div>
+                  <div class="wheel-jp-sub">MOTHRA LARVA // モスラ幼虫</div>
+                  <div class="wheel-brush-name">摩斯拉幼蟲</div>
+                </div>
+                <span class="wheel-hp-pill">HP 550</span>
+              </div>
             </div>
           </div>
-          <div id="arcadeDetailSkills" class="detail-skills"></div>
-          <div style="margin-top:auto; display:flex; justify-content:flex-end; gap:10px;">
-            <button id="btnArcadeStart" class="arcade-cta" type="button">排定 4 連戰賽程 ▶</button>
+        </div>
+
+        <!-- Right: Dramatic Fighting-Game Skill & Stat Breakdown -->
+        <div class="wheel-intel">
+          <div class="intel-head">
+            <div>
+              <div id="arcadeDetailName" class="intel-brush-title">哥吉拉</div>
+              <div id="arcadeDetailTag" class="intel-en-sub">GODZILLA -1.0 // 重裝核能怪獸王</div>
+            </div>
+            <div id="arcadeDetailSeal" class="intel-seal">怪獸王</div>
+          </div>
+          <div class="intel-stats">
+            <div class="istat-box">
+              <div class="istat-lbl"><span>耐久</span><b id="statHpVal">1150</b></div>
+              <div class="istat-bar"><div id="statHpBar" class="istat-fill" style="width:100%;"></div></div>
+            </div>
+            <div class="istat-box">
+              <div class="istat-lbl"><span>破壞</span><b id="statAtkVal">96</b></div>
+              <div class="istat-bar"><div id="statAtkBar" class="istat-fill" style="width:96%;"></div></div>
+            </div>
+            <div class="istat-box">
+              <div class="istat-lbl"><span>機動</span><b id="statMobVal">58</b></div>
+              <div class="istat-bar"><div id="statMobBar" class="istat-fill" style="width:58%;"></div></div>
+            </div>
+            <div class="istat-box">
+              <div class="istat-lbl"><span>控場</span><b id="statCtrlVal">78</b></div>
+              <div class="istat-bar"><div id="statCtrlBar" class="istat-fill" style="width:78%;"></div></div>
+            </div>
+          </div>
+          <div id="arcadeDetailSkills" class="intel-skills"></div>
+          <div class="intel-footer">
+            <span class="wheel-hint-txt">▲▼ / 滾輪 轉盤 ・ Enter 出擊</span>
+            <button id="btnArcadeStart" class="arcade-cta" type="button">出擊・排定 4 連戰 ▶</button>
           </div>
         </div>
       </div>
@@ -1056,16 +1489,16 @@
     </div>
   </div>
 
-  <script type="module" src="./glb-loader.js?v=20261205-23"></script>
-  <script src="./title-asset.js?v=20261205-23"></script>
-  <script src="./title-screen.js?v=20261205-23"></script>
-  <script src="./godzilla-model.js?v=20261205-23"></script>
-  <script src="./ghidorah-model.js?v=20261205-23"></script>
-  <script src="./mothra-larva-model.js?v=20261205-23"></script>
-  <script src="./mothra-imago-model.js?v=20261205-23"></script>
-  <script src="./ginza-1949-env.js?v=20261205-23"></script>
-  <script src="./arena-maps.js?v=20261205-23"></script>
-  <script src="./battle-arena.js?v=20261205-23"></script>
+  <script type="module" src="./glb-loader.js?v=20261205-24"></script>
+  <script src="./title-asset.js?v=20261205-24"></script>
+  <script src="./title-screen.js?v=20261205-24"></script>
+  <script src="./godzilla-model.js?v=20261205-24"></script>
+  <script src="./ghidorah-model.js?v=20261205-24"></script>
+  <script src="./mothra-larva-model.js?v=20261205-24"></script>
+  <script src="./mothra-imago-model.js?v=20261205-24"></script>
+  <script src="./ginza-1949-env.js?v=20261205-24"></script>
+  <script src="./arena-maps.js?v=20261205-24"></script>
+  <script src="./battle-arena.js?v=20261205-24"></script>
   <script>
     (function () {
       const titleScreen = document.getElementById('titleScreen');
@@ -1216,53 +1649,65 @@
         godzilla: {
           name: '哥吉拉 (1949 / -1.0)',
           shortName: '哥吉拉',
+          enSub: 'GODZILLA -1.0 // 重裝核能怪獸王',
+          seal: '怪獸王',
           hp: 1150,
+          stats: { hpPct: 100, atk: 98, mob: 56, ctrl: 78 },
           tag: '重裝核能怪獸王 ｜ HP 1150 ｜ 霸體反制＆遠距熱線',
           portrait: './portraits/godzilla.png',
           skills: [
-            '<b>左鍵｜霸體啃咬</b>：近距離高傷撕咬附帶短暫霸體',
-            '<b>右鍵｜原子吐息</b>：超遠距 38m 藍白核能光束（F 切換紫紅過載收束）',
-            '<b>E｜霸體護胸衝鋒</b>：遠距突進撞飛＋大量倒地判定＋-85% 減傷＋免疫控場',
-            '<b>Q｜重型迴旋甩尾</b>：360° 擊飛範圍技，瓦解近身圍攻'
+            { key: '左鍵', title: '霸體啃咬', desc: '近距離高傷撕咬，附帶短暫霸體硬扛反擊' },
+            { key: '右鍵', title: '原子吐息', desc: '超遠距 38m 藍白核能光束（F 切換紫紅過載收束）' },
+            { key: 'E 技', title: '霸體護胸衝鋒', desc: '遠距突進撞飛＋大量倒地判定＋-85% 減傷＋免疫控場' },
+            { key: 'Q 技', title: '重型迴旋甩尾', desc: '360° 擊飛範圍重擊，瞬間瓦解近身圍攻' }
           ]
         },
         ghidorah: {
           name: '王者基多拉',
           shortName: '王者基多拉',
+          enSub: 'KING GHIDORAH // 宇宙三頭黃金龍',
+          seal: '宇宙霸主',
           hp: 1100,
+          stats: { hpPct: 96, atk: 92, mob: 88, ctrl: 86 },
           tag: '宇宙三頭黃金龍 ｜ HP 1100 ｜ 空戰壓制＆無敵側閃',
           portrait: './portraits/ghidorah.png',
           skills: [
-            '<b>左鍵｜三頭蛇撲</b>：高機動力三首連咬突進',
-            '<b>右鍵｜三道引力射線</b>：36m 遠距三道金色閃電光束掃射',
-            '<b>E｜無敵高速側閃</b>：全程無敵瞬移閃避所有光線與重擊',
-            '<b>Q｜藍色引力場</b>：將敵人浮空牽引壓制並造成持續傷害'
+            { key: '左鍵', title: '三頭蛇撲', desc: '高機動力三首連咬突進，壓迫感十足' },
+            { key: '右鍵', title: '三道引力射線', desc: '36m 遠距三道金色閃電光束集中掃射（支援高打低）' },
+            { key: 'E 技', title: '無敵高速側閃', desc: '全程無敵瞬移閃避所有光線與重擊' },
+            { key: 'Q 技', title: '藍色引力場', desc: '將敵人浮空牽引壓制並重摔造成持續傷害' }
           ]
         },
         leo: {
           name: '摩斯拉 LEO（綠の守護神）',
           shortName: '摩斯拉 LEO',
+          enSub: 'MOTHRA LEO // 高機動空戰聖獸',
+          seal: '綠之守護神',
           hp: 550,
+          stats: { hpPct: 52, atk: 90, mob: 100, ctrl: 84 },
           tag: '高機動空戰聖獸 ｜ HP 550 ｜ 鱗粉反彈＆必殺爆裂',
           portrait: './portraits/leo.png',
           skills: [
-            '<b>左鍵｜超越突擊</b>：高速翼斬突進（空中可連段）',
-            '<b>右鍵｜十字熱光線</b>：中近距 16.5m 單發三點七彩雷射射擊',
-            '<b>E｜反光鱗粉鏡壁</b>：周身翡翠鱗粉減傷 70% 並反彈敵方光線',
-            '<b>Q｜蜃樓幻影蛾群 / F｜閃耀強襲爆裂</b>：海量微蛾控場＆滿能大絕'
+            { key: '左鍵', title: '超越突擊', desc: '馬赫衝擊錐高速翼斬突進，空中可連段追擊' },
+            { key: '右鍵', title: '十字熱光線', desc: '中近距 16.5m 單發三點七彩雷射高頻射擊' },
+            { key: 'E 技', title: '反光鱗粉鏡壁', desc: '周身翡翠鱗粉減傷 70%，成功格擋光線即時折射反擊' },
+            { key: 'Q / F', title: '蜃樓幻影 / 閃耀強襲爆裂', desc: '海量微蛾干擾控場，集滿能量降下天降太陽神光大十字！' }
           ]
         },
         mothra: {
           name: '摩斯拉幼蟲',
           shortName: '摩斯拉幼蟲',
+          enSub: 'MOTHRA LARVA // 奇蹟逆襲控場者',
+          seal: '奇蹟幼蟲',
           hp: 550,
+          stats: { hpPct: 52, atk: 54, mob: 82, ctrl: 100 },
           tag: '奇蹟逆襲挑釁者 ｜ HP 550 ｜ 白絲纏繞控場',
           portrait: './portraits/mothra.png',
           skills: [
-            '<b>左鍵｜猛力衝撞</b>：貼地高速衝撞打斷敵人節奏',
-            '<b>右鍵｜快速吐絲</b>：持續疊加受困值，滿 100% 將敵人白絲封鎖',
-            '<b>E｜白絲護甲</b>：全身包覆白絲提升 +30% 防禦',
-            '<b>Q｜蜘蛛網彈</b>：遠距命中降低敵人 50% 移速長達 5 秒'
+            { key: '左鍵', title: '猛力衝撞', desc: '貼地高速衝撞，靈活打斷大型怪獸蓄力節奏' },
+            { key: '右鍵', title: '連發白絲噴射', desc: '長按連發疊加受困值，滿 100% 以 3D 白絲繭封鎖敵人 3–5 秒' },
+            { key: 'E 技', title: '白絲防禦護甲', desc: '全身包覆白絲條紋，10 秒內防禦力大幅提升 +30%' },
+            { key: 'Q 技', title: '懸鏈蜘蛛網彈', desc: '遠距射出 12 輻巨網，命中降低敵人 50% 移速長達 5 秒' }
           ]
         }
       };
@@ -1864,17 +2309,72 @@
         requestBattlePointerLock();
       };
 
-      // ==================== Fighting-Game Arcade Championship UI ====================
-      const selectArcadeRoster = (role) => {
-        selectedArcadeRole = KAIJU_PROFILES[role] ? role : 'godzilla';
+      // ==================== Fighting-Game Arcade Radial Disc Character Select ====================
+      const WHEEL_ORDER = ['godzilla', 'ghidorah', 'leo', 'mothra'];
+      let wheelActiveIdx = 0;
+      let wheelSpinSteps = 0;
+      const wheelSpokesEl = document.getElementById('wheelSpokes');
+      const arcadeDetailSeal = document.getElementById('arcadeDetailSeal');
+      const statHpVal = document.getElementById('statHpVal');
+      const statHpBar = document.getElementById('statHpBar');
+      const statAtkVal = document.getElementById('statAtkVal');
+      const statAtkBar = document.getElementById('statAtkBar');
+      const statMobVal = document.getElementById('statMobVal');
+      const statMobBar = document.getElementById('statMobBar');
+      const statCtrlVal = document.getElementById('statCtrlVal');
+      const statCtrlBar = document.getElementById('statCtrlBar');
+
+      const selectArcadeRoster = (role, stepDelta = 0) => {
+        const idx = WHEEL_ORDER.indexOf(role);
+        const nextIdx = idx >= 0 ? idx : 0;
+        if (stepDelta !== 0) {
+          wheelSpinSteps += stepDelta;
+        } else if (nextIdx !== wheelActiveIdx) {
+          const n = WHEEL_ORDER.length;
+          let diff = (nextIdx - wheelActiveIdx + n) % n;
+          if (diff > n / 2) diff -= n;
+          wheelSpinSteps += diff;
+        }
+        wheelActiveIdx = nextIdx;
+        selectedArcadeRole = WHEEL_ORDER[wheelActiveIdx];
         const p = KAIJU_PROFILES[selectedArcadeRole];
-        document.querySelectorAll('#arcadeSelectView .roster-card').forEach((card) => {
-          card.classList.toggle('selected', card.dataset.role === selectedArcadeRole);
+        if (arcadeSelectView) arcadeSelectView.dataset.theme = selectedArcadeRole;
+        if (wheelSpokesEl) wheelSpokesEl.style.transform = `rotate(${wheelSpinSteps * -36}deg)`;
+
+        const n = WHEEL_ORDER.length;
+        document.querySelectorAll('#arcadeSelectView .wheel-card').forEach((card) => {
+          const ci = WHEEL_ORDER.indexOf(card.dataset.role);
+          let rel = (ci - wheelActiveIdx + n) % n;
+          if (rel > n / 2) rel -= n; // maps to -1 (top), 0 (center), +1 (bottom), +2 (back)
+          if (rel === 2 && stepDelta < 0) rel = -2;
+          card.dataset.slot = String(rel);
+          card.classList.toggle('selected', rel === 0);
         });
-        if (arcadeDetailImg) arcadeDetailImg.src = p.portrait;
-        if (arcadeDetailName) arcadeDetailName.textContent = p.name;
-        if (arcadeDetailTag) arcadeDetailTag.textContent = p.tag;
-        if (arcadeDetailSkills) arcadeDetailSkills.innerHTML = p.skills.map((s) => `<div>• ${s}</div>`).join('');
+
+        if (arcadeDetailName) arcadeDetailName.textContent = p.shortName;
+        if (arcadeDetailTag) arcadeDetailTag.textContent = p.enSub || p.tag;
+        if (arcadeDetailSeal) arcadeDetailSeal.textContent = p.seal || '怪獸';
+        if (p.stats) {
+          if (statHpVal) statHpVal.textContent = p.hp;
+          if (statHpBar) statHpBar.style.width = p.stats.hpPct + '%';
+          if (statAtkVal) statAtkVal.textContent = p.stats.atk;
+          if (statAtkBar) statAtkBar.style.width = p.stats.atk + '%';
+          if (statMobVal) statMobVal.textContent = p.stats.mob;
+          if (statMobBar) statMobBar.style.width = p.stats.mob + '%';
+          if (statCtrlVal) statCtrlVal.textContent = p.stats.ctrl;
+          if (statCtrlBar) statCtrlBar.style.width = p.stats.ctrl + '%';
+        }
+        if (arcadeDetailSkills) {
+          arcadeDetailSkills.innerHTML = p.skills.map((s) =>
+            `<div class="iskill-row"><span class="iskill-key">${s.key}</span><div class="iskill-body"><b>${s.title}</b>：${s.desc}</div></div>`
+          ).join('');
+        }
+      };
+
+      const stepArcadeWheel = (dir) => {
+        const n = WHEEL_ORDER.length;
+        const nextIdx = (wheelActiveIdx + dir + n) % n;
+        selectArcadeRoster(WHEEL_ORDER[nextIdx], dir);
       };
 
       const showArcadeView = (which) => {
@@ -1951,8 +2451,53 @@
       };
 
       selectArcadeRoster('godzilla');
-      document.querySelectorAll('#arcadeSelectView .roster-card').forEach((card) => {
+      document.querySelectorAll('#arcadeSelectView .wheel-card').forEach((card) => {
         card.onclick = () => selectArcadeRoster(card.dataset.role);
+      });
+      const btnWheelPrev = document.getElementById('btnWheelPrev');
+      const btnWheelNext = document.getElementById('btnWheelNext');
+      if (btnWheelPrev) btnWheelPrev.onclick = () => stepArcadeWheel(-1);
+      if (btnWheelNext) btnWheelNext.onclick = () => stepArcadeWheel(1);
+
+      // Mouse Wheel & Touch Swipe Vertical Disc Rotation!
+      let wheelCooldownMs = 0;
+      if (arcadeSelectView) {
+        arcadeSelectView.addEventListener('wheel', (e) => {
+          if (arcadeSelectView.classList.contains('hidden-el')) return;
+          e.preventDefault();
+          const now = performance.now();
+          if (now - wheelCooldownMs < 130) return;
+          if (Math.abs(e.deltaY) < 8) return;
+          wheelCooldownMs = now;
+          stepArcadeWheel(e.deltaY > 0 ? 1 : -1);
+        }, { passive: false });
+      }
+      const wheelViewport = document.getElementById('arcadeWheelViewport');
+      if (wheelViewport) {
+        let touchStartY = null;
+        wheelViewport.addEventListener('touchstart', (e) => {
+          if (e.touches && e.touches.length === 1) touchStartY = e.touches[0].clientY;
+        }, { passive: true });
+        wheelViewport.addEventListener('touchend', (e) => {
+          if (touchStartY === null || !e.changedTouches || !e.changedTouches.length) return;
+          const dy = e.changedTouches[0].clientY - touchStartY;
+          touchStartY = null;
+          if (Math.abs(dy) >= 28) stepArcadeWheel(dy < 0 ? 1 : -1);
+        }, { passive: true });
+      }
+      window.addEventListener('keydown', (e) => {
+        if (!arcadeOverlay || !arcadeOverlay.classList.contains('open')) return;
+        if (!arcadeSelectView || arcadeSelectView.classList.contains('hidden-el')) return;
+        if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); stepArcadeWheel(-1); }
+        else if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); stepArcadeWheel(1); }
+        else if (e.code === 'Enter' || e.code === 'Space') {
+          e.preventDefault();
+          const btnS = document.getElementById('btnArcadeStart');
+          if (btnS) btnS.click();
+        } else if (e.code === 'Escape') {
+          e.preventDefault();
+          showArcadeView('none');
+        }
       });
       const btnMenuArcade = document.getElementById('btnMenuArcade');
       if (btnMenuArcade) btnMenuArcade.onclick = () => openArcadeSelect();
