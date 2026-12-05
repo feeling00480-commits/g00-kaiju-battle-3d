@@ -662,27 +662,32 @@
       );
     }
 
-    // ==================== 3. SMOOTH HAIRLESS FEATHERED ANTENNAE (無毛羽狀觸角 — Image 1, 2, 3, 4) ====================
+    // ==================== 3. DENSE BIPECTINATE FEATHERED ANTENNAE (濃密葉狀羽形觸角 — Matches Mothra Leo Reference!) ====================
     for (const s of [-1, 1]) {
       const aBone = s > 0 ? BONE.ANTENNA_L : BONE.ANTENNA_R;
       const antPts = [];
-      const antSteps = 14;
+      const antRads = [];
+      const antSteps = 18;
       for (let i = 0; i <= antSteps; i++) {
         const t = i / antSteps;
-        const x = s * (0.10 + 0.52 * Math.pow(t, 1.08));
-        const y = 0.37 + 0.54 * Math.sin(t * Math.PI * 0.58) + 0.06 * t;
-        const z = 0.98 + 0.42 * t - 0.10 * t * t;
+        const x = s * (0.10 + 0.46 * Math.pow(t, 1.04));
+        const y = 0.36 + 0.56 * Math.pow(t, 0.92) - 0.04 * t * t;
+        const z = 0.98 + 0.36 * t - 0.06 * t * t;
         antPts.push([x, y, z]);
+        // Sleek central shaft tapering gently, then flaring slightly into a small rounded club tip at t ∈ [0.84..1.0]!
+        const baseR = lerp(0.024, 0.015, Math.min(1, t / 0.84));
+        const tipClub = smoothstep(0.82, 0.95, t) * (1.0 - 0.38 * smoothstep(0.95, 1.0, t)) * 0.014;
+        antRads.push(baseR + tipClub);
       }
-      // Central smooth hairless cream-yellow antenna stem
+      // Central cream-yellow antenna shaft + clubbed tip
       addTube(
         antPts,
-        antPts.map((_, i) => lerp(0.028, 0.009, i / antSteps)),
+        antRads,
         10,
         (wp, wn, t) => ({
           mId: MAT.FUR_YELLOW,
-          p1: t,
-          ao: lerp(0.72, 1.0, t),
+          p1: lerp(0.65, 1.0, t),
+          ao: lerp(0.84, 1.0, t),
           furLen: 0.0,
           comb: [s * 0.5, 0.7, 0.5]
         }),
@@ -690,21 +695,38 @@
         true,
         true
       );
-      // Fine sleek pectinate feather barbs along both sides of each antenna (hairless chitin!)
-      const barbCount = lowPoly ? 12 : 18;
-      for (let b = 1; b < barbCount; b++) {
-        const t = b / barbCount;
+      // Dense, tightly-packed bipectinate feather barbs (t ∈ [0.13..0.80]) forming a lush leaf-like oval plume with serrated edge!
+      const barbCount = lowPoly ? 30 : 44;
+      const tStart = 0.13;
+      const tEnd = 0.80;
+      for (let b = 0; b <= barbCount; b++) {
+        const u = b / barbCount; // 0..1 across feathered zone
+        const t = lerp(tStart, tEnd, u);
         const fi = t * antSteps;
         const i0 = Math.min(antSteps - 1, Math.floor(fi));
         const frac = fi - i0;
         const bp = v3.add(v3.scale(antPts[i0], 1 - frac), v3.scale(antPts[i0 + 1], frac));
         const tang = v3.norm(v3.sub(antPts[i0 + 1], antPts[i0]));
-        const barbLen = 0.115 * Math.sin(Math.pow(t, 0.72) * Math.PI) + 0.02;
-        const sideAxis = v3.norm(v3.cross(tang, [0, 0.3, 1]));
+        // Classic Mothra Leo leaf-plume envelope: plump widest in middle, gentle micro-serration along outer rim!
+        const plumeEnv = Math.pow(Math.sin(u * Math.PI), 0.58);
+        const serrate = 0.93 + 0.07 * Math.sin(b * 2.15);
+        const barbLen = (0.028 + 0.128 * plumeEnv) * serrate;
+        const sideAxis = v3.norm(v3.cross(tang, [0, 0.25, 1]));
         const altAxis = v3.norm(v3.cross(tang, sideAxis));
         for (const bs of [-1, 1]) {
-          const bDir = v3.norm(v3.add(v3.scale(sideAxis, bs * 0.82), v3.add(v3.scale(tang, 0.48), v3.scale(altAxis, 0.28))));
-          addFurPlume(bp, bDir, altAxis, barbLen, 0.020, 0.008, MAT.FUR_YELLOW, t, 0.0, [aBone, 0, 0, 0], [1, 0, 0, 0]);
+          // Slight V-cupped feather angle + forward sweep so barbs overlap shoulder-to-shoulder cleanly
+          const bDir = v3.norm(v3.add(v3.scale(sideAxis, bs * 0.86), v3.add(v3.scale(tang, 0.44), v3.scale(altAxis, 0.18))));
+          addFurPlume(
+            bp, bDir, altAxis,
+            barbLen,
+            0.036,   // Wide overlapping feather barb so ZERO sparse gaps show!
+            0.011,
+            MAT.FUR_YELLOW,
+            lerp(0.28, 0.72, u), // Slightly warmer/deeper golden shading than the bright central stem!
+            0.0,
+            [aBone, 0, 0, 0],
+            [1, 0, 0, 0]
+          );
         }
       }
     }

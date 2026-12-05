@@ -732,8 +732,10 @@
       };
       // E: 白絲護甲 (Sprays white silk over own body -> +30% DEF for 10 seconds!)
       this.silkArmor = { active: false, timer: 0, duration: 0.68, buffTimer: 0, buffDuration: 10.0, cooldown: 14.0, cooldownLeft: 0, glow: 0 };
-      // Q: 蜘蛛網彈 (Launches spinning spiderweb projectile -> 2s cocoon trap on hit!)
+      // Q: 蜘蛛網彈 (Launches spinning spiderweb projectile -> 50% Slow for 5s!)
       this.webShot = { active: false, timer: 0, duration: 0.56, cooldown: 7.5, cooldownLeft: 0, fired: false };
+      // F ★ 聖蛾降臨援護 (Summon Allied Mothra Imago: HP 200, 20s duration, hard-to-fill Ultimate Energy 0..100%)
+      this.summonUlt = { ultEnergy: 0, maxUltEnergy: 100 };
       // Space: 壓縮彈跳 (Body compresses tightly like a spring, then launches forward & upward!)
       this.jump = { state: 'idle', coilTimer: 0, coilDuration: 0.24, airborne: false, velY: 0, velFwd: 0, cooldown: 1.15, cooldownLeft: 0, compression: 0 };
       // V: 幼蟲鳴叫 (Skyward Chirp / Roar)
@@ -753,6 +755,11 @@
       this.mode = m || 'idle';
     }
 
+    addUltEnergy(amount) {
+      if (!this.summonUlt) return;
+      this.summonUlt.ultEnergy = clamp(this.summonUlt.ultEnergy + amount, 0, this.summonUlt.maxUltEnergy);
+    }
+
     revive() {
       this.down.active = false; this.down.fatal = false; this.down.timer = 0;
       this.flinch.active = false; this.flinch.timer = 0; this.flinch.intensity = 0;
@@ -762,6 +769,7 @@
       this.silk.state = 'idle'; this.silk.timer = 0; this.silk.cooldownLeft = 0; this.silk.beamPower = 0; this.silk.hitApplied = false;
       this.silkArmor.active = false; this.silkArmor.timer = 0; this.silkArmor.buffTimer = 0; this.silkArmor.cooldownLeft = 0; this.silkArmor.glow = 0;
       this.webShot.active = false; this.webShot.timer = 0; this.webShot.cooldownLeft = 0; this.webShot.fired = false;
+      this.summonUlt.ultEnergy = 0;
       this.jump.state = 'idle'; this.jump.coilTimer = 0; this.jump.airborne = false; this.jump.velY = 0; this.jump.velFwd = 0; this.jump.cooldownLeft = 0; this.jump.compression = 0;
       this.roar.active = false; this.roar.timer = 0;
       this.launchVel = [0, 0, 0];

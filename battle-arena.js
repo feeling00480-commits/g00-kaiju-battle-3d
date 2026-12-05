@@ -617,23 +617,112 @@
       ns.start(now);
     }
     playBiteSnap(heavy = false) {
-      // bite.mp3 is 1.75s -> match GZ heavy bite (1.35s) vs KG rapid multi-head snap (0.72s)
-      if (this.playClip('bite', heavy ? 0.86 : 0.68, (heavy ? 1.14 : 1.36) + Math.random() * 0.08, {
-        maxDur: heavy ? 1.35 : 0.72,
-        fadeOut: 0.14,
-        minInterval: 0.14
-      })) return;
+      // Visceral multi-layered Kaiju Jaw-Clamp Crunch + Meaty Chew/Tear + Deep Guttural Beast Growl
+      // (Replaces audio/bite.mp3 which sounded like a metallic sword slash!)
       if (!this.ensure()) return;
       const ctx = this.ctx, now = ctx.currentTime;
-      const osc = ctx.createOscillator(), g = ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(heavy ? 220 : 290, now);
-      osc.frequency.exponentialRampToValueAtTime(42, now + (heavy ? 0.26 : 0.17));
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(heavy ? 0.32 : 0.22, now + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.28 : 0.19));
-      osc.connect(g); g.connect(this.sfxOut || ctx.destination);
-      osc.start(now); osc.stop(now + 0.30);
+      const out = this.sfxOut || ctx.destination;
+      const jitter = 0.94 + Math.random() * 0.12;
+
+      // 1) Heavy Jaw-Clamp Fleshy Impact Thud (low-frequency slam, zero high metallic hiss)
+      const thudOsc = ctx.createOscillator();
+      const thudLp = ctx.createBiquadFilter();
+      const thudG = ctx.createGain();
+      thudOsc.type = 'triangle';
+      thudOsc.frequency.setValueAtTime((heavy ? 132 : 168) * jitter, now);
+      thudOsc.frequency.exponentialRampToValueAtTime(heavy ? 32 : 46, now + (heavy ? 0.18 : 0.12));
+      thudLp.type = 'lowpass';
+      thudLp.frequency.setValueAtTime(heavy ? 240 : 320, now);
+      thudG.gain.setValueAtTime(0.001, now);
+      thudG.gain.linearRampToValueAtTime(heavy ? 0.56 : 0.42, now + 0.012);
+      thudG.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.21 : 0.14));
+      thudOsc.connect(thudLp); thudLp.connect(thudG); thudG.connect(out);
+      thudOsc.start(now); thudOsc.stop(now + 0.24);
+
+      // 2) Staggered Bone/Flesh Crunch & Chewing Tear Bursts (strictly low-mid 220-780Hz grit!)
+      const crunchTimes = heavy ? [0.014, 0.18, 0.34] : [0.010, 0.105];
+      const crunchGains = heavy ? [0.46, 0.36, 0.28] : [0.38, 0.26];
+      const crunchDurs  = heavy ? [0.14, 0.15, 0.16] : [0.095, 0.105];
+      for (let c = 0; c < crunchTimes.length; c++) {
+        const t0 = now + crunchTimes[c];
+        const dur = crunchDurs[c];
+        const len = Math.max(256, Math.floor(ctx.sampleRate * dur));
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const ch = buf.getChannelData(0);
+        // Generate coarse organic crunch/chew crackle (brown-integrated noise + crisp bite impulses)
+        let prev = 0;
+        for (let i = 0; i < len; i++) {
+          const u = i / len;
+          const white = Math.random() * 2 - 1;
+          prev = prev * 0.72 + white * 0.28;
+          // Micro bone/cartilage snaps scattered across the bite envelope
+          const crackle = (Math.random() < 0.045) ? (Math.random() * 2 - 1) * 1.45 : 0;
+          const chewMod = 0.65 + 0.35 * Math.sin(u * Math.PI * (heavy ? 5.0 : 4.0));
+          const env = Math.sin(Math.pow(u, 0.55) * Math.PI);
+          ch[i] = (prev * 1.55 + crackle * 0.55) * chewMod * env;
+        }
+        const ns = ctx.createBufferSource();
+        ns.buffer = buf;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime((heavy ? 360 - c * 45 : 520 - c * 60) * jitter, t0);
+        bp.Q.setValueAtTime(1.6, t0);
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(heavy ? 760 : 940, t0);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, t0);
+        g.gain.linearRampToValueAtTime(crunchGains[c], t0 + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        ns.connect(bp); bp.connect(lp); lp.connect(g); g.connect(out);
+        ns.start(t0);
+      }
+
+      // 3) Deep Guttural Beast Throat Growl (dual detuned sawtooth + vocal-cord AM rumble!)
+      const growlDur = heavy ? 0.56 : 0.30;
+      const gOsc1 = ctx.createOscillator();
+      const gOsc2 = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      const gFilter = ctx.createBiquadFilter();
+      const gAmp = ctx.createGain();
+      const gMaster = ctx.createGain();
+
+      gOsc1.type = 'sawtooth';
+      gOsc2.type = 'sawtooth';
+      const baseHz = (heavy ? 54 : 78) * jitter;
+      gOsc1.frequency.setValueAtTime(baseHz * 1.12, now);
+      gOsc1.frequency.exponentialRampToValueAtTime(baseHz * 0.78, now + growlDur);
+      gOsc2.frequency.setValueAtTime(baseHz * 1.21, now);
+      gOsc2.frequency.exponentialRampToValueAtTime(baseHz * 0.84, now + growlDur);
+
+      // Guttural vocal-cord rattle modulation (21Hz Godzilla sub-growl / 31Hz Ghidorah snarl)
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(heavy ? 21 : 31, now);
+      lfoGain.gain.setValueAtTime(0.38, now);
+      gAmp.gain.setValueAtTime(0.62, now);
+      lfo.connect(lfoGain);
+      lfoGain.connect(gAmp.gain);
+
+      gFilter.type = 'lowpass';
+      gFilter.frequency.setValueAtTime(heavy ? 260 : 380, now);
+      gFilter.frequency.exponentialRampToValueAtTime(heavy ? 155 : 220, now + growlDur);
+      gFilter.Q.setValueAtTime(3.2, now);
+
+      gMaster.gain.setValueAtTime(0.001, now);
+      gMaster.gain.linearRampToValueAtTime(heavy ? 0.42 : 0.30, now + 0.045);
+      gMaster.gain.exponentialRampToValueAtTime(0.001, now + growlDur);
+
+      gOsc1.connect(gFilter);
+      gOsc2.connect(gFilter);
+      gFilter.connect(gAmp);
+      gAmp.connect(gMaster);
+      gMaster.connect(out);
+
+      gOsc1.start(now); gOsc2.start(now); lfo.start(now);
+      gOsc1.stop(now + growlDur + 0.03);
+      gOsc2.stop(now + growlDur + 0.03);
+      lfo.stop(now + growlDur + 0.03);
     }
     playAtomicBreath(chargeDur, fireDur) {
       // gz_breath.m4a is 3.74s -> dynamically speed-match exact (chargeDur + fireDur) on exclusive channel so rapid re-firing never lags behind!
@@ -1332,11 +1421,10 @@
     color += (albedo * 1.4 + 0.06) * vec3(0.15, 0.72, 1.45) * ((uMouthGlow * 1.2 + uBeamPower * 2.3) / (0.6 + md * md * 0.65));
     color += emissive + vec3(0.95, 0.58, 0.20) * uHitFlash * 0.28;
     if (uAltSkin == 1) {
-      // Alternate Skin: Burning Crimson-Obsidian & Violet-Core Godzilla (紅蓮異色哥吉拉!)
+      // Alternate Skin: Clean Deep-Crimson Obsidian Godzilla (zero world-space sliding blobs/glare!)
       float luma = dot(color, vec3(0.299, 0.587, 0.114));
-      vec3 crim = vec3(luma * 1.18 + 0.04, luma * 0.62, luma * 0.74);
-      float vein = smoothstep(0.62, 0.92, sin(vWorldPos.y * 5.2 + vWorldPos.x * 3.8) * cos(vWorldPos.z * 4.2));
-      color = mix(color * vec3(1.12, 0.72, 0.80), crim, 0.55) + vec3(0.55, 0.12, 0.22) * vein * 0.42;
+      vec3 crim = vec3(luma * 1.22, luma * 0.54, luma * 0.62);
+      color = mix(color * vec3(1.14, 0.64, 0.70), crim, 0.58);
     }
 
     // Unified Dark War-Smoke Fog (only in 1949 Ginza; clear air in Studio & HDRI sunlit maps!)
@@ -3494,7 +3582,7 @@
     vec3 center = aPosSize.xyz;
     vec3 worldPos;
 
-    if ((pMode > 1.5 && pMode < 2.5) || pMode > 5.5) {
+    if ((pMode > 1.5 && pMode < 2.5) || (pMode > 5.5 && pMode < 6.5)) {
       // Mode 2 (Ballistic Spark Streak) & Mode 6 (Velocity-Stretched Ballistic Water Droplet Streak)!
       vec3 vel = aVelMode.xyz;
       float spd = length(vel);
@@ -3510,6 +3598,17 @@
       vec3 wideAxis = (uCamRight * sPerp.x + uCamUp * sPerp.y) * (sz * widthF);
       worldPos = center + longAxis * aQuad.y + wideAxis * aQuad.x;
       vSeed = spd;
+    } else if (pMode > 6.5) {
+      // Mode 7: Fluttering 3D-Tumbling Japanese Sakura Cherry Blossom Petal!
+      float rot = aVelMode.x;
+      float seed = aVelMode.y;
+      float cr = cos(rot), sr = sin(rot);
+      // 3D tumble foreshortening as the petal gently flips in spring wind
+      float flutter = 0.46 + 0.54 * abs(cos(rot * 0.78 + seed * 6.28318));
+      vec2 fq = vec2(aQuad.x * flutter, aQuad.y);
+      vec2 rq = vec2(fq.x * cr - fq.y * sr, fq.x * sr + fq.y * cr) * (sz * 2.0);
+      worldPos = center + uCamRight * rq.x + uCamUp * rq.y;
+      vSeed = seed;
     } else if (pMode > 4.5 && pMode < 5.5) {
       // Mode 5: Giant-Scale Foaming Water Splash Crown (~35-40% height for 50-60m kaiju scale!)
       float tilt = aVelMode.x;
@@ -3638,7 +3737,7 @@
       // Soft sea-foam shadow underneath, crisp bright whitewater crest on top!
       vec3 shadeCol = mix(vColor.rgb * vec3(0.70, 0.78, 0.84), vec3(0.97, 0.99, 1.0) * max(vColor.rgb, vec3(0.90)), 0.35 + 0.65 * yN * foamBlob);
       outColor = vec4(shadeCol, clamp(alpha, 0.0, 0.86));
-    } else {
+    } else if (vMode < 6.5) {
       // Mode 6: Shimmering Velocity-Stretched Ballistic Water Droplet / Spray Streak!
       float across = abs(vUV.x);
       float along = vUV.y;
@@ -3649,6 +3748,26 @@
       if (dropA < 0.015) discard;
       vec3 glint = mix(vColor.rgb, vec3(0.98, 1.0, 1.0), smoothstep(0.10, 0.75, along) * 0.70);
       outColor = vec4(glint, clamp(dropA * 0.92, 0.0, 0.94));
+    } else {
+      // Mode 7: Delicate Soft-Blurred Drifting Sakura Petal Particle (subtle pink bokeh + V-notched petal silhouette up close!)
+      float ax = abs(vUV.x);
+      float y = vUV.y;
+      float notchShift = 0.28 * exp(-ax * 5.5) * smoothstep(-0.08, 0.72, y);
+      float yN = y + notchShift;
+      float t = (yN + 0.88) / 1.72;
+      if (t <= 0.0 || t >= 1.0) discard;
+      float halfW = 0.70 * pow(sin(t * 3.14159265), 0.74) * mix(0.60, 1.16, smoothstep(0.0, 0.78, t));
+      float edge = halfW - ax;
+      if (edge <= 0.0) discard;
+      // Soft dreamy blur feathering so petals read as delicate drifting pale-pink particles unless viewed closely!
+      float softMask = smoothstep(0.0, 0.26, edge) * smoothstep(0.0, 0.18, t) * smoothstep(1.0, 0.80, t);
+      float alpha = softMask * vColor.a * 0.78;
+      if (alpha < 0.015) discard;
+      vec3 basePink = vColor.rgb * vec3(1.0, 0.80, 0.88);
+      vec3 tipBlush = mix(vColor.rgb, vec3(1.0, 0.96, 0.98), 0.68);
+      vec3 petalCol = mix(basePink, tipBlush, smoothstep(0.10, 0.85, t));
+      float sheen = 0.94 + 0.08 * sin(vSeed * 12.0 + uTime * 3.5);
+      outColor = vec4(petalCol * sheen, clamp(alpha, 0.0, 0.82));
     }
   }`;
 
@@ -3822,7 +3941,14 @@
     const c = ocx * ocx + ocy * ocy + ocz * ocz - radius * radius;
     const disc = b * b - c;
     if (disc < 0) return null;
-    const t = -b - Math.sqrt(disc);
+    const sq = Math.sqrt(disc);
+    if (c <= 0.0) {
+      // Point-blank 0-distance muzzle inside target sphere: register hit right in front of muzzle if ray passes through target!
+      const tExit = -b + sq;
+      if (tExit >= 0.18 && maxDist >= 0.15) return Math.min(0.28, tExit * 0.45);
+      return null;
+    }
+    const t = -b - sq;
     if (t >= 0.1 && t <= maxDist) return t;
     return null;
   }
@@ -3935,6 +4061,8 @@
       mothra: mlData ? new MlEngine.MothraLarvaAnimator(mlData.skeleton) : null,
       leo: leoData ? (() => { const a = new LeoEngine.MothraImagoAnimator(leoData.skeleton); a.worldScale = 0.88; return a; })() : null
     };
+    // Dedicated Lightweight Animator for Mothra Larva's F-Ultimate Summoned Allied Mothra Imago (0 extra GPU VAO memory!)
+    const allyImagoAnim = leoData ? (() => { const a = new LeoEngine.MothraImagoAnimator(leoData.skeleton); a.worldScale = 0.82; return a; })() : null;
 
     const uploadSkinnedMesh = (mesh) => {
       const vao = gl.createVertexArray();
@@ -5231,6 +5359,27 @@
         hitMarker: 0,
         breathMode: 'normal',
         pointerLocked: false
+      },
+      // Mothra Larva F-Ultimate Summoned Allied Mothra Imago (HP 200, Duration 20s, vanishes early if killed!)
+      allyImago: {
+        active: false,
+        ownerRole: null,
+        targetRole: null,
+        hp: 200,
+        maxHp: 200,
+        timer: 0,
+        duration: 20.0,
+        hitFlash: 0,
+        aiTimer: 0,
+        orbitSign: 1,
+        anim: allyImagoAnim
+      },
+      // Dramatic Center-Screen Sequential Brush-Calligraphy Ultimate Move Callout Banner!
+      ultBanner: {
+        seq: 0,
+        title: '',
+        sub: '',
+        accent: '#ffe27a'
       }
     };
 
@@ -5302,13 +5451,15 @@
       }
       if (sp === 'godzilla') {
         a.breath.state = 'idle'; a.breath.beamPower = 0;
-        a.bite.active = false; a.guard.active = false; a.tailWhip.active = false;
+        a.bite.active = false; a.dash.active = false; a.guard.active = false; a.roar.active = false;
+        a.tailWhip.active = false; a.tailWhip.spinAngle = 0;
       } else if (sp === 'ghidorah') {
         a.beam.state = 'idle'; a.beam.beamPower = 0;
-        a.bite.active = false; a.evade.active = false; a.gravWave.active = false;
+        a.bite.active = false; a.pounceDash.active = false; a.evade.active = false; a.roar.active = false;
+        a.gravWave.active = false; a.gravWave.phase = 'idle'; a.gravWave.beamPower = 0; a.gravWave.vortexPower = 0;
       } else if (sp === 'mothra') {
         a.silk.state = 'idle'; a.silk.beamPower = 0;
-        a.ram.active = false; a.webShot.active = false; a.silkArmor.active = false;
+        a.ram.active = false; a.webShot.active = false; a.silkArmor.active = false; a.roar.active = false;
       }
     };
 
@@ -5341,6 +5492,114 @@
         speed: 3.4, upSpeed: 2.2, spread: 1.2, gravity: 1.2,
         size0: 0.45, size1: 1.65, color: [0.94, 0.96, 1.0, 0.72], life: 0.95
       });
+      // Mothra Larva builds Ultimate Energy (+26%) whenever she successfully wraps a foe in a 3D Silk Cocoon!
+      const cFoeKey = getFoeKey(targetKey);
+      const cFoeAnim = state.fighters[cFoeKey] ? state.fighters[cFoeKey].anim : null;
+      if (getSpecies(cFoeKey) === 'mothra' && cFoeAnim && cFoeAnim.addUltEnergy && !state.allyImago.active) {
+        cFoeAnim.addUltEnergy(26);
+      }
+    };
+
+    const dismissAllyImago = (wasKilled) => {
+      const al = state.allyImago;
+      if (!al || !al.active) return;
+      al.active = false;
+      if (al.anim) {
+        const p = [al.anim.pos[0], al.anim.pos[1] + 0.3, al.anim.pos[2]];
+        spawnShockRing(p, wasKilled ? [1.0, 0.65, 0.25] : [0.55, 1.0, 0.78], wasKilled ? 4.4 : 3.4, 0.42);
+        spawnPuff(p, wasKilled ? 26 : 18, {
+          kind: 'spark', speed: wasKilled ? 8.5 : 5.0, upSpeed: 4.5, spread: 1.4, gravity: 3.5,
+          size0: 0.24, size1: 0.05,
+          color: wasKilled ? [1.35, 0.78, 0.24, 1.0] : [0.58, 1.35, 0.85, 1.0],
+          life: 0.68
+        });
+        if (wasKilled) audio.playExplosion(0.58);
+      }
+      al.ownerRole = null;
+      al.targetRole = null;
+      al.timer = 0;
+    };
+
+    const damageAllyImago = (dmg, hitPos, sparkCol) => {
+      const al = state.allyImago;
+      if (!al || !al.active || state.gameMode === 'showcase' || dmg <= 0) return false;
+      al.hp = Math.max(0, al.hp - dmg);
+      al.hitFlash = 1.0;
+      if (al.ownerRole !== state.playerRole) state.aim.hitMarker = 1.0;
+      const hpPt = hitPos || [al.anim.pos[0], al.anim.pos[1] + 0.25, al.anim.pos[2]];
+      if (Math.random() < 0.45 || dmg >= 18) {
+        spawnPuff(hpPt, 8, {
+          kind: 'spark', speed: 6.2, upSpeed: 3.5, gravity: 9.0,
+          size0: 0.18, size1: 0.04, color: sparkCol || [1.0, 0.88, 0.42, 1.0], life: 0.36
+        });
+      }
+      if (al.hp <= 0) {
+        dismissAllyImago(true);
+      }
+      return true;
+    };
+
+    const triggerUltCallout = (title, sub, accent) => {
+      if (!state.ultBanner) return;
+      state.ultBanner.seq++;
+      state.ultBanner.title = title || '';
+      state.ultBanner.sub = sub || '';
+      state.ultBanner.accent = accent || '#ffe27a';
+      if (typeof opts.onUltCallout === 'function') {
+        opts.onUltCallout(state.ultBanner.title, state.ultBanner.sub, state.ultBanner.accent);
+      }
+    };
+
+    const triggerLarvaSummon = (ownerKey, forceAllow) => {
+      const al = state.allyImago;
+      if (!al || !al.anim || al.active) return false;
+      const ownerF = state.fighters[ownerKey];
+      if (!ownerF || !ownerF.anim || getSpecies(ownerKey) !== 'mothra') return false;
+      const mAnim = ownerF.anim;
+      if (!forceAllow && (!mAnim.summonUlt || mAnim.summonUlt.ultEnergy < mAnim.summonUlt.maxUltEnergy)) return false;
+      if (mAnim.down && mAnim.down.active) return false;
+
+      if (mAnim.summonUlt && state.gameMode !== 'showcase') mAnim.summonUlt.ultEnergy = 0;
+      const targetKey = (state.gameMode === 'showcase') ? null : getFoeKey(ownerKey);
+      const tAnim = (targetKey && state.fighters[targetKey]) ? state.fighters[targetKey].anim : null;
+
+      al.anim.revive();
+      al.anim.worldScale = 0.82;
+      const sy = mAnim.yaw;
+      // Swoop in forward-side toward the enemy so the full Summoned Guardian Imago appears squarely in frame!
+      const sx = mAnim.pos[0] + Math.sin(sy) * 4.8 + Math.cos(sy) * 2.4;
+      const sz = mAnim.pos[2] + Math.cos(sy) * 4.8 - Math.sin(sy) * 2.4;
+      const gY = env.getGroundHeight ? env.getGroundHeight(sx, sz) : 0.0;
+      al.anim.groundY = gY;
+      al.anim.pos = [clamp(sx, -34, 34), gY + (state.gameMode === 'showcase' ? 2.2 : 2.35), clamp(sz, -34, 34)];
+      al.anim.yaw = tAnim
+        ? Math.atan2(tAnim.pos[0] - al.anim.pos[0], tAnim.pos[2] - al.anim.pos[2])
+        : sy;
+      al.anim.targetYaw = al.anim.yaw;
+      al.anim.flight.energy = al.anim.flight.maxEnergy;
+
+      al.active = true;
+      al.ownerRole = ownerKey;
+      al.targetRole = targetKey;
+      al.hp = al.maxHp;
+      al.timer = 0;
+      al.duration = (state.gameMode === 'showcase') ? 14.0 : 20.0;
+      al.hitFlash = 0;
+      al.aiTimer = 0.35;
+      al.orbitSign = Math.random() < 0.5 ? 1 : -1;
+
+      audio.playGravityField();
+      audio.playRoar('mothra');
+      state.shake = Math.max(state.shake, 0.34);
+      triggerUltCallout('聖蛾降臨援護', 'GUARDIAN IMAGO SUMMON', '#68f5b2');
+      const burstPos = [al.anim.pos[0], al.anim.pos[1] + 0.2, al.anim.pos[2]];
+      spawnShockRing(burstPos, [0.55, 1.0, 0.78], 5.6, 0.45);
+      spawnImpactFlare(burstPos, [0.85, 1.0, 0.65], 1.6, 4.4, 0.32);
+      spawnPuff(burstPos, 28, {
+        kind: 'spark', speed: 7.4, upSpeed: 4.2, spread: 1.5, gravity: 2.2,
+        size0: 0.22, size1: 0.05, color: [0.65, 1.45, 0.85, 1.0], life: 0.75
+      });
+      return true;
     };
 
     const triggerShock = (targetKey, durSec) => {
@@ -5657,6 +5916,11 @@
         p.pos[0] += p.vel[0] * dt;
         p.pos[1] += p.vel[1] * dt;
         p.pos[2] += p.vel[2] * dt;
+        if (p.kind === 'petal') {
+          const ph = p.age * 2.6 + (p.seed || 0) * 6.283;
+          p.pos[0] += Math.sin(ph) * 0.65 * dt;
+          p.pos[2] += Math.cos(ph * 0.85) * 0.55 * dt;
+        }
         p.vel[1] -= p.gravity * dt;
         p.rot += p.rotSpd * dt;
         if ((p.kind === 'wdrop' || p.kind === 'wsplash') && p.pos[1] < waterSurfaceY && p.vel[1] < 0) {
@@ -5738,12 +6002,22 @@
         b.destroyed = false;
         b.crushHit = 0;
         b.collapseScale = 1.0;
+        b.fallT = 0;
+        b.fallDone = false;
+        b.fallImpactEmitted = false;
         if (b.isGlb && b.glbRef) { b.glbRef.collapseScale = 1.0; b.glbRef.heat = 0.0; }
         b.h = b.maxH;
         b.heatBlue = 0;
         b.heatGold = 0;
         for (let v = 0; v < b.vertCount; v++) {
-          env.positions[(b.startVert + v) * 3 + 1] = b.origY[v];
+          const i3 = (b.startVert + v) * 3;
+          if (b.origPos) {
+            env.positions[i3]     = b.origPos[v * 3];
+            env.positions[i3 + 1] = b.origPos[v * 3 + 1];
+            env.positions[i3 + 2] = b.origPos[v * 3 + 2];
+          } else {
+            env.positions[i3 + 1] = b.origY[v];
+          }
           env.colors[(b.startVert + v) * 4]     = b.origCol[v * 4];
           env.colors[(b.startVert + v) * 4 + 1] = b.origCol[v * 4 + 1];
           env.colors[(b.startVert + v) * 4 + 2] = b.origCol[v * 4 + 2];
@@ -5751,7 +6025,14 @@
         }
         if (env.foliage && b.fVertCount && b.fOrigY) {
           for (let v = 0; v < b.fVertCount; v++) {
-            env.foliage.positions[(b.fStartVert + v) * 3 + 1] = b.fOrigY[v];
+            const i3 = (b.fStartVert + v) * 3;
+            if (b.fOrigPos) {
+              env.foliage.positions[i3]     = b.fOrigPos[v * 3];
+              env.foliage.positions[i3 + 1] = b.fOrigPos[v * 3 + 1];
+              env.foliage.positions[i3 + 2] = b.fOrigPos[v * 3 + 2];
+            } else {
+              env.foliage.positions[i3 + 1] = b.fOrigY[v];
+            }
           }
         }
       }
@@ -5998,6 +6279,11 @@
       activeLeoMirages.length = 0;
       activeLeoCounters.length = 0;
       activeLeoLasers.length = 0;
+      state.allyImago.active = false;
+      state.allyImago.ownerRole = null;
+      state.allyImago.targetRole = null;
+      state.allyImago.hp = state.allyImago.maxHp;
+      state.allyImago.timer = 0;
       state.showcase.demoWalk = false;
 
       for (const k of ALL_ROLES) {
@@ -6045,6 +6331,11 @@
       activeLeoMirages.length = 0;
       activeLeoCounters.length = 0;
       activeLeoLasers.length = 0;
+      state.allyImago.active = false;
+      state.allyImago.ownerRole = null;
+      state.allyImago.targetRole = null;
+      state.allyImago.hp = state.allyImago.maxHp;
+      state.allyImago.timer = 0;
 
       for (const k of [...ALL_ROLES, 'mirror']) {
         if (state.fighters[k] && state.fighters[k].anim) resetFighterCommon(k);
@@ -6067,10 +6358,31 @@
       pAnim.yaw = pAnim.targetYaw = yawToOpp;
       oAnim.yaw = oAnim.targetYaw = yawToOpp + Math.PI;
       if (leoAnim && state.gameMode === 'training') leoAnim.shineStrike.ultEnergy = 100;
+      if (mlAnim && state.gameMode === 'training') mlAnim.summonUlt.ultEnergy = 100;
       kgAnim.wingsSpread = (state.playerRole === 'ghidorah');
       if (mirrorAnims.ghidorah) mirrorAnims.ghidorah.wingsSpread = false;
 
       resetBuildings();
+      // Pre-seed delicate fine-scale blurred pink sakura petals across Osaka Castle!
+      if ((env.theme || 0) === 2) {
+        const seedCnt = isTouchDevice ? 18 : 34;
+        for (let pi = 0; pi < seedCnt; pi++) {
+          const pSz = 0.052 + Math.random() * 0.036;
+          const px = pAnim.pos[0] + (Math.random() - 0.5) * 24.0;
+          const pz = pAnim.pos[2] + (Math.random() - 0.5) * 24.0;
+          const py = (env.getGroundHeight ? env.getGroundHeight(px, pz) : 0.0) + 0.6 + Math.random() * 5.2;
+          pushParticle({
+            kind: 'petal',
+            pos: [px, py, pz],
+            vel: [0.55 + Math.random() * 0.60, -0.34 - Math.random() * 0.22, -0.25 + Math.random() * 0.55],
+            gravity: 0.02, drag: 0.18, bounce: 0,
+            rot: Math.random() * 6.283, rotSpd: (Math.random() < 0.5 ? -1 : 1) * (1.8 + Math.random() * 2.2), seed: Math.random(),
+            size0: pSz, size1: pSz * 1.10,
+            color: [1.0, 0.78 + Math.random() * 0.12, 0.86 + Math.random() * 0.10, 0.84],
+            age: Math.random() * 2.0, life: 3.8 + Math.random() * 1.8
+          });
+        }
+      }
       snapFollowCamera();
       // Battle Mode Cinema Intro Sequence: "1949 銀座" (BOTH Active Kaiju Skyward Roar!) -> "FIGHT!" (1.0s) -> Combat Unlock!
       if (state.gameMode === 'battle') {
@@ -6260,10 +6572,9 @@
           kgAnim.toggleWingsSpread();
         } else if (state.playerRole === 'godzilla') {
           gzAnim.toggleEmberPreview();
-        } else if (state.playerRole === 'leo') {
+        } else if (state.playerRole === 'leo' || state.playerRole === 'mothra') {
           triggerPlayerSkillF();
         }
-        // Mothra Larva has NO form transformation!
       } else if (e.code === 'Tab' && (state.gameMode === 'training' || state.gameMode === 'showcase')) {
         e.preventDefault();
         const avail = ALL_ROLES.filter(isValidRole);
@@ -6288,8 +6599,8 @@
       } else if (state.gameMode === 'showcase' && e.code === 'Digit5') {
         setShowcasePreset('tail');
       } else if (e.code === 'KeyR') {
-        if (state.arcade && state.arcade.active) retryArcadeStage();
-        else resetMatch();
+        // Disabled in Arcade Mode so pressing R next to E never accidentally wipes a stage run!
+        if (!(state.arcade && state.arcade.active)) resetMatch();
       }
     });
     window.addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -6435,11 +6746,13 @@
       gzAnim.breath.cooldownLeft = 0;
       gzAnim.bite.cooldownLeft = 0;
       gzAnim.jump.cooldownLeft = 0;
+      if (gzAnim.dash) gzAnim.dash.cooldownLeft = 0;
       gzAnim.guard.cooldownLeft = 0;
       gzAnim.tailWhip.cooldownLeft = 0;
       kgAnim.beam.cooldownLeft = 0;
       kgAnim.bite.cooldownLeft = 0;
       kgAnim.flight.cooldownLeft = 0;
+      if (kgAnim.pounceDash) kgAnim.pounceDash.cooldownLeft = 0;
       kgAnim.evade.cooldownLeft = 0;
       kgAnim.gravWave.cooldownLeft = 0;
       kgAnim.flight.energy = kgAnim.flight.maxEnergy;
@@ -6562,7 +6875,12 @@
       enforceShowcaseZeroCooldowns();
       if (state.playerRole === 'godzilla') {
         if (gzAnim.triggerJump()) {
-          audio.playStomp(0.9, state.gameMode !== 'showcase' && env.isWaterAt(gzAnim.pos[0], gzAnim.pos[2]));
+          audio.playStomp(1.0, state.gameMode !== 'showcase' && env.isWaterAt(gzAnim.pos[0], gzAnim.pos[2]));
+          audio.playEvadeWhoosh();
+          spawnPuff([gzAnim.pos[0], (gzAnim.groundY || 0) + 0.10, gzAnim.pos[2]], 10, {
+            speed: 3.0, upSpeed: 1.1, spread: 1.0, gravity: 1.5,
+            size0: 0.45, size1: 1.75, color: [0.34, 0.33, 0.30, 0.44], life: 0.72
+          });
           return true;
         }
       } else if (state.playerRole === 'ghidorah') {
@@ -6573,7 +6891,16 @@
         if (res) {
           if (state.gameMode === 'showcase') kgAnim.flight.energy = kgAnim.flight.maxEnergy;
           if (res.mode === 'flap') audio.playWingFlap();
-          else audio.playStomp(0.85, state.gameMode !== 'showcase' && env.isWaterAt(kgAnim.pos[0], kgAnim.pos[2]));
+          else if (res.mode === 'dash') {
+            audio.playStomp(0.92, state.gameMode !== 'showcase' && env.isWaterAt(kgAnim.pos[0], kgAnim.pos[2]));
+            audio.playEvadeWhoosh();
+            spawnPuff([kgAnim.pos[0], (kgAnim.groundY || 0) + 0.10, kgAnim.pos[2]], 9, {
+              speed: 3.4, upSpeed: 1.0, spread: 1.1, gravity: 1.4,
+              size0: 0.45, size1: 1.85, color: [0.36, 0.34, 0.30, 0.42], life: 0.68
+            });
+          } else {
+            audio.playStomp(0.85, state.gameMode !== 'showcase' && env.isWaterAt(kgAnim.pos[0], kgAnim.pos[2]));
+          }
           return true;
         }
       } else if (state.playerRole === 'leo' && leoAnim) {
@@ -6718,8 +7045,16 @@
           audio.playGravityField();
           audio.playRoar('mothra');
           state.shake = Math.max(state.shake, 0.35);
+          triggerUltCallout('閃耀強襲爆裂', 'SHINE STRIKE BUSTER', '#ffe27a');
           return true;
         }
+      } else if (state.playerRole === 'mothra' && mlAnim) {
+        if (state.gameMode === 'showcase' && state.allyImago.active) {
+          dismissAllyImago(false);
+          return true;
+        }
+        const forceAllow = (state.gameMode !== 'battle');
+        return triggerLarvaSummon('mothra', forceAllow);
       }
       return false;
     }
@@ -6784,18 +7119,32 @@
       const vulnDmgMult = 1.0;
       const vulnBonusStagger = 0;
 
-      // 3) Godzilla E Dual-Arm Guard (-85% dmg, capped at -88% total with Normal Defense, 100% Super-Armor + Perfect Guard!)
+      // 3) Godzilla E Pure Stationary High-Arm & Coiled-Tail Guard (-80% dmg, 100% Super-Armor + Perfect Guard Shockwave!)
       const gzGuarding = isRoleGuarding(targetKey);
       if (gzGuarding && typeof anim.isPerfectGuardWindow === 'function' && anim.isPerfectGuardWindow() && dmg >= 18) {
         anim.onPerfectGuard();
         audio.playGuardClang(true);
-        spawnShockRing([anim.pos[0], anim.pos[1] + 1.9, anim.pos[2]], [0.35, 0.95, 1.0], 3.8, 0.34);
+        spawnShockRing([anim.pos[0], anim.pos[1] + 1.9, anim.pos[2]], [0.35, 0.95, 1.0], 4.2, 0.36);
+        // Push back nearby melee attacker on Perfect Guard to create counter space!
+        if (atkAnim && atkAnim !== anim) {
+          const pdx = atkAnim.pos[0] - anim.pos[0], pdz = atkAnim.pos[2] - anim.pos[2];
+          const pDist = Math.hypot(pdx, pdz);
+          if (pDist > 0.01 && pDist < 5.2) {
+            const pnx = pdx / pDist, pnz = pdz / pDist;
+            if (typeof atkAnim.applyLaunchImpulse === 'function') {
+              atkAnim.applyLaunchImpulse(pnx * 4.2, pnz * 4.2, 0.35);
+            } else {
+              atkAnim.pos[0] += pnx * 1.4;
+              atkAnim.pos[2] += pnz * 1.4;
+            }
+          }
+        }
       }
 
       const atkMult = (!optsDmg.isEnvTrap && aSp === 'godzilla' && atkAnim && atkAnim.overheatMode) ? 1.12 : 1.0;
       const gzStanceDef = (tSp === 'godzilla') ? (anim.overheatMode ? 1.05 : 0.70) : 1.0;
-      const gzGuardDef = gzGuarding ? 0.15 : 1.0;
-      const combinedGzDef = Math.max(0.12, gzStanceDef * gzGuardDef);
+      const gzGuardDef = gzGuarding ? 0.20 : 1.0;
+      const combinedGzDef = Math.max(0.16, gzStanceDef * gzGuardDef);
       const gzStagDef = (tSp === 'godzilla' && !anim.overheatMode) ? 0.75 : 1.0;
       const kgAirStag = ((tSp === 'ghidorah' && anim.flight && anim.flight.airborne) || (tSp === 'leo' && (anim.pos[1] - anim.groundY) > 2.2)) ? 1.20 : 1.0;
 
@@ -6823,8 +7172,17 @@
       const finalDmg = dmg * downProt * biteArmorMult * combinedGzDef * mlArmorDef * leoMirrorDef * atkMult * vulnDmgMult * freezeMult;
       target.hp = Math.max(0, target.hp - finalDmg);
       // Mothra Leo builds Ultimate Energy (0..100%) via dealing damage (~1 full Shine Strike Buster per match!)
-      if (aSp === 'leo' && atkAnim && !optsDmg.isUlt && !optsDmg.isEnvTrap && finalDmg > 0) {
+      if (aSp === 'leo' && atkAnim && !optsDmg.isUlt && !optsDmg.isEnvTrap && !optsDmg.isSummon && finalDmg > 0) {
         atkAnim.addUltEnergy(finalDmg * 0.165);
+      }
+      // Mothra Larva builds Summon Ultimate Energy (0..100%) via damage dealt, surviving hits & cocooning foes (~1 summon per match!)
+      if (!state.allyImago.active && !optsDmg.isEnvTrap && finalDmg > 0) {
+        if (aSp === 'mothra' && atkAnim && atkAnim.addUltEnergy && !optsDmg.isSummon) {
+          atkAnim.addUltEnergy(finalDmg * 0.14);
+        }
+        if (tSp === 'mothra' && anim && anim.addUltEnergy) {
+          anim.addUltEnergy(finalDmg * 0.11);
+        }
       }
       target.hitFlash = superArmor ? 0.38 : 1.0;
       target.timeSinceHit = 0;
@@ -7076,6 +7434,85 @@
         b.hp = 0;
         b.destroyed = true;
         b.lastCollapseEmitScale = 1.0;
+
+        // Trees topple cleanly away from the colliding monster with ZERO explosion/fire/spark VFX!
+        if (b.kind === 'tree') {
+          // Cache full 3D rest coordinates once so the entire rigid tree can rotate & reset cleanly
+          if (!b.origPos) {
+            b.origPos = new Float32Array(b.vertCount * 3);
+            for (let v = 0; v < b.vertCount; v++) {
+              const i3 = (b.startVert + v) * 3;
+              b.origPos[v * 3]     = env.positions[i3];
+              b.origPos[v * 3 + 1] = env.positions[i3 + 1];
+              b.origPos[v * 3 + 2] = env.positions[i3 + 2];
+            }
+          }
+          if (env.foliage && b.fVertCount && !b.fOrigPos) {
+            b.fOrigPos = new Float32Array(b.fVertCount * 3);
+            for (let v = 0; v < b.fVertCount; v++) {
+              const i3 = (b.fStartVert + v) * 3;
+              b.fOrigPos[v * 3]     = env.foliage.positions[i3];
+              b.fOrigPos[v * 3 + 1] = env.foliage.positions[i3 + 1];
+              b.fOrigPos[v * 3 + 2] = env.foliage.positions[i3 + 2];
+            }
+          }
+          // Determine horizontal fall direction pointing directly AWAY from the nearest active kaiju!
+          let bestD2 = Infinity;
+          let srcX = b.x, srcZ = b.z - 1.0;
+          const checkSrc = (anim) => {
+            if (!anim || !anim.pos) return;
+            const d2 = (b.x - anim.pos[0]) ** 2 + (b.z - anim.pos[2]) ** 2;
+            if (d2 < bestD2) { bestD2 = d2; srcX = anim.pos[0]; srcZ = anim.pos[2]; }
+          };
+          const pFighter = state.fighters[state.playerRole];
+          const oFighter = state.fighters[state.opponentRole];
+          if (pFighter && pFighter.anim) checkSrc(pFighter.anim);
+          if (oFighter && oFighter.anim) checkSrc(oFighter.anim);
+          if (state.allyImago && state.allyImago.active && state.allyImago.anim) checkSrc(state.allyImago.anim);
+          let fdx = b.x - srcX, fdz = b.z - srcZ;
+          const flen = Math.hypot(fdx, fdz);
+          if (flen > 0.05) { fdx /= flen; fdz /= flen; }
+          else {
+            const pYaw = (pFighter && pFighter.anim) ? pFighter.anim.yaw : 0;
+            fdx = Math.sin(pYaw); fdz = Math.cos(pYaw);
+          }
+          b.fallDirX = fdx;
+          b.fallDirZ = fdz;
+          b.fallT = 0.0;
+          b.fallDone = false;
+          b.fallImpactEmitted = false;
+
+          audio.playStomp(0.45, false);
+          state.shake = Math.min(0.65, state.shake + 0.08);
+          const baseB = b.baseY || 0.0;
+          if (env.theme === 2) {
+            // Soft sakura petals rustling outward along fall direction
+            const pCnt = isTouchDevice ? 10 : 18;
+            for (let pi = 0; pi < pCnt; pi++) {
+              const pSz = 0.052 + Math.random() * 0.036;
+              pushParticle({
+                kind: 'petal',
+                pos: [b.x + (Math.random() - 0.5) * 1.6, baseB + b.maxH * (0.45 + Math.random() * 0.50), b.z + (Math.random() - 0.5) * 1.6],
+                vel: [fdx * (1.2 + Math.random() * 2.2) + (Math.random() - 0.5) * 1.8, 0.5 + Math.random() * 1.6, fdz * (1.2 + Math.random() * 2.2) + (Math.random() - 0.5) * 1.8],
+                gravity: 0.28, drag: 1.40, bounce: 0,
+                rot: Math.random() * 6.283, rotSpd: (Math.random() < 0.5 ? -1 : 1) * (2.2 + Math.random() * 2.5), seed: Math.random(),
+                size0: pSz, size1: pSz * 1.06,
+                color: [1.0, 0.80 + Math.random() * 0.12, 0.88 + Math.random() * 0.09, 0.86],
+                age: 0, life: 2.5 + Math.random() * 1.4
+              });
+            }
+          } else {
+            // Subtle drifting leaf/twig puffs (no fire, no explosion!)
+            spawnPuff([b.x, baseB + b.maxH * 0.62, b.z], isTouchDevice ? 4 : 8, {
+              speed: 1.8, upSpeed: 1.1, drag: 1.8,
+              spread: 1.3, spreadY: b.maxH * 0.35, gravity: 1.4,
+              size0: 0.28, size1: 0.55,
+              color: [0.22, 0.36, 0.16, 0.55], life: 1.1
+            });
+          }
+          return;
+        }
+
         audio.playCrashCollapse();
         state.shake = Math.min(0.92, state.shake + 0.45);
 
@@ -7084,7 +7521,6 @@
         const wallB = env.colors[b.startVert * 4 + 2] || 0.26;
         const beamKilled = (isBlueBeam || isGoldBeam);
         const sparkCol = isBlueBeam ? [0.32, 0.92, 1.5, 1.0] : [1.45, 0.68, 0.16, 1.0];
-
         // 1) Ground structural shockwave + internal electrical/gas rupture flash & fireballs!
         spawnShockRing([b.x, 0.14, b.z], isBlueBeam ? [0.30, 0.86, 1.2] : [0.95, 0.62, 0.25], Math.max(b.halfX, b.halfZ) * 2.8, 0.42);
         spawnImpactFlare([b.x, b.maxH * 0.48, b.z], isBlueBeam ? [0.35, 0.88, 1.3] : [1.25, 0.65, 0.22], 1.8, 4.2, 0.24);
@@ -7146,7 +7582,70 @@
           damageBuilding(b, b.crushHit * bumpScale, false, false);
           b.crushHit = 0;
         }
-        if (b.destroyed && b.collapseScale > 0.16) {
+        if (b.destroyed && b.kind === 'tree' && !b.fallDone) {
+          // Rigid whole-tree directional topple away from colliding monster (NO squashing!)
+          b.fallT = Math.min(1.0, (b.fallT || 0) + dt * 1.18);
+          const u = b.fallT;
+          // Gravity-accelerating topple with tiny soft ground settle
+          const ang = u < 0.90
+            ? 1.45 * Math.pow(u / 0.90, 2.05)
+            : 1.45 - 0.04 * Math.sin(((u - 0.90) / 0.10) * Math.PI);
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+          const fx = b.fallDirX || 0, fz = b.fallDirZ || 1;
+          const baseB = b.baseY || 0.0;
+          const pivotLift = 0.28 * sa;
+
+          if (b.origPos) {
+            for (let v = 0; v < b.vertCount; v++) {
+              const ox = b.origPos[v * 3];
+              const oy = b.origPos[v * 3 + 1];
+              const oz = b.origPos[v * 3 + 2];
+              const rx = ox - b.x, ry = oy - baseB, rz = oz - b.z;
+              const fProj = rx * fx + rz * fz;
+              const latX = rx - fProj * fx;
+              const latZ = rz - fProj * fz;
+              const newF = fProj * ca + ry * sa;
+              const newY = Math.max(0.04, -fProj * sa + ry * ca + pivotLift);
+              const i3 = (b.startVert + v) * 3;
+              env.positions[i3]     = b.x + latX + newF * fx;
+              env.positions[i3 + 1] = baseB + newY;
+              env.positions[i3 + 2] = b.z + latZ + newF * fz;
+            }
+            dirtyPos = true;
+          }
+          if (env.foliage && b.fVertCount && b.fOrigPos) {
+            for (let v = 0; v < b.fVertCount; v++) {
+              const ox = b.fOrigPos[v * 3];
+              const oy = b.fOrigPos[v * 3 + 1];
+              const oz = b.fOrigPos[v * 3 + 2];
+              const rx = ox - b.x, ry = oy - baseB, rz = oz - b.z;
+              const fProj = rx * fx + rz * fz;
+              const latX = rx - fProj * fx;
+              const latZ = rz - fProj * fz;
+              const newF = fProj * ca + ry * sa;
+              const newY = Math.max(0.06, -fProj * sa + ry * ca + pivotLift);
+              const i3 = (b.fStartVert + v) * 3;
+              env.foliage.positions[i3]     = b.x + latX + newF * fx;
+              env.foliage.positions[i3 + 1] = baseB + newY;
+              env.foliage.positions[i3 + 2] = b.z + latZ + newF * fz;
+            }
+            dirtyFoliage = true;
+          }
+          if (!b.fallImpactEmitted && u >= 0.88) {
+            b.fallImpactEmitted = true;
+            const landX = b.x + fx * b.maxH * 0.62;
+            const landZ = b.z + fz * b.maxH * 0.62;
+            spawnPuff([landX, baseB + 0.20, landZ], isTouchDevice ? 3 : 6, {
+              speed: 1.9, upSpeed: 0.75, drag: 1.8, spread: 1.1, spreadY: 0.25, gravity: 0.4,
+              size0: 0.42, size1: 1.45, color: [0.42, 0.39, 0.34, 0.34], life: 0.85
+            });
+          }
+          if (u >= 1.0) {
+            b.fallDone = true;
+            b.collapseScale = 0.16;
+            b.h = 0.25;
+          }
+        } else if (b.destroyed && b.kind !== 'tree' && b.collapseScale > 0.16) {
           b.collapseScale = Math.max(0.16, b.collapseScale - dt * 1.45);
           b.h = b.maxH * b.collapseScale;
           if (b.isGlb && b.glbRef) b.glbRef.collapseScale = b.collapseScale;
@@ -7326,6 +7825,7 @@
             if (me.triggerShineStrike([foe.pos[0], ty, foe.pos[2]], false)) {
               audio.playGravityField();
               audio.playRoar('mothra');
+              triggerUltCallout('閃耀強襲爆裂', 'SHINE STRIKE BUSTER', '#ffe27a');
             }
           } else if (Math.abs(yawErr) < 0.55) {
             if (dist >= 4.0 && dist <= 16.5 && me.mirage.cooldownLeft <= 0 && Math.random() < 0.34) {
@@ -7339,7 +7839,9 @@
             }
           }
         } else if (aiSp === 'mothra') {
-          if (Math.abs(yawErr) < 0.55) {
+          if (me.summonUlt && me.summonUlt.ultEnergy >= me.summonUlt.maxUltEnergy && !state.allyImago.active && Math.random() < 0.72) {
+            triggerLarvaSummon(aiRole, false);
+          } else if (Math.abs(yawErr) < 0.55) {
             if (dist >= 4.0 && dist <= 15.0 && me.webShot.cooldownLeft <= 0 && Math.random() < 0.42) {
               if (me.triggerWebShot()) audio.playWebShot();
             } else if (dist >= 3.2 && dist <= 14.5 && me.silk.cooldownLeft <= 0 && Math.random() < 0.62) {
@@ -7368,11 +7870,16 @@
               if (me.triggerGravityBeams()) audio.playGravityBeams(me.beam.chargeDuration, me.beam.fireDuration);
             }
           } else if (aiSp === 'ghidorah' && dist > 6.5 && Math.random() < 0.38) {
-            if (!me.wingsSpread) me.wingsSpread = true;
-            const r = me.triggerJumpOrFlap();
-            if (r && r.mode === 'flap') audio.playWingFlap();
-          } else if (aiSp === 'godzilla' && dist > 5.0 && dist < 8.5 && Math.random() < 0.22) {
-            if (me.triggerJump()) audio.playStomp(0.85, false);
+            if (!me.wingsSpread && dist < 9.5 && Math.random() < 0.55) {
+              const r = me.triggerJumpOrFlap();
+              if (r && r.mode === 'dash') { audio.playStomp(0.85, false); audio.playEvadeWhoosh(); }
+            } else {
+              if (!me.wingsSpread) me.wingsSpread = true;
+              const r = me.triggerJumpOrFlap();
+              if (r && r.mode === 'flap') audio.playWingFlap();
+            }
+          } else if (aiSp === 'godzilla' && dist > 5.0 && dist < 9.2 && Math.random() < 0.28) {
+            if (me.triggerJump()) { audio.playStomp(0.95, false); audio.playEvadeWhoosh(); }
           }
         }
       }
@@ -7621,6 +8128,23 @@
             if (Math.random() < 0.45) {
               spawnPuff(mlSilkHit, 1, { speed: 1.8, upSpeed: 1.0, gravity: 1.5, size0: 0.24, size1: 0.95, color: [0.94, 0.96, 1.0, 0.58], life: 0.48 });
             }
+          }
+          // Showcase Mode Preview of Summoned Allied Mothra Imago (gracefully hovering beside/behind Larva!)
+          if (state.allyImago.active && state.allyImago.anim) {
+            const al = state.allyImago;
+            al.timer += effDt;
+            const sy = mlAnim.yaw;
+            const tx = mlAnim.pos[0] - Math.sin(sy) * 2.5 + Math.cos(sy) * 1.9;
+            const tz = mlAnim.pos[2] - Math.cos(sy) * 2.5 - Math.sin(sy) * 1.9;
+            al.anim.groundY = 0;
+            al.anim.pos[0] = lerp(al.anim.pos[0], tx, 1 - Math.exp(-3.5 * effDt));
+            al.anim.pos[2] = lerp(al.anim.pos[2], tz, 1 - Math.exp(-3.5 * effDt));
+            al.anim.pos[1] = lerp(al.anim.pos[1], 2.75 + Math.sin(al.timer * 2.2) * 0.28, 1 - Math.exp(-4.0 * effDt));
+            al.anim.yaw = sy;
+            al.anim.targetYaw = sy;
+            al.anim.flight.energy = al.anim.flight.maxEnergy;
+            al.anim.update(effDt, { groundY: 0, waterDepth: 0, worldMoveX: 0, worldMoveZ: 0 }, null);
+            if (al.timer >= al.duration) dismissAllyImago(false);
           }
         } else if (isLeo) {
           const lEv = leoAnim.lastCombatEvents;
@@ -8232,7 +8756,11 @@
           speed: 3.6, upSpeed: 1.6, spread: 1.5, gravity: 1.5,
           size0: 0.60, size1: 2.3, color: [0.34, 0.33, 0.31, 0.48], life: 0.95
         });
-        if (sl.type === 'jumpLand') {
+        if (sl.type === 'gravitySlam') {
+          audio.playCrashCollapse();
+          state.shake = Math.max(state.shake, 0.72);
+          applyDamage('ghidorah', 75, 0, getTargetCenter('ghidorah'), null, [0.35, 0.82, 1.0], { ignoreDownMult: true });
+        } else if (sl.type === 'jumpLand') {
           const dFoe = Math.hypot(kgFoeAnim.pos[0] - sl.pos[0], kgFoeAnim.pos[2] - sl.pos[2]);
           if (dFoe < 4.5 && kgFoeAnim.pos[1] - kgFoeAnim.groundY < 1.5) {
             applyDamage(kgFoeKey, 46, 26, getTargetCenter(kgFoeKey), v3.norm([kgFoeAnim.pos[0] - sl.pos[0], 0, kgFoeAnim.pos[2] - sl.pos[2]]), [1.0, 0.78, 0.22]);
@@ -8282,7 +8810,7 @@
               const toAim = v3.scale(aimVec, 1 / aimDist);
               const fwdX = Math.sin(kgAnim.yaw), fwdZ = Math.cos(kgAnim.yaw);
               const horizFwd = toAim[0] * fwdX + toAim[2] * fwdZ;
-              if (state.aim.lockedOnEnemy || horizFwd > 0.04) {
+              if (horizFwd > 0.14) {
                 rd = v3.norm(v3.lerp(rd, toAim, 0.96));
               }
             }
@@ -8574,7 +9102,10 @@
         }
         if (!rk.falling) {
           rk.angle0 += rk.orbitSpd * dt;
-          const fc = gzAnim.gravLift.active ? [gzAnim.pos[0], 0, gzAnim.pos[2]] : kgAnim.gravWave.fieldCenter;
+          const kgLiftedFoe = state.fighters[getFoeKey('ghidorah')] && state.fighters[getFoeKey('ghidorah')].anim;
+          const fc = (kgLiftedFoe && kgLiftedFoe.gravLift && kgLiftedFoe.gravLift.active)
+            ? [kgLiftedFoe.pos[0], 0, kgLiftedFoe.pos[2]]
+            : kgAnim.gravWave.fieldCenter;
           rk.pos[0] = lerp(rk.pos[0], fc[0] + Math.cos(rk.angle0) * rk.radius, 1 - Math.exp(-4.0 * dt));
           rk.pos[2] = lerp(rk.pos[2], fc[2] + Math.sin(rk.angle0) * rk.radius, 1 - Math.exp(-4.0 * dt));
           const gy = env.getGroundHeight ? env.getGroundHeight(rk.pos[0], rk.pos[2]) : 0.0;
@@ -8618,32 +9149,40 @@
         const gzFoeKey = getFoeKey('godzilla');
         const gzFoeTarget = getTargetCenter(gzFoeKey);
         const ro = gzAnim.breath.muzzleWorldPos;
-        let rd = gzAnim.breath.beamDirWorld;
+        const origRd = gzAnim.breath.beamDirWorld;
+        let rd = origRd;
+        const fwdX = Math.sin(gzAnim.yaw), fwdZ = Math.cos(gzAnim.yaw);
         if (state.playerRole === 'godzilla' && state.cameraMode === 'follow') {
           const aimVec = v3.sub(state.aim.worldPt, ro);
           const aimDist = v3.len(aimVec);
-          const toAim = aimDist > 0.25 ? v3.scale(aimVec, 1 / aimDist) : rd;
-          const fwdX = Math.sin(gzAnim.yaw), fwdZ = Math.cos(gzAnim.yaw);
+          const toAim = aimDist > 0.25 ? v3.scale(aimVec, 1 / aimDist) : origRd;
           const aimHorizFwd = toAim[0] * fwdX + toAim[2] * fwdZ;
           const toFoe = v3.sub(gzFoeTarget, ro);
           const foeDist = v3.len(toFoe);
-          const toFoeDir = foeDist > 0.1 ? v3.scale(toFoe, 1 / foeDist) : rd;
-          if (state.aim.lockedOnEnemy && aimDist > 0.4) {
-            // Exact true-crosshair lock even when firing steeply down from rooftops or high up at flying kaiju!
-            rd = v3.norm(v3.lerp(rd, toAim, 0.98));
-          } else if (aimDist > 1.2 && aimHorizFwd > 0.04) {
-            rd = v3.norm(v3.lerp(rd, toAim, 0.96));
-            if (foeDist < 14.0 && v3.dot(rd, toFoeDir) > 0.93) {
+          const toFoeDir = foeDist > 0.15 ? v3.scale(toFoe, 1 / foeDist) : origRd;
+          const foeHorizFwd = toFoeDir[0] * fwdX + toFoeDir[2] * fwdZ;
+          if (state.aim.lockedOnEnemy && aimDist > 0.4 && aimHorizFwd > 0.14) {
+            // Exact true-crosshair lock when target point is in front of muzzle (never flips backward at 0-distance!)
+            rd = v3.norm(v3.lerp(origRd, toAim, 0.98));
+          } else if (aimDist > 1.2 && aimHorizFwd > 0.14) {
+            rd = v3.norm(v3.lerp(origRd, toAim, 0.96));
+            if (foeDist < 14.0 && foeHorizFwd > 0.18 && v3.dot(rd, toFoeDir) > 0.93) {
               rd = v3.norm(v3.lerp(rd, toFoeDir, 0.65));
             }
-          } else if (foeDist < 10.0 && (toFoeDir[0] * fwdX + toFoeDir[2] * fwdZ) > 0.25 && v3.dot(rd, toFoeDir) > 0.72) {
-            rd = v3.norm(v3.lerp(rd, toFoeDir, 0.85));
+          } else if (foeDist < 10.0 && foeHorizFwd > 0.22 && v3.dot(origRd, toFoeDir) > 0.65) {
+            rd = v3.norm(v3.lerp(origRd, toFoeDir, 0.85));
           }
         } else {
-          const toFoeDir = v3.norm(v3.sub(gzFoeTarget, ro));
-          if (v3.dot([rd[0], 0, rd[2]], [toFoeDir[0], 0, toFoeDir[2]]) > 0.72) {
-            rd = v3.norm(v3.lerp(rd, toFoeDir, 0.72));
+          const toFoe = v3.sub(gzFoeTarget, ro);
+          const foeDist = v3.len(toFoe);
+          const toFoeDir = foeDist > 0.2 ? v3.scale(toFoe, 1 / foeDist) : origRd;
+          if ((toFoeDir[0] * fwdX + toFoeDir[2] * fwdZ) > 0.25 && v3.dot([origRd[0], 0, origRd[2]], [toFoeDir[0], 0, toFoeDir[2]]) > 0.72) {
+            rd = v3.norm(v3.lerp(origRd, toFoeDir, 0.72));
           }
+        }
+        // Ironclad forward-hemisphere guard: beam can NEVER fire backward through Godzilla's own skull at 0-distance!
+        if ((rd[0] * fwdX + rd[2] * fwdZ) < 0.12) {
+          rd = origRd;
         }
 
         const isGzOverRange = !!(gzAnim.overheatMode || gzAnim.breath.previewEmberLock);
@@ -8679,7 +9218,18 @@
         }
         const isGzOver = !!(gzAnim.overheatMode || gzAnim.breath.previewEmberLock);
         const tFoe = raySphereHit(ro, rd, gzFoeTarget, getTargetRadius(gzFoeKey) + 0.25, bestT);
-        if (tFoe !== null) {
+        const alGz = state.allyImago;
+        const tAllyGz = (alGz.active && alGz.ownerRole !== 'godzilla' && alGz.anim)
+          ? raySphereHit(ro, rd, [alGz.anim.pos[0], alGz.anim.pos[1] + 0.2, alGz.anim.pos[2]], 2.05, tFoe !== null ? tFoe : bestT)
+          : null;
+        if (tAllyGz !== null) {
+          bestT = tAllyGz;
+          hitBuilding = null; hitTrap = null; hitSurfaceKind = null;
+          const hitPt = v3.add(ro, v3.scale(rd, bestT));
+          const sparkCol = isGzOver ? [1.0, 0.28, 0.85] : [0.25, 0.86, 1.0];
+          const beamDps = isGzOver ? 180 : 148;
+          damageAllyImago(beamDps * dt * gzAnim.breath.beamPower, hitPt, sparkCol);
+        } else if (tFoe !== null) {
           bestT = tFoe;
           hitBuilding = null; hitTrap = null; hitSurfaceKind = null;
           const hitPt = v3.add(ro, v3.scale(rd, bestT));
@@ -8763,11 +9313,12 @@
       if (kgActive && kgAnim.beam.beamPower > 0.05) {
         const kgFoeKey = getFoeKey('ghidorah');
         const foeTarget = getTargetCenter(kgFoeKey);
+        const kgFwdX = Math.sin(kgAnim.yaw), kgFwdZ = Math.cos(kgAnim.yaw);
         for (let m = 0; m < 3; m++) {
           const ro = kgAnim.muzzles[m].pos;
-          let rd = kgAnim.muzzles[m].dir;
+          const origRd = kgAnim.muzzles[m].dir;
+          let rd = origRd;
           if (state.playerRole === 'ghidorah' && state.cameraMode === 'follow') {
-            const fwdX = Math.sin(kgAnim.yaw), fwdZ = Math.cos(kgAnim.yaw);
             const rgtX = Math.cos(kgAnim.yaw), rgtZ = -Math.sin(kgAnim.yaw);
             const sideAmt = m === 0 ? 0.0 : (m === 1 ? 0.26 : -0.26);
             const targetPt = [
@@ -8777,27 +9328,34 @@
             ];
             const aimVec = v3.sub(targetPt, ro);
             const aimDist = v3.len(aimVec);
-            const toAim = aimDist > 0.25 ? v3.scale(aimVec, 1 / aimDist) : rd;
-            const aimHorizFwd = toAim[0] * fwdX + toAim[2] * fwdZ;
+            const toAim = aimDist > 0.25 ? v3.scale(aimVec, 1 / aimDist) : origRd;
+            const aimHorizFwd = toAim[0] * kgFwdX + toAim[2] * kgFwdZ;
             const toFoe = v3.sub(foeTarget, ro);
             const foeDist = v3.len(toFoe);
-            const toFoeDir = foeDist > 0.1 ? v3.scale(toFoe, 1 / foeDist) : rd;
-            if (state.aim.lockedOnEnemy && aimDist > 0.4) {
-              // All 3 dragon heads converge dead-on to the crosshair even when firing 65° down from Osaka Castle Keep!
-              rd = v3.norm(v3.lerp(rd, toAim, 0.98));
-            } else if (aimDist > 1.2 && aimHorizFwd > 0.04) {
-              rd = v3.norm(v3.lerp(rd, toAim, 0.96));
-              if (foeDist < 14.0 && v3.dot(rd, toFoeDir) > 0.93) {
+            const toFoeDir = foeDist > 0.15 ? v3.scale(toFoe, 1 / foeDist) : origRd;
+            const foeHorizFwd = toFoeDir[0] * kgFwdX + toFoeDir[2] * kgFwdZ;
+            if (state.aim.lockedOnEnemy && aimDist > 0.4 && aimHorizFwd > 0.14) {
+              // All 3 dragon heads converge dead-on to the crosshair when in front of muzzles (never backward at 0-distance!)
+              rd = v3.norm(v3.lerp(origRd, toAim, 0.98));
+            } else if (aimDist > 1.2 && aimHorizFwd > 0.14) {
+              rd = v3.norm(v3.lerp(origRd, toAim, 0.96));
+              if (foeDist < 14.0 && foeHorizFwd > 0.18 && v3.dot(rd, toFoeDir) > 0.93) {
                 rd = v3.norm(v3.lerp(rd, toFoeDir, 0.65));
               }
-            } else if (foeDist < 10.0 && (toFoeDir[0] * fwdX + toFoeDir[2] * fwdZ) > 0.25 && v3.dot(rd, toFoeDir) > 0.72) {
-              rd = v3.norm(v3.lerp(rd, toFoeDir, 0.82));
+            } else if (foeDist < 10.0 && foeHorizFwd > 0.22 && v3.dot(origRd, toFoeDir) > 0.65) {
+              rd = v3.norm(v3.lerp(origRd, toFoeDir, 0.82));
             }
           } else {
-            const toFoeDir = v3.norm(v3.sub(foeTarget, ro));
-            if (v3.dot([rd[0], 0, rd[2]], [toFoeDir[0], 0, toFoeDir[2]]) > 0.74) {
-              rd = v3.norm(v3.lerp(rd, toFoeDir, 0.76));
+            const toFoe = v3.sub(foeTarget, ro);
+            const foeDist = v3.len(toFoe);
+            const toFoeDir = foeDist > 0.2 ? v3.scale(toFoe, 1 / foeDist) : origRd;
+            if ((toFoeDir[0] * kgFwdX + toFoeDir[2] * kgFwdZ) > 0.25 && v3.dot([origRd[0], 0, origRd[2]], [toFoeDir[0], 0, toFoeDir[2]]) > 0.74) {
+              rd = v3.norm(v3.lerp(origRd, toFoeDir, 0.76));
             }
+          }
+          // Ironclad forward-hemisphere guard: dragon heads can NEVER fire backward through their own necks at 0-distance!
+          if ((rd[0] * kgFwdX + rd[2] * kgFwdZ) < 0.12) {
+            rd = origRd;
           }
           let bestT = 36.0;
           let hitSurfaceKind = null;
@@ -8830,7 +9388,16 @@
             }
           }
           const tFoe = raySphereHit(ro, rd, foeTarget, getTargetRadius(kgFoeKey) + 0.25, bestT);
-          if (tFoe !== null) {
+          const alKg = state.allyImago;
+          const tAllyKg = (alKg.active && alKg.ownerRole !== 'ghidorah' && alKg.anim)
+            ? raySphereHit(ro, rd, [alKg.anim.pos[0], alKg.anim.pos[1] + 0.2, alKg.anim.pos[2]], 2.05, tFoe !== null ? tFoe : bestT)
+            : null;
+          if (tAllyKg !== null) {
+            bestT = tAllyKg;
+            hitB = null; hitTr = null; hitSurfaceKind = null;
+            const hitPt = v3.add(ro, v3.scale(rd, bestT));
+            damageAllyImago(52 * dt * kgAnim.beam.beamPower, hitPt, [1.0, 0.82, 0.20]);
+          } else if (tFoe !== null) {
             bestT = tFoe;
             hitB = null; hitTr = null; hitSurfaceKind = null;
             const hitPt = v3.add(ro, v3.scale(rd, bestT));
@@ -8959,11 +9526,11 @@
               const aimHorizFwd = toAim[0] * fwdX + toAim[2] * fwdZ;
               const toFoe = v3.sub(leoFoeTarget, ro);
               const foeDist = v3.len(toFoe);
-              const toFoeDir = foeDist > 0.1 ? v3.scale(toFoe, 1 / foeDist) : rd;
+              const toFoeDir = foeDist > 0.15 ? v3.scale(toFoe, 1 / foeDist) : rd;
               const foeHorizFwd = toFoeDir[0] * fwdX + toFoeDir[2] * fwdZ;
-              if (state.aim.lockedOnEnemy && aimDist > 0.4) {
+              if (state.aim.lockedOnEnemy && aimDist > 0.4 && aimHorizFwd > 0.14) {
                 rd = toAim;
-              } else if (aimDist > 1.2 && aimHorizFwd > 0.04) {
+              } else if (aimDist > 1.2 && aimHorizFwd > 0.14) {
                 // Always shoot cleanly toward the crosshair even when diving steeply down from 6m altitude!
                 rd = toAim;
                 if (foeDist < 16.5 && foeHorizFwd > 0.45 && v3.dot(toAim, toFoeDir) > 0.90) {
@@ -8971,6 +9538,9 @@
                 }
               } else if (foeDist < 16.5 && foeHorizFwd > 0.35) {
                 rd = toFoeDir;
+              }
+              if ((rd[0] * fwdX + rd[2] * fwdZ) < 0.12) {
+                rd = ls.dir.slice();
               }
             } else {
               const toFoeDir = v3.norm(v3.sub(leoFoeTarget, ro));
@@ -8982,7 +9552,142 @@
             });
           }
         }
-        // Advance Flying Tri-Node Prismatic Laser Bolts (Swept Segment Hit Detection -> Pure Particle Sparks on Impact!)
+        // E Defense Skill: Drifting Fine Emerald-Green Glittering Scale Dust around Leo's Body!
+        if (leoAnim.mirror && leoAnim.mirror.active && Math.random() < dt * 36.0) {
+          const ang = Math.random() * 6.283185;
+          const r = 0.8 + Math.random() * 1.9;
+          const sp = [leoAnim.pos[0] + Math.cos(ang) * r, leoAnim.pos[1] + (Math.random() - 0.4) * 1.6, leoAnim.pos[2] + Math.sin(ang) * r];
+          spawnPuff(sp, 2, {
+            kind: 'spark', speed: 0.9, upSpeed: 0.45, spread: 0.35, gravity: 0.25,
+            size0: 0.14, size1: 0.03,
+            color: Math.random() < 0.72 ? [0.32, 1.25, 0.62, 0.95] : [0.78, 1.25, 0.55, 0.90],
+            life: 0.55
+          });
+        }
+      }
+
+      // Autonomous Summoned Allied Mothra Imago Update (Larva F-Ultimate: HP 200, 20s, Cross Laser + Excel Dash!)
+      if (state.allyImago.active && state.allyImago.anim) {
+        const al = state.allyImago;
+        const aAnim = al.anim;
+        al.timer += dt;
+        al.hitFlash = Math.max(0, al.hitFlash - dt * 4.5);
+        const ownerF = al.ownerRole ? state.fighters[al.ownerRole] : null;
+        const targetF = al.targetRole ? state.fighters[al.targetRole] : null;
+        if (state.winner || al.timer >= al.duration || !ownerF || ownerF.hp <= 0 || !targetF || !targetF.anim) {
+          dismissAllyImago(false);
+        } else {
+          const tCtr = getTargetCenter(al.targetRole);
+          const dx = tCtr[0] - aAnim.pos[0];
+          const dz = tCtr[2] - aAnim.pos[2];
+          const hDist = Math.hypot(dx, dz) || 0.001;
+          const dirX = dx / hDist, dirZ = dz / hDist;
+          const desiredYaw = Math.atan2(dx, dz);
+          const yawDiff = Math.atan2(Math.sin(desiredYaw - aAnim.yaw), Math.cos(desiredYaw - aAnim.yaw));
+          aAnim.yaw += yawDiff * (1 - Math.exp(-5.2 * dt));
+          aAnim.targetYaw = aAnim.yaw;
+
+          // Smooth aerial pursuit/orbit around enemy (ALWAYS faces the enemy so Cross Laser & Excel Dash fire reliably!)
+          const gY = env.getGroundHeight ? env.getGroundHeight(aAnim.pos[0], aAnim.pos[2]) : 0.0;
+          const wantAlt = aAnim.excelDash.active
+            ? Math.max(gY + 1.65, tCtr[1] + 0.35)
+            : (gY + 2.35 + Math.sin(al.timer * 2.1) * 0.42);
+          aAnim.pos[1] = lerp(aAnim.pos[1], wantAlt, 1 - Math.exp(-3.8 * dt));
+          const radPull = hDist > 11.0 ? 1.0 : (hDist < 5.2 ? -0.60 : 0.20);
+          const strafeAmt = hDist > 13.0 ? 0.25 : 0.65;
+          const strafeX = -dirZ * al.orbitSign * strafeAmt + dirX * radPull;
+          const strafeZ =  dirX * al.orbitSign * strafeAmt + dirZ * radPull;
+          const sLen = Math.hypot(strafeX, strafeZ) || 1;
+          const aimPitchAlly = clamp(Math.atan2(tCtr[1] - aAnim.pos[1], Math.max(1.0, hDist)), -0.78, 0.45);
+          aAnim.flight.energy = aAnim.flight.maxEnergy;
+
+          // Decide Attack BEFORE update so yaw is locked onto foe when triggering Cross Laser or Excel Dash!
+          al.aiTimer -= dt;
+          if (al.aiTimer <= 0 && !state.battleIntro.active) {
+            al.aiTimer = 0.58 + Math.random() * 0.42;
+            if (Math.random() < 0.28) al.orbitSign *= -1;
+            aAnim.yaw = desiredYaw;
+            aAnim.targetYaw = desiredYaw;
+            if (hDist < 9.8 && aAnim.excelDash.cooldownLeft <= 0 && Math.random() < 0.44) {
+              if (aAnim.triggerExcelDash()) { audio.playEvadeWhoosh(); audio.playMothraWingFlap(); }
+            } else if (hDist <= 22.0 && aAnim.crossLaser.cooldownLeft <= 0) {
+              if (aAnim.triggerCrossLaser()) audio.playCrossLaser();
+            }
+          }
+
+          aAnim.update(dt, {
+            groundY: gY, waterDepth: 0,
+            worldMoveX: strafeX / sLen, worldMoveZ: strafeZ / sLen,
+            aimYaw: desiredYaw, aimPitch: aimPitchAlly
+          }, env.buildings);
+          // Override sideways strafe-facing so Summoned Imago stays cleanly oriented toward the enemy target!
+          const postDiff = Math.atan2(Math.sin(desiredYaw - aAnim.yaw), Math.cos(desiredYaw - aAnim.yaw));
+          aAnim.yaw += postDiff * (1 - Math.exp(-9.5 * dt));
+          aAnim.targetYaw = desiredYaw;
+          aAnim.pos[0] = clamp(aAnim.pos[0], -35, 35);
+          aAnim.pos[2] = clamp(aAnim.pos[2], -35, 35);
+
+          // Process Ally Imago Combat Events (Cross Laser Bolts & Excel Dash)
+          const alEv = aAnim.lastCombatEvents;
+          if (alEv) {
+            for (const ls of alEv.laserShots || []) {
+              const rd = v3.norm(v3.sub(tCtr, ls.origin));
+              activeLeoLasers.push({
+                owner: al.ownerRole, isSummon: true, dmg: 22,
+                origin: ls.origin.slice(), pos: ls.origin.slice(), dir: rd,
+                speed: 44.0, boltLen: 3.6, distTraveled: 0, age: 0, life: 0.55, seed: Math.random() * 10.0
+              });
+            }
+            for (const dh of alEv.dashHits || []) {
+              const dF = Math.hypot(tCtr[0] - dh.pos[0], tCtr[2] - dh.pos[2]);
+              if (dF < getTargetRadius(al.targetRole) + 3.6) {
+                audio.playExplosion(0.45);
+                applyDamage(al.targetRole, 32, 12, tCtr, dh.dir, [0.55, 1.0, 0.72], { isSummon: true });
+              }
+            }
+          }
+
+          // Check Enemy Melee Attacks Hitting & Killing the Ally Imago!
+          const alCtr = [aAnim.pos[0], aAnim.pos[1] + 0.2, aAnim.pos[2]];
+          const foeEv = targetF.anim.lastCombatEvents;
+          if (foeEv) {
+            const meleeHits = [
+              ...(foeEv.biteHits || []).map(h => ({ pos: h.pos, r: 3.8, dmg: h.dmg || 44 })),
+              ...(foeEv.tailWhipHits || []).map(h => ({ pos: h.pos, r: 5.5, dmg: h.dmg || 58 })),
+              ...(foeEv.guardChargeHits || []).map(h => ({ pos: h.pos, r: 4.2, dmg: h.dmg || 55 })),
+              ...(foeEv.biteSnaps || []).map(h => ({ pos: h.pos, r: 4.2, dmg: h.isFinisher ? 52 : 34 })),
+              ...(foeEv.dashHits || []).map(h => ({ pos: h.pos, r: 3.8, dmg: h.dmg || 42 })),
+              ...(foeEv.ramHits || []).map(h => ({ pos: h.pos, r: 3.4, dmg: 32 }))
+            ];
+            for (const mh of meleeHits) {
+              if (!al.active) break;
+              if (v3.dist(mh.pos, alCtr) <= mh.r) {
+                damageAllyImago(mh.dmg, alCtr, [1.0, 0.78, 0.32]);
+              }
+            }
+          }
+          // Soft emerald-gold guardian aura dust while active
+          if (al.active && Math.random() < dt * 16.0) {
+            spawnPuff([alCtr[0] + (Math.random() - 0.5) * 2.2, alCtr[1] + (Math.random() - 0.5) * 0.8, alCtr[2] + (Math.random() - 0.5) * 2.2], 1, {
+              kind: 'spark', speed: 0.7, upSpeed: 0.4, gravity: 0.15,
+              size0: 0.13, size1: 0.03, color: [0.65, 1.35, 0.78, 0.90], life: 0.48
+            });
+          }
+        }
+      }
+
+      // Global Active Prismatic Laser Bolts (handles Mothra Leo, Mirror Leo & Larva's Summoned Ally Imago!)
+      if (activeLeoLasers.length > 0) {
+        const spawnLeoBoltSparks = (pt) => {
+          spawnPuff(pt, 10, {
+            kind: 'spark', speed: 6.2, upSpeed: 4.0, spread: 0.45, gravity: 7.5, bounce: 0.3,
+            size0: 0.15, size1: 0.04, color: [1.45, 1.25, 0.62, 1.0], life: 0.42
+          });
+          spawnPuff(pt, 8, {
+            kind: 'spark', speed: 5.6, upSpeed: 3.6, spread: 0.50, gravity: 6.0, bounce: 0.25,
+            size0: 0.14, size1: 0.04, color: [1.45, 0.68, 1.05, 1.0], life: 0.45
+          });
+        };
         for (let i = activeLeoLasers.length - 1; i >= 0; i--) {
           const bolt = activeLeoLasers[i];
           bolt.age += dt;
@@ -9011,40 +9716,37 @@
           if (tFoe !== null) {
             bestT = tFoe; hitKind = 'foe'; hitB = null; hitTr = null;
           }
+          const alB = state.allyImago;
+          if (alB.active && alB.anim && alB.ownerRole !== bolt.owner) {
+            const tAl = raySphereHit(prevPos, bolt.dir, [alB.anim.pos[0], alB.anim.pos[1] + 0.2, alB.anim.pos[2]], 2.1, bestT);
+            if (tAl !== null) { bestT = tAl; hitKind = 'ally'; hitB = null; hitTr = null; }
+          }
           bolt.pos[0] = prevPos[0] + bolt.dir[0] * bestT;
           bolt.pos[1] = prevPos[1] + bolt.dir[1] * bestT;
           bolt.pos[2] = prevPos[2] + bolt.dir[2] * bestT;
           bolt.distTraveled += bestT;
-          if (hitKind === 'foe') {
-            applyDamage(boltFoeKey, 36, 13, null, [bolt.dir[0], 0, bolt.dir[2]], [1.0, 0.82, 0.92], { isBeam: true, beamOrigin: bolt.origin });
-            spawnLeoLaserSparks(bolt.pos);
+          if (hitKind === 'ally') {
+            damageAllyImago(bolt.dmg || 36, bolt.pos, [1.0, 0.82, 0.92]);
+            spawnLeoBoltSparks(bolt.pos);
+            activeLeoLasers.splice(i, 1);
+          } else if (hitKind === 'foe') {
+            applyDamage(boltFoeKey, bolt.dmg || 36, bolt.isSummon ? 5 : 13, null, [bolt.dir[0], 0, bolt.dir[2]], [1.0, 0.82, 0.92], { isBeam: true, isSummon: !!bolt.isSummon, beamOrigin: bolt.origin });
+            spawnLeoBoltSparks(bolt.pos);
             activeLeoLasers.splice(i, 1);
           } else if (hitKind === 'trap' && hitTr) {
             detonateTrap(hitTr);
-            spawnLeoLaserSparks(bolt.pos);
+            spawnLeoBoltSparks(bolt.pos);
             activeLeoLasers.splice(i, 1);
           } else if (hitKind === 'building' && hitB) {
-            damageBuilding(hitB, 68, true, false);
-            spawnLeoLaserSparks(bolt.pos);
+            damageBuilding(hitB, bolt.isSummon ? 28 : 68, true, false);
+            spawnLeoBoltSparks(bolt.pos);
             activeLeoLasers.splice(i, 1);
           } else if (hitKind) {
-            spawnLeoLaserSparks(bolt.pos);
+            spawnLeoBoltSparks(bolt.pos);
             activeLeoLasers.splice(i, 1);
           } else if (bolt.age >= bolt.life) {
             activeLeoLasers.splice(i, 1);
           }
-        }
-        // E Defense Skill: Drifting Fine Emerald-Green Glittering Scale Dust around Leo's Body!
-        if (leoAnim.mirror && leoAnim.mirror.active && Math.random() < dt * 36.0) {
-          const ang = Math.random() * 6.283185;
-          const r = 0.8 + Math.random() * 1.9;
-          const sp = [leoAnim.pos[0] + Math.cos(ang) * r, leoAnim.pos[1] + (Math.random() - 0.4) * 1.6, leoAnim.pos[2] + Math.sin(ang) * r];
-          spawnPuff(sp, 2, {
-            kind: 'spark', speed: 0.9, upSpeed: 0.45, spread: 0.35, gravity: 0.25,
-            size0: 0.14, size1: 0.03,
-            color: Math.random() < 0.72 ? [0.32, 1.25, 0.62, 0.95] : [0.78, 1.25, 0.55, 0.90],
-            life: 0.55
-          });
         }
       }
 
@@ -9170,11 +9872,16 @@
           for (const rh of mEv.ramHits || []) {
             if (Math.hypot(mFoeAnim.pos[0] - rh.pos[0], mFoeAnim.pos[2] - rh.pos[2]) < 3.65) applyDamage(mFoeKey, rh.dmg, rh.stagger, mFoeCtr, rh.dir, [1.0, 0.65, 0.55]);
           }
+          const mFwdX = Math.sin(mAnim.yaw), mFwdZ = Math.cos(mAnim.yaw);
           for (const ws of mEv.webShots || []) {
-            activeWebs.push({ owner: 'mirror', pos: ws.pos.slice(), dir: v3.norm(v3.sub(mFoeCtr, ws.pos)), speed: 20.0, age: 0, life: 1.55, seed: Math.random() * 6.28 });
+            let wd = v3.norm(v3.sub(mFoeCtr, ws.pos));
+            if ((wd[0] * mFwdX + wd[2] * mFwdZ) < 0.12) wd = v3.norm([mFwdX, 0.05, mFwdZ]);
+            activeWebs.push({ owner: 'mirror', pos: ws.pos.slice(), dir: wd, speed: 20.0, age: 0, life: 1.55, seed: Math.random() * 6.28 });
           }
           if (mAnim.silk && mAnim.silk.beamPower > 0.03) {
-            const ro = mAnim.silk.muzzleWorldPos, rd = v3.norm(v3.sub(mFoeCtr, ro));
+            const ro = mAnim.silk.muzzleWorldPos;
+            let rd = v3.norm(v3.sub(mFoeCtr, ro));
+            if ((rd[0] * mFwdX + rd[2] * mFwdZ) < 0.12) rd = v3.norm([mFwdX, 0.05, mFwdZ]);
             const tFoe = raySphereHit(ro, rd, mFoeCtr, getTargetRadius(mFoeKey) + 0.5, 17.5);
             if (tFoe !== null && !mAnim.silk.hitApplied) {
               mAnim.silk.hitApplied = true;
@@ -9278,19 +9985,21 @@
           });
         }
       } else if (curThemeAmb === 2) {
+        // Osaka Castle Spring Sakura Fubuki — Delicate Fine Blurred Pink Sakura Petals (subtle up-close V-notch!)
         ashMoteTimer -= dt;
         if (ashMoteTimer <= 0) {
-          ashMoteTimer = isTouchDevice ? 0.22 : 0.12;
+          ashMoteTimer = isTouchDevice ? 0.22 : 0.13;
           const pRef = state.fighters[state.playerRole].anim.pos;
+          const pSz = 0.052 + Math.random() * 0.036;
           pushParticle({
-            kind: 'puff',
-            pos: [pRef[0] + (Math.random() - 0.5) * 24.0, pRef[1] + 1.5 + Math.random() * 6.0, pRef[2] + (Math.random() - 0.5) * 24.0],
+            kind: 'petal',
+            pos: [pRef[0] + (Math.random() - 0.5) * 24.0, pRef[1] + 1.4 + Math.random() * 5.8, pRef[2] + (Math.random() - 0.5) * 24.0],
             vel: [0.55 + Math.random() * 0.60, -0.34 - Math.random() * 0.22, -0.25 + Math.random() * 0.55],
-            gravity: 0.03, drag: 0.18, bounce: 0,
-            rot: Math.random() * 6.283, rotSpd: 2.8 + Math.random() * 2.2, seed: Math.random(),
-            size0: 0.068, size1: 0.098,
-            color: [1.0, 0.70 + Math.random() * 0.16, 0.82 + Math.random() * 0.12, 0.88],
-            age: 0, life: 3.2 + Math.random() * 1.6
+            gravity: 0.02, drag: 0.18, bounce: 0,
+            rot: Math.random() * 6.283, rotSpd: (Math.random() < 0.5 ? -1 : 1) * (2.0 + Math.random() * 2.2), seed: Math.random(),
+            size0: pSz, size1: pSz * 1.12,
+            color: [1.0, 0.78 + Math.random() * 0.12, 0.86 + Math.random() * 0.10, 0.84],
+            age: 0, life: 3.6 + Math.random() * 1.6
           });
         }
       }
@@ -9687,7 +10396,7 @@
         gl.drawElements(gl.TRIANGLES, mlGL.count, mlGL.type, 0);
       };
 
-      const drawLeoSolid = (anim, ft, altFlag, passVP, passEye, isRefl) => {
+      const drawLeoSolid = (anim, ft, altFlag, passVP, passEye, isRefl, isSummon) => {
         gl.disable(gl.CULL_FACE);
         gl.useProgram(progLeo);
         gl.uniformMatrix4fv(uLeo.uViewProj, false, passVP);
@@ -9697,9 +10406,9 @@
         gl.uniform3fv(uLeo.uCamPos, passEye);
         gl.uniform3fv(uLeo.uSunDir, sunDir);
         gl.uniform1f(uLeo.uTime, nowSec);
-        gl.uniform1f(uLeo.uFurLenScale, 0.60);
-        gl.uniform1f(uLeo.uScalePower, anim.scalePower || 0.0);
-        gl.uniform1f(uLeo.uMirrorGlow, anim.mirror ? anim.mirror.glow : 0.0);
+        gl.uniform1f(uLeo.uFurLenScale, isSummon ? 0.48 : 0.60);
+        gl.uniform1f(uLeo.uScalePower, isSummon ? 0.18 : (anim.scalePower || 0.0));
+        gl.uniform1f(uLeo.uMirrorGlow, isSummon ? 0.16 : (anim.mirror ? anim.mirror.glow : 0.0));
         gl.uniform1f(uLeo.uHitFlash, ft.hitFlash);
         gl.uniform1f(uLeo.uFreezeLevel, anim.freeze ? anim.freeze.level : 0.0);
         gl.uniform1i(uLeo.uStudioMode, isStudio ? 1 : 0);
@@ -9709,7 +10418,8 @@
         gl.bindVertexArray(leoGL.base.vao);
         gl.drawElements(gl.TRIANGLES, leoGL.base.count, leoGL.base.type, 0);
         if (!isRefl) {
-          const leoShells = isTouchDevice ? 4 : 10;
+          // Lightweight GPU budget for 3rd kaiju (Summoned Ally Imago): 1 shell on mobile (2 total draws!), 4 on PC!
+          const leoShells = isSummon ? (isTouchDevice ? 1 : 4) : (isTouchDevice ? 4 : 10);
           gl.bindVertexArray(leoGL.fur.vao);
           for (let sh = 1; sh <= leoShells; sh++) {
             gl.uniform1f(uLeo.uShellH, sh / leoShells);
@@ -9722,12 +10432,17 @@
         if (showGz) drawGzSolid(gzAnim, state.fighters.godzilla, 0, passVP, passEye);
         if (showKg) drawKgSolid(kgAnim, state.fighters.ghidorah, 0, passVP, passEye);
         if (showMl) drawMlSolid(mlAnim, state.fighters.mothra, 0, passVP, passEye);
-        if (showLeo) drawLeoSolid(leoAnim, state.fighters.leo, 0, passVP, passEye, isRefl);
+        if (showLeo) drawLeoSolid(leoAnim, state.fighters.leo, 0, passVP, passEye, isRefl, false);
         if (showMirror) {
           if (mirrorSp === 'godzilla') drawGzSolid(mirrorA, mirrorF, 1, passVP, passEye);
           else if (mirrorSp === 'ghidorah') drawKgSolid(mirrorA, mirrorF, 1, passVP, passEye);
           else if (mirrorSp === 'mothra' && progMl) drawMlSolid(mirrorA, mirrorF, 1, passVP, passEye);
-          else if (mirrorSp === 'leo' && progLeo && leoGL) drawLeoSolid(mirrorA, mirrorF, 1, passVP, passEye, isRefl);
+          else if (mirrorSp === 'leo' && progLeo && leoGL) drawLeoSolid(mirrorA, mirrorF, 1, passVP, passEye, isRefl, false);
+        }
+        if (state.allyImago.active && state.allyImago.anim && !isRefl && progLeo && leoGL) {
+          // Auto-flip alt skin if opponent is also Mothra Leo so player instantly distinguishes Ally vs Enemy!
+          const allyAlt = (state.allyImago.targetRole && getSpecies(state.allyImago.targetRole) === 'leo') ? 1 : 0;
+          drawLeoSolid(state.allyImago.anim, state.allyImago, allyAlt, passVP, passEye, false, true);
         }
       };
 
@@ -9896,6 +10611,16 @@
         gl.bindVertexArray(leoGL.base.vao);
         gl.drawElements(gl.TRIANGLES, leoGL.base.count, leoGL.base.type, 0);
       }
+      if (state.allyImago.active && state.allyImago.anim && progLeo && leoGL) {
+        gl.useProgram(progLeo);
+        gl.uniformMatrix4fv(uLeo['uBones[0]'], false, state.allyImago.anim.skinMatrices);
+        gl.uniform1f(uLeo.uShadowY, isStudio ? 0.012 : (state.allyImago.anim.groundY + 0.038));
+        gl.uniform4fv(uLeo.uShadowPlane, computeShadowPlane(state.allyImago.anim));
+        gl.uniform1i(uLeo.uShadowPass, 1);
+        gl.uniform1f(uLeo.uShellH, 0.0);
+        gl.bindVertexArray(leoGL.base.vao);
+        gl.drawElements(gl.TRIANGLES, leoGL.base.count, leoGL.base.type, 0);
+      }
 
       if (showMirror) {
         const spM = computeShadowPlane(mirrorA);
@@ -9983,14 +10708,21 @@
         const p = particles[i];
         const u = Math.min(0.998, Math.max(0.001, p.age / p.life));
         const sz = lerp(p.size0, p.size1, u);
-        if (p.kind === 'puff' || p.kind === 'fireball' || p.kind === 'wsplash' || p.kind === 'wdrop') {
+        if (p.kind === 'puff' || p.kind === 'fireball' || p.kind === 'wsplash' || p.kind === 'wdrop' || p.kind === 'petal') {
           if (alphaCount >= MAX_INST_PARTS) continue;
           const o = alphaCount * 12;
           alphaPartData[o]     = p.pos[0];
           alphaPartData[o + 1] = p.pos[1];
           alphaPartData[o + 2] = p.pos[2];
           alphaPartData[o + 3] = sz;
-          if (p.kind === 'wdrop') {
+          if (p.kind === 'petal') {
+            // Mode 7: Crisp 3D-Fluttering Sakura Cherry Blossom Petal!
+            alphaPartData[o + 4] = p.rot || 0.0;
+            alphaPartData[o + 5] = p.seed || 0.0;
+            alphaPartData[o + 6] = 0.0;
+            alphaPartData[o + 7] = 7.0 + u;
+            alphaPartData[o + 11]= p.color[3] * Math.min(1.0, u * 6.0) * Math.min(1.0, (1.0 - u) * 5.0);
+          } else if (p.kind === 'wdrop') {
             // Mode 6: Velocity-Stretched Ballistic Water Droplet Streak (Alpha-Blended, +0 extra Draw Calls!)
             alphaPartData[o + 4] = p.vel[0];
             alphaPartData[o + 5] = p.vel[1];
@@ -11288,8 +12020,8 @@
       toggleWingsOrEmber: () => {
         if (state.playerRole === 'ghidorah') return kgAnim.toggleWingsSpread();
         if (state.playerRole === 'godzilla') return gzAnim.toggleEmberPreview();
-        if (state.playerRole === 'leo') return triggerPlayerSkillF();
-        return false; // Mothra Larva has NO form transformation!
+        if (state.playerRole === 'leo' || state.playerRole === 'mothra') return triggerPlayerSkillF();
+        return false;
       },
       triggerTestKnockdown: (targetKey) => {
         const k = targetKey || (state.gameMode === 'showcase' ? state.playerRole : state.opponentRole);

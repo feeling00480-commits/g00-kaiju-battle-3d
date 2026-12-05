@@ -491,7 +491,7 @@
             leafVar:    0.25,
             doubleCard: !lowPoly,
             barkCol:    isSakura ? [0.24, 0.16, 0.13] : [0.24, 0.17, 0.11],
-            leafTint:   isSakura ? [0.92, 0.79, 0.82] : [0.54 + rand(0.14, -0.08), 0.65 + rand(0.10, -0.08), 0.36 + rand(0.08, -0.06)],
+            leafTint:   isSakura ? [0.98 + rand(0.02, -0.02), 0.78 + rand(0.11, -0.06), 0.86 + rand(0.08, -0.05)] : [0.54 + rand(0.14, -0.08), 0.65 + rand(0.10, -0.08), 0.36 + rand(0.08, -0.06)],
             texVariant: isSakura ? 1.0 : 0.0
           };
 
@@ -1250,28 +1250,28 @@
       });
     }
 
-    // 5. LUSH OSAKA CASTLE PARK TREES (115 Desktop / 48 Mobile EZ-Tree Oak, Pine & Sakura — Honmaru Garden + Full 360° Outer Park Forest Ring!)
+    // 5. FULL SPRING PINK SAKURA OSAKA CASTLE PARK (185 Desktop / 72 Mobile EZ-Tree Sakura — Honmaru Garden + Full 360° Outer Park Sakura Ring!)
     const treePlacements = [];
-    // 5a) Bird's-Eye Matched Honmaru Tree Clusters: dense SW Japanese Pond Garden + East lawn tree-line + North keep backdrop + Plaza islands!
+    // 5a) Bird's-Eye Matched Honmaru Sakura Clusters: dense SW Japanese Pond Garden + East lawn tree-line + North keep backdrop + Plaza islands!
     const honmaruTrees = [
-      // Dense SW Japanese Pond Garden canopy
-      [-13.5, 2.0, 1.95, 'oak'], [-14.2, 5.2, 2.10, 'oak'], [-13.6, 8.8, 2.05, 'oak'],
-      [-10.8, 9.8, 1.90, 'oak'], [ -8.2, 9.5, 1.85, 'oak'], [ -6.2, 7.6, 1.65, 'oak'],
-      [-11.8, 1.2, 1.75, 'oak'], [ -8.4, 1.8, 1.65, 'pine'], [-12.2, 6.2, 1.80, 'sakura'],
-      // East tree belt bordering the NE green lawn & North of Miraiza
-      [ 11.4, -12.8, 2.00, 'oak'], [ 11.8, -9.2, 1.95, 'oak'], [ 10.6, -6.4, 1.75, 'pine'],
-      // Dense tree belts flanking West Yamazatomaru & East slope right beside Osaka Castle Keep (matches Image 3!)
-      [ -8.8, -13.5, 2.05, 'oak'], [ -8.4, -10.2, 2.10, 'oak'], [ -8.6,  -7.2, 1.95, 'oak'],
-      [ -9.0,  -4.6, 1.85, 'oak'], [ -6.8, -14.6, 1.95, 'pine'], [  1.2, -13.4, 1.95, 'oak'],
-      [  0.8, -10.2, 1.90, 'oak'], [  1.4,  -7.4, 1.85, 'oak'], [  6.2, -14.4, 1.85, 'oak'],
-      // Sculpted tree islands along Honmaru Plaza (matching bird's-eye screenshot!)
-      [ -4.6, -3.6, 1.45, 'oak'], [ -1.8, -3.8, 1.40, 'oak'], [  3.6, -2.5, 1.55, 'oak'],
-      [  5.2,  1.2, 1.50, 'oak'], [  4.8,  6.8, 1.65, 'oak'], [ -3.6,  8.8, 1.55, 'sakura'],
-      [  8.8, 10.6, 1.80, 'oak'], [-12.6, -1.6, 1.85, 'oak']
+      // Dense SW Japanese Pond Garden sakura canopy
+      [-13.5, 2.0, 1.95, 'sakura'], [-14.2, 5.2, 2.10, 'sakura'], [-13.6, 8.8, 2.05, 'sakura'],
+      [-10.8, 9.8, 1.90, 'sakura'], [ -8.2, 9.5, 1.85, 'sakura'], [ -6.2, 7.6, 1.65, 'sakura'],
+      [-11.8, 1.2, 1.75, 'sakura'], [ -8.4, 1.8, 1.65, 'sakura'], [-12.2, 6.2, 1.80, 'sakura'],
+      // East sakura belt bordering the NE green lawn & North of Miraiza
+      [ 11.4, -12.8, 2.00, 'sakura'], [ 11.8, -9.2, 1.95, 'sakura'], [ 10.6, -6.4, 1.75, 'sakura'],
+      // Dense sakura belts flanking West Yamazatomaru & East slope right beside Osaka Castle Keep
+      [ -8.8, -13.5, 2.05, 'sakura'], [ -8.4, -10.2, 2.10, 'sakura'], [ -8.6,  -7.2, 1.95, 'sakura'],
+      [ -9.0,  -4.6, 1.85, 'sakura'], [ -6.8, -14.6, 1.95, 'sakura'], [  1.2, -13.4, 1.95, 'sakura'],
+      [  0.8, -10.2, 1.90, 'sakura'], [  1.4,  -7.4, 1.85, 'sakura'], [  6.2, -14.4, 1.85, 'sakura'],
+      // Sculpted sakura tree islands along Honmaru Plaza
+      [ -4.6, -3.6, 1.45, 'sakura'], [ -1.8, -3.8, 1.40, 'sakura'], [  3.6, -2.5, 1.55, 'sakura'],
+      [  5.2,  1.2, 1.50, 'sakura'], [  4.8,  6.8, 1.65, 'sakura'], [ -3.6,  8.8, 1.55, 'sakura'],
+      [  8.8, 10.6, 1.80, 'sakura'], [-12.6, -1.6, 1.85, 'sakura']
     ];
     for (const t of honmaruTrees) treePlacements.push(t);
 
-    // 5b) Dense 360° Outer Osaka Castle Park Forest ringing the Moat Canal (lush sea of green canopy!)
+    // 5b) Dense 360° Outer Osaka Castle Park Full-Bloom Sakura Forest ringing the Moat Canal!
     let pRng = 771903;
     const pRand = () => { pRng = (pRng * 1664525 + 1013904223) >>> 0; return pRng / 4294967296; };
     const wantTotalTrees = isLow ? 72 : 185;
@@ -1291,8 +1291,7 @@
       }
       if (tooClose) continue;
       const th = 2.10 + pRand() * 1.45;
-      const rSp = pRand();
-      const sp = rSp < 0.72 ? 'oak' : (rSp < 0.90 ? 'pine' : 'sakura');
+      const sp = 'sakura';
       treePlacements.push([tx, tz, th, sp]);
     }
     for (let i = 0; i < treePlacements.length; i++) {

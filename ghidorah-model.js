@@ -1564,6 +1564,8 @@
       this.groundY = 0;
       this.waterDepth = 0;
       this.knockVel = [0, 0, 0];
+      // Folded-Wing Grounded Spacebar: Quadruped Predatory Forward Pounce Dash (4.5s CD, NO invulnerability!)
+      this.pounceDash = { active: false, timer: 0, duration: 0.48, cooldown: 4.5, cooldownLeft: 0, blend: 0, stompEmitted: false };
       this.evade = { active: false, timer: 0, duration: 1.16, sideSign: 1, localSide: 1, moveDirX: 1, moveDirZ: 0, brakeEmitted: false, cooldownLeft: 0, blend: 0 };
       this.gravWave = {
         active: false,
@@ -1585,6 +1587,7 @@
         cooldown: 14.0
       };
       this.freeze = { active: false, timer: 0, duration: 2.0, immuneTimer: 0, dmgAccum: 0, level: 0 };
+      this.gravLift = { active: false, timer: 0, liftDuration: 1.50, slamming: false, blend: 0 };
       this.roar = { active: false, timer: 0, duration: 2.65 };
 
 
@@ -1593,15 +1596,17 @@
     }
 
     toggleWingsSpread() {
-      if (this.down.active || this.freeze.active) return this.wingsSpread;
+      if (this.down.active || this.freeze.active || this.gravLift.active) return this.wingsSpread;
       this.wingsSpread = !this.wingsSpread;
       if (!this.wingsSpread) this.flight.gliding = false;
+      else this.pounceDash.active = false;
       return this.wingsSpread;
     }
 
     triggerRoar() {
-      if (this.down.active || this.freeze.active) return false;
+      if (this.down.active || this.freeze.active || this.gravLift.active) return false;
       this.bite.active = false;
+      this.pounceDash.active = false;
       this.evade.active = false;
       this.gravWave.active = false;
       this.gravWave.phase = 'idle';
@@ -1615,14 +1620,14 @@
     }
 
     triggerGravityBeams() {
-      if (this.down.active || this.freeze.active || this.evade.active || this.gravWave.active || this.beam.state !== 'idle' || this.beam.cooldownLeft > 0.01 || this.bite.active) return false;
+      if (this.down.active || this.freeze.active || this.gravLift.active || this.evade.active || this.gravWave.active || this.beam.state !== 'idle' || this.beam.cooldownLeft > 0.01 || this.bite.active) return false;
       this.beam.state = 'charging';
       this.beam.timer = 0;
       return true;
     }
 
     triggerSnakeBiteCombo() {
-      if (this.down.active || this.freeze.active || this.evade.active || this.gravWave.active || this.bite.active || this.bite.cooldownLeft > 0.01 || this.beam.state !== 'idle') return false;
+      if (this.down.active || this.freeze.active || this.gravLift.active || this.evade.active || this.gravWave.active || this.bite.active || this.bite.cooldownLeft > 0.01 || this.beam.state !== 'idle') return false;
       this.bite.active = true;
       this.bite.timer = 0;
       this.bite.snapTriggered = [false, false, false];
@@ -1630,20 +1635,24 @@
     }
 
     // Spacebar:
-    //   Folded Quadruped Stance (wingsSpread === false): Agile Quadruped Jump only (+30% ground rush stance!)
+    //   Folded Quadruped Stance (wingsSpread === false): 四足伏地疾撲 (Pure forward quadruped pounce dash, 4.5s CD, NO invuln!)
     //   Spread-Wing Stance (wingsSpread === true): Wing-Beat Liftoff & Consecutive-Space Flight/Glide (+50% flight speed!)
     triggerJumpOrFlap() {
-      if (this.down.active || this.freeze.active || this.evade.active || this.gravWave.active) return false;
+      if (this.down.active || this.freeze.active || this.gravLift.active || this.evade.active || this.gravWave.active) return false;
       const fl = this.flight;
 
-      // Folded Grounded Quadruped Stance -> Pure Quadruped Leap (must toggle F to spread wings for flight!)
+      // Folded Grounded Quadruped Stance -> Fast Forward Quadruped Pounce Dash!
       if (!this.wingsSpread) {
-        if (fl.airborne || fl.cooldownLeft > 0.01) return false;
-        fl.airborne = true;
-        fl.gliding = false;
-        fl.velY = 7.6;
-        fl.cooldownLeft = 0.22;
-        return { mode: 'jump' };
+        if (fl.airborne || this.pounceDash.active || this.pounceDash.cooldownLeft > 0.01 || this.beam.state === 'firing') return false;
+        if (this.beam.state === 'charging') {
+          this.beam.state = 'idle';
+          this.beam.timer = 0;
+        }
+        this.bite.active = false;
+        this.pounceDash.active = true;
+        this.pounceDash.timer = 0;
+        this.pounceDash.stompEmitted = false;
+        return { mode: 'dash' };
       }
 
       // Spread-Wing Colossal Dragon Flap Liftoff & Aerial Wing-Beat Boost!
@@ -1679,8 +1688,16 @@
       this.beam.mouthGlow = 0;
       this.beam.neckIntensity = 0;
       this.bite.active = false;
+      this.pounceDash.active = false;
+      this.evade.active = false;
+      this.roar.active = false;
+      this.gravWave.active = false;
+      this.gravWave.phase = 'idle';
+      this.gravWave.beamPower = 0;
+      this.gravWave.vortexPower = 0;
       this.flight.gliding = false;
       this.flight.flapActive = false;
+      this.flight.bankRoll = 0;
       this.down.active = true;
       this.down.fatal = !!isFatal;
       this.down.timer = 0;
@@ -1698,6 +1715,7 @@
       this.groundY = 0;
       this.waterDepth = 0;
       this.knockVel = [0, 0, 0];
+      this.pounceDash = { active: false, timer: 0, duration: 0.48, cooldown: 4.5, cooldownLeft: 0, blend: 0, stompEmitted: false };
       this.evade.active = false;
       this.evade.timer = 0;
       this.evade.cooldownLeft = 0;
@@ -1711,10 +1729,11 @@
       this.freeze.active = false;
       this.freeze.timer = 0;
       this.freeze.immuneTimer = 0;
+      this.gravLift = { active: false, timer: 0, liftDuration: 1.50, slamming: false, blend: 0 };
     }
 
     triggerEvade(sideSign = 1, worldRightX, worldRightZ) {
-      if (this.down.active || this.freeze.active || this.evade.active || this.evade.cooldownLeft > 0 || this.gravWave.active || this.beam.state === 'firing') return false;
+      if (this.down.active || this.freeze.active || this.gravLift.active || this.evade.active || this.evade.cooldownLeft > 0 || this.gravWave.active || this.beam.state === 'firing') return false;
       if (this.flight.airborne) {
         if (this.flight.energy < 12) return false;
         this.flight.energy = Math.max(0, this.flight.energy - 15);
@@ -1724,6 +1743,7 @@
         this.beam.timer = 0;
       }
       this.bite.active = false;
+      this.pounceDash.active = false;
       const wx = typeof worldRightX === 'number' ? worldRightX * sideSign : Math.cos(this.yaw) * sideSign;
       const wz = typeof worldRightX === 'number' ? worldRightZ * sideSign : -Math.sin(this.yaw) * sideSign;
       // Exact local +X side dot product (`+1` = dodging toward Left Wing `+X`, `-1` = dodging toward Right Wing `-X`)
@@ -1747,7 +1767,7 @@
     }
 
     triggerGravityWave() {
-      if (this.down.active || this.freeze.active || this.gravWave.active || this.gravWave.cooldownLeft > 0 || this.evade.active || this.bite.active || this.beam.state !== 'idle') return false;
+      if (this.down.active || this.freeze.active || this.gravLift.active || this.gravWave.active || this.gravWave.cooldownLeft > 0 || this.evade.active || this.bite.active || this.beam.state !== 'idle') return false;
       this.wingsSpread = true;
       const fieldCenter = [this.pos[0] + Math.sin(this.yaw) * 6.5, this.groundY, this.pos[2] + Math.cos(this.yaw) * 6.5];
       this.gravWave.active = true;
@@ -1778,9 +1798,41 @@
       this.gravWave.caughtTarget = !!caught;
     }
 
+    triggerGravitySuspension(liftDur = 1.50) {
+      if (this.isInvulnerable() || (this.down.active && this.down.fatal)) return false;
+      this.bite.active = false;
+      this.pounceDash.active = false;
+      this.evade.active = false;
+      this.roar.active = false;
+      this.gravWave.active = false;
+      this.gravWave.phase = 'idle';
+      this.gravWave.beamPower = 0;
+      this.gravWave.vortexPower = 0;
+      this.beam.state = 'idle';
+      this.beam.beamPower = 0;
+      this.beam.mouthGlow = 0;
+      this.beam.neckIntensity = 0;
+      this.down.active = false;
+      this.down.blend = 0;
+      this.flight.airborne = true;
+      this.flight.gliding = false;
+      this.flight.flapActive = false;
+      this.flight.velY = 0;
+      this.gravLift = { active: true, timer: 0, liftDuration: liftDur, slamming: false, blend: 0 };
+      return true;
+    }
+
+    forceGravitySlam() {
+      if (this.gravLift && this.gravLift.active && !this.gravLift.slamming) {
+        this.gravLift.slamming = true;
+        this.flight.velY = -21.0;
+      }
+    }
+
     triggerFreeze(dur = 2.0) {
       if (this.freeze.immuneTimer > 0 || this.isInvulnerable()) return false;
       this.evade.active = false;
+      this.pounceDash.active = false;
       this.gravWave.active = false;
       this.bite.active = false;
       if (this.beam.state === 'charging') this.beam.state = 'idle';
@@ -1933,6 +1985,7 @@
 
       const fl = this.flight;
       if (fl.cooldownLeft > 0) fl.cooldownLeft = Math.max(0, fl.cooldownLeft - dt);
+      if (this.pounceDash.cooldownLeft > 0) this.pounceDash.cooldownLeft = Math.max(0, this.pounceDash.cooldownLeft - dt);
       fl.landSquash = Math.max(0, fl.landSquash - dt * 3.8);
       this.flinch = Math.max(0, this.flinch - dt * 2.8);
 
@@ -1977,8 +2030,45 @@
         this.down.blend = lerp(this.down.blend, 0, 1.0 - Math.exp(-8.0 * dt));
       }
 
-      // Update Vertical Jump / Wing-Beat Flight & Aerodynamic Glide Physics!
-      if (fl.airborne || this.pos[1] > this.groundY + 0.001) {
+      // Update Gravity Suspension Levitation & Heavy Slam (when caught by another Ghidorah's Q Blue Gravity Wave!)
+      if (this.gravLift.active) {
+        this.gravLift.timer += dt;
+        if (!this.gravLift.slamming) {
+          if (this.gravLift.timer < this.gravLift.liftDuration) {
+            const floatTargetY = this.groundY + 3.15 + 0.16 * Math.sin(this.gravLift.timer * 7.6);
+            this.pos[1] = lerp(this.pos[1], floatTargetY, 1 - Math.exp(-4.6 * dt));
+            this.gravLift.blend = lerp(this.gravLift.blend, 1.0, 1 - Math.exp(-8.5 * dt));
+          } else {
+            this.gravLift.slamming = true;
+            fl.velY = -21.0;
+          }
+        } else {
+          this.gravLift.blend = lerp(this.gravLift.blend, 0.25, 1 - Math.exp(-7.0 * dt));
+          this.pos[1] += fl.velY * dt;
+          fl.velY -= 30.0 * dt;
+          if (this.pos[1] <= this.groundY + 0.02) {
+            this.pos[1] = this.groundY;
+            fl.velY = 0;
+            fl.airborne = false;
+            fl.gliding = false;
+            this.gravLift.active = false;
+            this.gravLift.slamming = false;
+            this.gravLift.blend = 0.0;
+            events.slams.push({ pos: [this.pos[0], this.groundY + 0.02, this.pos[2]], intensity: 1.90, type: 'gravitySlam' });
+            this.triggerKnockdown(false);
+            this.down.duration = 2.05;
+            this.down.timer = 0.28;
+            this.down.blend = 0.88;
+            this.down.crashTriggered = true;
+          }
+        }
+      } else if (this.gravLift.blend > 0.0001) {
+        this.gravLift.blend = lerp(this.gravLift.blend, 0.0, 1 - Math.exp(-12.0 * dt));
+        if (this.gravLift.blend < 0.005) this.gravLift.blend = 0.0;
+      }
+
+      // Update Vertical Jump / Wing-Beat Flight & Aerodynamic Glide Physics (skip while levitating in Gravity Field!)
+      if (!this.gravLift.active && (fl.airborne || this.pos[1] > this.groundY + 0.001)) {
         this.pos[1] = Math.min(this.groundY + 12.0, this.pos[1] + fl.velY * dt);
         let grav = 17.2;
         if (this.down.active) {
@@ -2011,8 +2101,8 @@
         fl.energy = Math.min(fl.maxEnergy, fl.energy + dt * 42.0);
       }
 
-      const downLock = this.down.active ? 0.0 : 1.0;
-      const isGlidingNow = fl.airborne && this.wingsSpread && !this.down.active;
+      const downLock = (this.down.active || this.gravLift.active) ? 0.0 : 1.0;
+      const isGlidingNow = fl.airborne && this.wingsSpread && !this.down.active && !this.gravLift.active;
       const moveMult = ((this.beam.state === 'firing' || this.bite.active) ? (isGlidingNow ? 0.55 : 0.25) : 1.0) * downLock * (this.gravWave.active ? 0.15 : 1.0);
       const beamTurnMult = this.beam.state === 'firing'
         ? 0.21
@@ -2090,6 +2180,31 @@
 
       let actualMovedDist = 0;
       
+      // Update Folded-Wing Quadruped Pounce Dash (Spacebar while wings folded — 6.2m forward predator sprint, NO invuln!)
+      if (this.pounceDash.active) {
+        this.pounceDash.timer += dt;
+        const pt = this.pounceDash.timer;
+        this.pounceDash.blend = (pt < this.pounceDash.duration - 0.12)
+          ? lerp(this.pounceDash.blend, 1.0, 1 - Math.exp(-16.0 * dt))
+          : lerp(this.pounceDash.blend, 0.0, 1 - Math.exp(-10.0 * dt));
+        if (pt >= 0.02 && pt <= 0.46) {
+          const pu = (pt - 0.02) / 0.44;
+          const dashSpd = 16.0 * Math.sin(Math.pow(pu, 0.72) * Math.PI) * waterSlow;
+          velX += fwdX * dashSpd;
+          velZ += fwdZ * dashSpd;
+        }
+        if (!this.pounceDash.stompEmitted && pt >= 0.36) {
+          this.pounceDash.stompEmitted = true;
+          events.slams.push({ pos: [this.pos[0], this.groundY + 0.02, this.pos[2]], intensity: 0.78, type: 'heavyStep' });
+        }
+        if (pt >= this.pounceDash.duration) {
+          this.pounceDash.active = false;
+          this.pounceDash.cooldownLeft = this.pounceDash.cooldown;
+        }
+      } else {
+        this.pounceDash.blend = lerp(this.pounceDash.blend, 0.0, 1 - Math.exp(-9.0 * dt));
+      }
+
       let evEnv = 0, evCrouch = 0, evBrake = 0;
       if (this.evade.active) {
         this.evade.timer += dt;
@@ -2251,7 +2366,8 @@
       const evadeWingFlare = this.evade.active
         ? smoothstep(0.0, 0.13, this.evade.timer) * (this.wingsSpread ? 1.0 : (1.0 - smoothstep(0.84, 1.16, this.evade.timer)))
         : 0.0;
-      const wantSpread = Math.max(this.wingsSpread ? 1.0 : 0.0, beamWingFlare, evadeWingFlare, roarPeak, db * 0.92);
+      const gl = this.gravLift.blend;
+      const wantSpread = Math.max(this.wingsSpread ? 1.0 : 0.0, beamWingFlare, evadeWingFlare, roarPeak, gl * 0.95, db * 0.92);
       this.wingSpreadBlend = lerp(this.wingSpreadBlend, wantSpread, 1.0 - Math.exp(-(this.evade.active ? 15.0 : 6.5) * dt));
 
       const ws = this.wingSpreadBlend;
@@ -2284,12 +2400,14 @@
         biteBodyPitch = -0.10 * coil + 0.08 * s1 + 0.08 * s2 + 0.18 * s3;
       }
 
+      const pd = this.pounceDash.blend;
       const pelvisBob = -0.060 * Math.cos(dbl) * sb
                       + 0.018 * breathIdle * (1 - sb * 0.5)
                       + 0.16 * ws * (1.0 - db)
                       + 0.14 * roarPeak * (1.0 - db)
                       - 0.08 * roarPrep * (1.0 - db)
                       + flapBodyBob
+                      - 0.24 * pd * (1.0 - db)
                       - 0.20 * evCrouch
                       + 0.22 * evEnv * (fl.airborne ? 0.4 : 1.0)
                       - 0.22 * evBrake
@@ -2307,10 +2425,10 @@
       m4.mul(
         this.worldMatrices[BONE.ROOT],
         m4.fromTRS(
-          [pelvRest[0] + latSway, pelvRest[1] + pelvisBob, pelvRest[2] + 0.16 * ws * (1.0 - db) + biteBodyZ - 0.12 * evEnv],
-          (-0.22 * ws - 0.16 * roarPeak + 0.06 * roarPrep + biteBodyPitch + flapBodyPitch + 0.08 * evEnv + 0.04 * sb + glidePitch - flinchBack * 0.5) * (1.0 - db) + 0.34 * db,
-          -0.05 * Math.sin(this.walkPhase) * sb + evadeBodyYaw,
-          -0.04 * Math.sin(this.walkPhase) * sb - clamp(this.turnRate * 0.04, -0.08, 0.08) + evadeBodyRoll - 0.16 * db
+          [pelvRest[0] + latSway, pelvRest[1] + pelvisBob, pelvRest[2] + 0.16 * ws * (1.0 - db) + biteBodyZ + 0.14 * pd - 0.12 * evEnv],
+          (-0.22 * ws - 0.16 * roarPeak + 0.06 * roarPrep + biteBodyPitch + 0.16 * pd + flapBodyPitch + 0.08 * evEnv + 0.04 * sb + glidePitch - flinchBack * 0.5) * (1.0 - db) + 0.34 * db + 0.52 * gl,
+          -0.05 * Math.sin(this.walkPhase) * sb + evadeBodyYaw + Math.sin(this.time * 7.8) * 0.18 * gl,
+          -0.04 * Math.sin(this.walkPhase) * sb - clamp(this.turnRate * 0.04, -0.08, 0.08) + evadeBodyRoll - 0.16 * db + Math.sin(this.time * 10.5) * 0.24 * gl
         ),
         this.worldMatrices[BONE.PELVIS]
       );
@@ -2376,9 +2494,9 @@
 
           const spreadFanYaw = hs.sideSign * (seg < 3 ? 0.07 : -0.03) * ws * beamSteady + (gwSide ? hs.sideSign * (seg < 3 ? 0.14 : 0.06) : 0);
           const coilPitch = (seg < 2 ? -0.24 : 0.22) * coilAmt;
-          const lungePitch = (seg < 3 ? 0.27 : -0.22) * lungeAmt;
-          const lungeInwardYaw = -hs.sideSign * 0.12 * lungeAmt + ripTwist * u * 0.55;
-          const lungeStretchZ = lungeAmt * 0.075 + gwFire * 0.035;
+          const lungePitch = (seg < 3 ? 0.27 : -0.22) * lungeAmt + (seg < 3 ? 0.14 : -0.10) * pd;
+          const lungeInwardYaw = -hs.sideSign * (0.12 * lungeAmt + 0.06 * pd) + ripTwist * u * 0.55;
+          const lungeStretchZ = lungeAmt * 0.075 + pd * 0.045 + gwFire * 0.035;
 
           const beamChargeArch = this.beam.state === 'charging'
             ? (seg < 2 ? -0.07 : 0.06) * Math.sin((this.beam.timer / this.beam.chargeDuration) * Math.PI * 0.85)
@@ -2394,10 +2512,14 @@
           const roarNeckPitch = ((seg < 2 ? -0.13 : -0.11) + (hs.sideSign === 0 ? -0.02 : 0.01)) * roarPeak;
           const roarFanYaw = hs.sideSign * (seg < 3 ? 0.13 : 0.05) * roarPeak;
 
+          // Helpless mid-air writhing when suspended in a Gravity Field!
+          const glWritheYaw = Math.sin(this.time * 13.5 + hIdx * 2.1 - seg * 0.7) * 0.24 * gl;
+          const glWrithePitch = Math.cos(this.time * 11.2 + hIdx * 1.6 - seg * 0.5) * 0.14 * gl;
+
           setLocalChain(
             hs.neck0 + seg,
-            (snakePitch + coilPitch + lungePitch + beamChargeArch + beamFireLock + gwNeckPitch + roarNeckPitch + 0.04 * ws) * (1.0 - db) + downPitch,
-            snakeYaw + spreadFanYaw + roarFanYaw + turnTwist * 0.32 * beamSteady + lungeInwardYaw + evLocalSide * 0.13 * evEnv + downYaw,
+            (snakePitch + coilPitch + lungePitch + beamChargeArch + beamFireLock + gwNeckPitch + roarNeckPitch + 0.04 * ws + glWrithePitch) * (1.0 - db) + downPitch,
+            snakeYaw + spreadFanYaw + roarFanYaw + turnTwist * 0.32 * beamSteady + lungeInwardYaw + evLocalSide * 0.13 * evEnv + downYaw + glWritheYaw,
             ripTwist * u * 0.45 + evLocalSide * 0.06 * evEnv + downRoll,
             lungeStretchZ > 0.001 ? [0, 0, lungeStretchZ] : null
           );
@@ -2431,6 +2553,8 @@
           jawAngle = clamp(0.18 + biteJaw, 0.02, 0.92);
         } else if (roarPeak > 0.02) {
           jawAngle = Math.max(jawAngle, (0.88 + 0.04 * Math.sin(this.time * 46.0 + hIdx)) * roarPeak);
+        } else if (gl > 0.15) {
+          jawAngle = Math.max(jawAngle, (0.68 + 0.12 * Math.sin(this.time * 18.0 + hIdx)) * gl);
         } else if (this.flinch > 0.2 || downReel > 0.2) {
           jawAngle = 0.72;
         } else if (db > 0.5) {

@@ -310,6 +310,61 @@
         drop-shadow(0 8px 24px rgba(0, 0, 0, 0.94));
     }
 
+    /* ==================== Dramatic Center-Screen Sequential White Brush Calligraphy Ultimate Callout ==================== */
+    #ultBannerOverlay {
+      position: fixed; inset: 0; z-index: 60; pointer-events: none;
+      display: none; align-items: center; justify-content: center;
+      overflow: hidden;
+    }
+    #ultBannerOverlay.active { display: flex; }
+    .ult-band {
+      position: relative;
+      width: 100%;
+      padding: clamp(14px, 2.6vh, 28px) 24px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+      background: linear-gradient(90deg, transparent 0%, rgba(4, 6, 12, 0.56) 20%, rgba(4, 6, 12, 0.74) 50%, rgba(4, 6, 12, 0.56) 80%, transparent 100%);
+      will-change: transform, opacity;
+    }
+    .ult-band::before, .ult-band::after {
+      content: ''; position: absolute; left: 10%; right: 10%; height: 2px;
+      background: linear-gradient(90deg, transparent, var(--ult-accent, #ffe27a) 35%, #ffffff 50%, var(--ult-accent, #ffe27a) 65%, transparent);
+      box-shadow: 0 0 16px var(--ult-accent, #ffe27a);
+      opacity: 0.92;
+    }
+    .ult-band::before { top: 0; }
+    .ult-band::after { bottom: 0; }
+    .ult-chars {
+      display: flex; align-items: center; justify-content: center;
+      gap: clamp(4px, 1.1vw, 16px);
+      padding: 0 12px;
+    }
+    .ult-char {
+      display: inline-block;
+      font-family: "Yuji Boku", "DFKai-SB", "BiauKai", "標楷體", "Noto Serif TC", serif;
+      font-size: clamp(46px, 8.2vw, 112px);
+      font-weight: 900; line-height: 1.04;
+      color: #ffffff;
+      opacity: 0;
+      text-shadow:
+        -3px -3px 0 rgba(0, 0, 0, 0.96),
+         3px -3px 0 rgba(0, 0, 0, 0.96),
+        -3px  3px 0 rgba(0, 0, 0, 0.96),
+         3px  3px 0 rgba(0, 0, 0, 0.96),
+         0px  8px 26px rgba(0, 0, 0, 0.98),
+         0px  0px 28px var(--ult-accent, #ffe27a),
+         0px  0px 56px var(--ult-accent, #ffe27a);
+      will-change: transform, opacity;
+    }
+    .ult-sub {
+      font-size: clamp(11px, 1.4vw, 17px);
+      font-weight: 800; letter-spacing: 0.42em; padding-left: 0.42em;
+      color: rgba(255, 255, 255, 0.94);
+      text-transform: uppercase;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.96), 0 0 14px var(--ult-accent, #ffe27a);
+      opacity: 0;
+      will-change: transform, opacity;
+    }
+
     /* Bottom Clean Strip (Battle Hint, Training Mode Dock, OR Showcase Studio Dock) */
     .hud-bottom {
       position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
@@ -1271,6 +1326,14 @@
       <img id="introFightText" src="fight-text.png" alt="Fight!" draggable="false" />
     </div>
 
+    <!-- Dramatic Sequential White Brush Calligraphy Ultimate Callout Banner -->
+    <div id="ultBannerOverlay" aria-hidden="true">
+      <div class="ult-band">
+        <div id="ultBannerChars" class="ult-chars"></div>
+        <div id="ultBannerSub" class="ult-sub"></div>
+      </div>
+    </div>
+
     <!-- Victory Banner -->
     <div id="winBanner">
       <h2 id="winTitle">決戰結束</h2>
@@ -1380,11 +1443,11 @@
             <div class="key-row"><span><b>滑鼠移動</b></span><span>控制鏡頭與吐息瞄準</span></div>
             <div class="key-row"><span><kbd>左鍵</kbd></span><span>重咬 / 三頭蛇撲 / 猛力衝撞</span></div>
             <div class="key-row"><span><kbd>右鍵</kbd></span><span>原子吐息 / 引力光線 / 吐絲(+20%受困)</span></div>
-            <div class="key-row"><span><kbd>E</kbd></span><span>護胸衝撞 / 展翅側閃 / 白絲護甲(+30%防)</span></div>
+            <div class="key-row"><span><kbd>E</kbd></span><span>舉臂捲尾格擋 / 展翅側閃 / 白絲護甲(+30%防)</span></div>
             <div class="key-row"><span><kbd>Q</kbd></span><span>重型甩尾 / 藍引力場 / 蜘蛛網(-50%速5s)</span></div>
-            <div class="key-row"><span><kbd>Space</kbd></span><span>跳躍 / 拍翼飛行 / 壓縮前彈跳</span></div>
-            <div class="key-row"><span><kbd>F</kbd></span><span>過載紅光 / 展翅趴地（摩斯拉無變身）</span></div>
-            <div class="key-row"><span><kbd>R</kbd> / <kbd>ESC</kbd></span><span>重置開局 / 設定選單</span></div>
+            <div class="key-row"><span><kbd>Space</kbd></span><span>巨獸前衝突進 / 收翼疾撲・展翅飛行 / 壓縮彈跳</span></div>
+            <div class="key-row"><span><kbd>F</kbd></span><span>過載紅光 / 展翅趴地 / 摩斯拉必殺（大十字・成蟲召喚）</span></div>
+            <div class="key-row"><span><kbd>R</kbd> / <kbd>ESC</kbd></span><span>重置開局（爭霸戰停用防誤觸） / 設定選單</span></div>
           </div>
           <div class="key-card">
             <h4>手機觸控操作</h4>
@@ -1392,9 +1455,9 @@
             <div class="key-row"><span><b>右半螢幕滑動</b></span><span>旋轉鏡頭與微調瞄準</span></div>
             <div class="key-row"><span><b>尖牙大鍵</b></span><span>啃咬近戰</span></div>
             <div class="key-row"><span><b>射線鍵（可按住拖曳）</b></span><span>吐息／引力線並拖曳掃射</span></div>
-            <div class="key-row"><span><b>盾牌 / 翼閃鍵</b></span><span>防禦衝撞 / 無敵側閃</span></div>
+            <div class="key-row"><span><b>盾牌 / 翼閃鍵</b></span><span>舉臂捲尾格擋 / 無敵側閃</span></div>
             <div class="key-row"><span><b>旋尾 / 漩渦鍵</b></span><span>重型甩尾 / 藍引力場</span></div>
-            <div class="key-row"><span><b>上升 / 雙翼鍵</b></span><span>跳躍 / 拍翼飛行</span></div>
+            <div class="key-row"><span><b>突進 / 雙翼鍵</b></span><span>前衝突進 / 拍翼飛行</span></div>
             <div class="key-row"><span><b>F 鍵上方準心鈕</b></span><span>軟鎖定對手（吐息時自動交由手動微調）</span></div>
             <div class="key-row"><span><b>展示模式</b></span><span>單指 360° 旋轉 · 雙指捏合縮放</span></div>
           </div>
@@ -1486,16 +1549,16 @@
     </div>
   </div>
 
-  <script type="module" src="./glb-loader.js?v=20261205-27"></script>
-  <script src="./title-asset.js?v=20261205-27"></script>
-  <script src="./title-screen.js?v=20261205-27"></script>
-  <script src="./godzilla-model.js?v=20261205-27"></script>
-  <script src="./ghidorah-model.js?v=20261205-27"></script>
-  <script src="./mothra-larva-model.js?v=20261205-27"></script>
-  <script src="./mothra-imago-model.js?v=20261205-27"></script>
-  <script src="./ginza-1949-env.js?v=20261205-27"></script>
-  <script src="./arena-maps.js?v=20261205-27"></script>
-  <script src="./battle-arena.js?v=20261205-27"></script>
+  <script type="module" src="./glb-loader.js?v=20261205-34"></script>
+  <script src="./title-asset.js?v=20261205-34"></script>
+  <script src="./title-screen.js?v=20261205-34"></script>
+  <script src="./godzilla-model.js?v=20261205-34"></script>
+  <script src="./ghidorah-model.js?v=20261205-34"></script>
+  <script src="./mothra-larva-model.js?v=20261205-34"></script>
+  <script src="./mothra-imago-model.js?v=20261205-34"></script>
+  <script src="./ginza-1949-env.js?v=20261205-34"></script>
+  <script src="./arena-maps.js?v=20261205-34"></script>
+  <script src="./battle-arena.js?v=20261205-34"></script>
   <script>
     (function () {
       const titleScreen = document.getElementById('titleScreen');
@@ -1508,6 +1571,68 @@
       const battleIntroOverlay = document.getElementById('battleIntroOverlay');
       const introStageTitle = document.getElementById('introStageTitle');
       const introFightText = document.getElementById('introFightText');
+      const ultBannerOverlay = document.getElementById('ultBannerOverlay');
+      const ultBannerChars = document.getElementById('ultBannerChars');
+      const ultBannerSub = document.getElementById('ultBannerSub');
+      const ultBannerBand = ultBannerOverlay ? ultBannerOverlay.querySelector('.ult-band') : null;
+      let lastUltBannerSeq = 0;
+      let ultAnimState = null; // { startMs, spans, charCount, holdEnd, totalEnd }
+      const stepUltBanner = () => {
+        if (!ultAnimState || !ultBannerOverlay || !ultBannerBand) return;
+        const elapsed = (performance.now() - ultAnimState.startMs) * 0.001;
+        if (elapsed >= ultAnimState.totalEnd) {
+          ultBannerOverlay.classList.remove('active');
+          ultAnimState = null;
+          return;
+        }
+        // 1) Horizontal Ink Band Open -> Hold -> Fade Out
+        const inU = Math.min(1, elapsed / 0.14);
+        const outU = elapsed > ultAnimState.holdEnd ? Math.min(1, (elapsed - ultAnimState.holdEnd) / 0.38) : 0;
+        const bandOp = inU * (1 - outU);
+        const bandSy = 0.24 + 0.76 * (1 - Math.pow(1 - inU, 3));
+        const bandSc = 1.0 + outU * 0.06;
+        ultBannerBand.style.opacity = bandOp.toFixed(3);
+        ultBannerBand.style.transform = `scale(${bandSc.toFixed(3)}, ${(bandSy * bandSc).toFixed(3)})`;
+
+        // 2) Sequential One-By-One White Brush Character Slam!
+        const stepSec = 0.105;
+        for (let i = 0; i < ultAnimState.spans.length; i++) {
+          const ct = elapsed - i * stepSec;
+          const sp = ultAnimState.spans[i];
+          if (ct <= 0) {
+            sp.style.opacity = '0';
+            sp.style.transform = 'translate3d(0, -26px, 0) scale(2.15) skewX(-7deg)';
+          } else {
+            const u = Math.min(1, ct / 0.24);
+            const ease = 1 - Math.pow(1 - u, 3);
+            // Slight dramatic overshoot punch at u ~ 0.65 -> settles to 1.0!
+            const sc = u < 0.65
+              ? (2.15 - 1.22 * (u / 0.65))
+              : (0.93 + 0.07 * ((u - 0.65) / 0.35));
+            const ty = -24 * (1 - ease);
+            sp.style.opacity = Math.min(1, ct / 0.10).toFixed(3);
+            sp.style.transform = `translate3d(0, ${ty.toFixed(1)}px, 0) scale(${sc.toFixed(3)}) skewX(-6deg)`;
+          }
+        }
+        if (ultBannerSub) {
+          const st = elapsed - (ultAnimState.charCount * stepSec + 0.04);
+          const su = Math.max(0, Math.min(1, st / 0.24));
+          ultBannerSub.style.opacity = (su * 0.95).toFixed(3);
+          ultBannerSub.style.transform = `translateY(${(8 * (1 - su)).toFixed(1)}px)`;
+        }
+      };
+      const playUltBanner = (title, sub, accent) => {
+        if (!ultBannerOverlay || !ultBannerChars || !title) return;
+        ultBannerOverlay.style.setProperty('--ult-accent', accent || '#ffe27a');
+        const chars = Array.from(title);
+        ultBannerChars.innerHTML = chars.map((ch) => `<span class="ult-char">${ch}</span>`).join('');
+        if (ultBannerSub) ultBannerSub.textContent = sub || '';
+        const spans = Array.from(ultBannerChars.querySelectorAll('.ult-char'));
+        const holdEnd = chars.length * 0.105 + 1.25;
+        ultAnimState = { startMs: performance.now(), spans, charCount: chars.length, holdEnd, totalEnd: holdEnd + 0.38 };
+        ultBannerOverlay.classList.add('active');
+        stepUltBanner();
+      };
       const touchControls = document.getElementById('touchControls');
       const landscapeGate = document.getElementById('landscapeGate');
       const btnForceLandscape = document.getElementById('btnForceLandscape');
@@ -1636,6 +1761,8 @@
       let pendingMap = 'ginza'; // 'ginza' | 'forest' | 'himeji' | 'metropolis'
       let selectedArcadeRole = 'godzilla';
       let arcadeChampionShown = false;
+      let winBannerUnlockDone = false;
+      const arcadeAutoNextState = { active: false, stageIndex: -1, remain: 5.0, lastMs: 0 };
       let pendingArcadeStageIdx = 0;
       let pendingArcadeCarryHp = null;
       let touchPref = 'auto'; // 'auto' | 'on' | 'off'
@@ -1660,8 +1787,9 @@
           skills: [
             { key: '左鍵', title: '霸體啃咬', desc: '近距離高傷撕咬，附帶短暫霸體硬扛反擊' },
             { key: '右鍵', title: '原子吐息', desc: '超遠距 38m 藍白核能光束（F 切換紫紅過載收束）' },
-            { key: 'E 技', title: '霸體護胸衝鋒', desc: '遠距突進撞飛＋大量倒地判定＋-85% 減傷＋免疫控場' },
-            { key: 'Q 技', title: '重型迴旋甩尾', desc: '360° 擊飛範圍重擊，瞬間瓦解近身圍攻' }
+            { key: 'E 技', title: '舉臂捲尾格擋', desc: '雙手舉高縮頭捲尾護全身：-80% 減傷＋霸體免控＋精準震退' },
+            { key: 'Q 技', title: '重型迴旋甩尾', desc: '360° 擊飛範圍重擊，瞬間瓦解近身圍攻' },
+            { key: 'Space', title: '巨獸前衝突進', desc: '高速前衝拉近身位（冷卻 5 秒）' }
           ]
         },
         ghidorah: {
@@ -1682,7 +1810,8 @@
             { key: '左鍵', title: '三頭蛇撲', desc: '高機動力三首連咬突進，壓迫感十足' },
             { key: '右鍵', title: '三道引力射線', desc: '36m 遠距三道金色閃電光束集中掃射（支援高打低）' },
             { key: 'E 技', title: '無敵高速側閃', desc: '全程無敵瞬移閃避所有光線與重擊' },
-            { key: 'Q 技', title: '藍色引力場', desc: '將敵人浮空牽引壓制並重摔造成持續傷害' }
+            { key: 'Q 技', title: '藍色引力場', desc: '將敵人浮空牽引壓制並重摔造成持續傷害' },
+            { key: 'Space', title: '展翅飛行 / 伏地疾撲', desc: '展翅時拍翼升空滑翔；收翼趴地時高速四足前撲突進' }
           ]
         },
         leo: {
@@ -1725,7 +1854,8 @@
             { key: '左鍵', title: '猛力衝撞', desc: '貼地高速衝撞，靈活打斷大型怪獸蓄力節奏' },
             { key: '右鍵', title: '連發白絲噴射', desc: '長按連發疊加受困值，滿 100% 以 3D 白絲繭封鎖敵人 3–5 秒' },
             { key: 'E 技', title: '白絲防禦護甲', desc: '全身包覆白絲條紋，10 秒內防禦力大幅提升 +30%' },
-            { key: 'Q 技', title: '懸鏈蜘蛛網彈', desc: '遠距射出 12 輻巨網，命中降低敵人 50% 移速長達 5 秒' }
+            { key: 'Q 技', title: '懸鏈蜘蛛網彈', desc: '遠距射出 12 輻巨網，命中降低敵人 50% 移速長達 5 秒' },
+            { key: 'F 必殺', title: '聖蛾降臨援護', desc: '集滿必殺能量召喚摩斯拉成蟲助戰（HP 200／持續 20 秒，被擊倒提早消失）' }
           ]
         }
       };
@@ -1816,6 +1946,7 @@
         gzTail: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M49 38C47 50 35 56 23 53C12 50 7 38 11 26C14 16 24 10 36 11L34 5L51 14L35 23L36 17C27 16 20 21 18 28C15.5 36 20 44 28 46C36 48 43 43 45 36Z"/><path d="M13 33L7 30L12 26Z M18 44L13 48L19 49Z M30 50L31 56L36 51Z"/></svg>',
         kgGrav: '<svg viewBox="0 0 64 64" fill="#ffffff"><circle cx="32" cy="32" r="7.5"/><path d="M32 10C44 10 53 19 54 30L47 27C45 20 39 16 32 16V10Z"/><path d="M32 54C20 54 11 45 10 34L17 37C19 44 25 48 32 48V54Z"/><path d="M12 24C16 14 25 10 36 11L32 17C25 17 20 21 17 27L12 24Z" opacity="0.72"/><path d="M52 40C48 50 39 54 28 53L32 47C39 47 44 43 47 37L52 40Z" opacity="0.72"/></svg>',
         gzJump: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M32 10L48 28H38V44H26V28H16L32 10Z"/><path d="M12 49C18 46 46 46 52 49L49 54C42 51.5 22 51.5 15 54Z"/></svg>',
+        gzDash: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M10 26H31L27 18L55 32L27 46L31 38H10L15 32Z"/><path d="M8 18H22L19 22H8Z M8 42H22L19 46H8Z" opacity="0.82"/></svg>',
         kgFlap: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M32 10L41 23H35.5V41H28.5V23H23L32 10Z"/><path d="M30 48L26 42L21 31L9 25C10 34 13 43 20 48L24 44L27 49Z"/><path d="M13 30L23 39M16 37L24 43" fill="none" stroke="#11141b" stroke-width="2" stroke-linecap="round"/><path d="M34 48L38 42L43 31L55 25C54 34 51 43 44 48L40 44L37 49Z"/><path d="M51 30L41 39M48 37L40 43" fill="none" stroke="#11141b" stroke-width="2" stroke-linecap="round"/></svg>',
         gzForm: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M33 8C39 18 50 24 50 37C50 47.5 42 55 32 55C22 55 14 47.5 14 37C14 27 21 20 24 15C25 20 28 22 30 23C32 17 33 12 33 8ZM32 28C27 33 24 37 24 41.5C24 46 27.5 49.5 32 49.5C36.5 49.5 40 46 40 41.5C40 37 37 33 32 28Z"/></svg>',
         kgForm: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M32 39C25 32 23 22 21 17C14 21 9 27 6 33L11 31L9 43L15 37L19 42L24 38Z"/><path d="M32 39C39 32 41 22 43 17C50 21 55 27 58 33L53 31L55 43L49 37L45 42L40 38Z"/><path d="M32 19L35 24L34 31L32 35L30 31L29 24Z"/><path d="M23 31L27 33L28 40L23 41L21 36Z"/><path d="M41 31L37 33L36 40L41 41L43 36Z"/><path d="M12 48H52" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/></svg>',
@@ -1824,16 +1955,18 @@
         mlSilk: '<svg viewBox="0 0 64 64" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"><path d="M10 34C20 26 28 40 38 30C45 23 50 24 56 20"/><path d="M10 34C22 36 32 24 44 33C49 37 53 35 56 32"/><path d="M10 34C20 44 32 42 42 46C48 48 53 45 56 42"/><circle cx="11" cy="34" r="4" fill="#ffffff" stroke="none"/></svg>',
         mlArmor: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M32 9L52 16V31C52 44 43 52 32 56C21 52 12 44 12 31V16L32 9ZM32 15L18 20V31C18 40 24 46 32 49.5C40 46 46 40 46 31V20L32 15Z"/><path d="M19 25L45 36M45 25L19 36M22 41L42 21" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round"/></svg>',
         mlWeb: '<svg viewBox="0 0 64 64" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"><path d="M32 8V56M8 32H56M15 15L49 49M49 15L15 49"/><polygon points="32,14 45,19 50,32 45,45 32,50 19,45 14,32 19,19"/><polygon points="32,22 39,25 42,32 39,39 32,42 25,39 22,32 25,25"/></svg>',
-        mlJump: '<svg viewBox="0 0 64 64" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 48C14 30 24 18 42 18H50"/><polyline points="41 10 51 18 41 26"/><path d="M10 52C18 46 26 54 34 48" stroke-width="3"/></svg>'
+        mlJump: '<svg viewBox="0 0 64 64" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 48C14 30 24 18 42 18H50"/><polyline points="41 10 51 18 41 26"/><path d="M10 52C18 46 26 54 34 48" stroke-width="3"/></svg>',
+        mlSummon: '<svg viewBox="0 0 64 64" fill="#ffffff"><path d="M32 23C25 14 14 11 6 16C7 26 14 33 25 35C18 39 14 46 17 52C24 51 29 46 31 39V23Z"/><path d="M32 23C39 14 50 11 58 16C57 26 50 33 39 35C46 39 50 46 47 52C40 51 35 46 33 39V23Z"/><ellipse cx="32" cy="34" rx="3.4" ry="12"/><path d="M32 7L34 13L40 15L34 17L32 22L30 17L24 15L30 13Z"/></svg>'
       };
 
       const setBtnIcon = (el, svgHtml) => {
         el.innerHTML = svgHtml + '<span class="cd-num"></span>';
       };
 
-      const syncTouchIcons = (role) => {
-        if (lastTouchIconRole === role) return;
-        lastTouchIconRole = role;
+      const syncTouchIcons = (role, kgWingsSpread = true) => {
+        const iconKey = role === 'ghidorah' ? `${role}:${kgWingsSpread ? 'w' : 'g'}` : role;
+        if (lastTouchIconRole === iconKey) return;
+        lastTouchIconRole = iconKey;
         const isGz = (role === 'godzilla');
         const isMl = (role === 'mothra');
         const isLeo = (role === 'leo');
@@ -1842,10 +1975,10 @@
         tbtnBreath.classList.toggle('role-kg', role === 'ghidorah');
         setBtnIcon(tbtnSkillE, isMl ? SVG_ICONS.mlArmor : (isLeo ? SVG_ICONS.gzGuard : (isGz ? SVG_ICONS.gzGuard : SVG_ICONS.kgEvade)));
         setBtnIcon(tbtnSkillQ, isMl ? SVG_ICONS.mlWeb : (isLeo ? SVG_ICONS.kgGrav : (isGz ? SVG_ICONS.gzTail : SVG_ICONS.kgGrav)));
-        setBtnIcon(tbtnJump, isMl ? SVG_ICONS.mlJump : (isLeo ? SVG_ICONS.kgFlap : (isGz ? SVG_ICONS.gzJump : SVG_ICONS.kgFlap)));
-        // Mothra Larva has NO form/ultimate -> hide F button; Leo uses F for Shine Strike Buster Ultimate!
-        tbtnForm.style.display = isMl ? 'none' : 'flex';
-        if (!isMl) setBtnIcon(tbtnForm, isGz ? SVG_ICONS.gzForm : SVG_ICONS.kgForm);
+        setBtnIcon(tbtnJump, isMl ? SVG_ICONS.mlJump : (isLeo ? SVG_ICONS.kgFlap : (isGz ? SVG_ICONS.gzDash : (kgWingsSpread ? SVG_ICONS.kgFlap : SVG_ICONS.gzDash))));
+        // All 4 Kaiju now have an F action: Godzilla Overheat, Ghidorah Wings, Leo Shine Strike, Larva Summon Imago!
+        tbtnForm.style.display = 'flex';
+        setBtnIcon(tbtnForm, isMl ? SVG_ICONS.mlSummon : (isGz ? SVG_ICONS.gzForm : SVG_ICONS.kgForm));
       };
 
       const setCooldownVisual = (el, cdSec) => {
@@ -1978,8 +2111,17 @@
         fullscreen: true,
         initialMode: 'title',
         onPauseChange: (paused) => syncPauseOverlay(paused, arena.state),
+        onUltCallout: (title, sub, accent) => {
+          lastUltBannerSeq = arena.state.ultBanner.seq;
+          playUltBanner(title, sub, accent);
+        },
         onHUD: (st, env) => {
           if (st.gameMode === 'title') return;
+          if (st.ultBanner && st.ultBanner.seq !== lastUltBannerSeq) {
+            lastUltBannerSeq = st.ultBanner.seq;
+            playUltBanner(st.ultBanner.title, st.ultBanner.sub, st.ultBanner.accent);
+          }
+          if (ultAnimState) stepUltBanner();
           const gz = st.fighters.godzilla;
           const kg = st.fighters.ghidorah;
           const ml = st.fighters.mothra;
@@ -2018,26 +2160,26 @@
             btnCamSpecial.textContent = isLeo ? '4 翅根羽絨' : (isMl ? '4 額凹藍眼' : (isGz ? '4 胸口炭火' : '4 巨翼展翅'));
             btnCamTail.textContent = isLeo ? '5 背面V紋' : (isMl ? '5 尾棘特寫' : (isGz ? '5 巨尾特寫' : '5 雙尾特寫'));
 
-            btnShowSkillE.textContent = isLeo ? 'E：反光鱗粉鏡壁' : (isMl ? 'E：白絲護甲 (+30%防)' : (isGz ? 'E：護胸短衝防禦' : 'E：高速側閃'));
+            btnShowSkillE.textContent = isLeo ? 'E：反光鱗粉鏡壁' : (isMl ? 'E：白絲護甲 (+30%防)' : (isGz ? 'E：舉臂捲尾格擋' : 'E：高速側閃'));
             btnShowSkillQ.textContent = isLeo ? 'Q：蜃樓幻影蛾群' : (isMl ? 'Q：蜘蛛網彈 (-50%速)' : (isGz ? 'Q：重型迴旋甩尾' : 'Q：單首藍引力線'));
             btnShowBite.textContent = isLeo ? '超越突擊' : (isMl ? '猛力衝撞' : (isGz ? '霸體前衝啃咬' : '三頭蛇撲撕咬'));
             btnShowBeam.textContent = isLeo ? '十字熱光線' : (isMl ? '快速吐絲' : (isGz ? '原子吐息' : '三道引力射線'));
-            btnShowStance.style.display = isMl ? 'none' : '';
-            if (!isMl) {
-              btnShowStance.textContent = isLeo
-                ? '★ F：閃耀強襲爆裂'
+            btnShowStance.style.display = '';
+            btnShowStance.textContent = isLeo
+              ? '★ F：閃耀強襲爆裂'
+              : (isMl
+                ? (st.allyImago && st.allyImago.active ? '★ F：收回援護成蟲' : '★ F：召喚成蟲援護')
                 : (isGz
                   ? (gz.anim.overheatMode ? 'F：切回普通防禦' : 'F：開啟過載收束紫光')
-                  : (kg.anim.wingsSpread ? 'F：切為趴地收翼' : 'F：展開 9.2m 巨翼'));
-            }
-            btnShowJump.textContent = isLeo ? '拍翼拉升' : (isMl ? '壓縮彈跳' : (isGz ? '巨獸躍起' : (kg.anim.wingsSpread ? '拍翼飛起滑翔' : '四足蓄力跳躍')));
+                  : (kg.anim.wingsSpread ? 'F：切為趴地收翼' : 'F：展開 9.2m 巨翼')));
+            btnShowJump.textContent = isLeo ? '拍翼拉升' : (isMl ? '壓縮彈跳' : (isGz ? 'Space：巨獸前衝突進' : (kg.anim.wingsSpread ? '拍翼飛起滑翔' : 'Space：四足伏地疾撲')));
 
             btnShowWalk.classList.toggle('active', st.showcase.demoWalk);
             btnShowSlow.classList.toggle('active', st.showcase.slowMo);
             btnShowRotate.classList.toggle('active', st.showcase.autoRotate);
 
             // Sync Mobile Showcase Touch Icons & Compact Pills
-            syncTouchIcons(role);
+            syncTouchIcons(role, !!(kg && kg.anim && kg.anim.wingsSpread));
             const mShowRole = document.getElementById('mShowRole');
             const mShowEnv = document.getElementById('mShowEnv');
             const mShowWalk = document.getElementById('mShowWalk');
@@ -2056,7 +2198,8 @@
             setCooldownVisual(tbtnSkillE, 0);
             setCooldownVisual(tbtnSkillQ, 0);
             setCooldownVisual(tbtnBreath, 0);
-            if (!isMl) tbtnForm.classList.toggle('active-form', isLeo ? true : (isGz ? !!gz.anim.overheatMode : !!kg.anim.wingsSpread));
+            setCooldownVisual(tbtnJump, 0);
+            tbtnForm.classList.toggle('active-form', isLeo ? true : (isMl ? !!(st.allyImago && st.allyImago.active) : (isGz ? !!gz.anim.overheatMode : !!kg.anim.wingsSpread)));
             return;
           }
 
@@ -2096,9 +2239,19 @@
               subBarEl.className = 'flight-fill';
               subBarEl.style.width = ((a.flight.energy / a.flight.maxEnergy) * 100).toFixed(0) + '%';
             } else if (sp === 'mothra') {
-              if (subLblEl) subLblEl.textContent = a.silkArmor.buffTimer > 0 ? `護甲 ${a.silkArmor.buffTimer.toFixed(0)}s` : '護甲';
-              subBarEl.className = 'silk-fill';
-              subBarEl.style.width = ((a.silkArmor.buffTimer / a.silkArmor.buffDuration) * 100).toFixed(0) + '%';
+              const al = st.allyImago;
+              const allyMine = !!(al && al.active && al.ownerRole === rKey);
+              const ultPct = a.summonUlt ? Math.round((a.summonUlt.ultEnergy / a.summonUlt.maxUltEnergy) * 100) : 0;
+              if (allyMine) {
+                const rem = Math.max(0, Math.ceil(al.duration - al.timer));
+                if (subLblEl) subLblEl.textContent = `援護${rem}s`;
+                subBarEl.className = 'ult-fill-leo';
+                subBarEl.style.width = ((al.hp / al.maxHp) * 100).toFixed(0) + '%';
+              } else {
+                if (subLblEl) subLblEl.textContent = ultPct >= 100 ? '★F召喚就緒!' : `召喚能量 ${ultPct}%`;
+                subBarEl.className = 'ult-fill-leo';
+                subBarEl.style.width = Math.min(100, ultPct).toFixed(0) + '%';
+              }
             } else {
               if (subLblEl) subLblEl.textContent = '暈眩';
               subBarEl.className = 'stagger-fill';
@@ -2106,9 +2259,10 @@
             }
 
             if (sp === 'godzilla') {
-              const eTxt = a.guard.active ? '霸體衝鋒' : (a.guard.cooldownLeft > 0.05 ? `${a.guard.cooldownLeft.toFixed(1)}s` : '就緒');
+              const eTxt = a.guard.active ? '格擋中!' : (a.guard.cooldownLeft > 0.05 ? `${a.guard.cooldownLeft.toFixed(1)}s` : '就緒');
               const qTxt = a.tailWhip.active ? '甩尾中' : (a.tailWhip.cooldownLeft > 0.05 ? `${a.tailWhip.cooldownLeft.toFixed(1)}s` : '就緒');
-              skillEl.textContent = `E架盾:${eTxt} · Q甩尾:${qTxt}`;
+              const dTxt = (a.dash && a.dash.cooldownLeft > 0.05) ? `${a.dash.cooldownLeft.toFixed(1)}s` : '就緒';
+              skillEl.textContent = `E格擋:${eTxt} · Q甩尾:${qTxt} · 突進:${dTxt}`;
               skillEl.style.color = '#9ed9ff';
             } else if (sp === 'ghidorah') {
               const eTxt = a.evade.active ? '無敵閃避!' : (a.evade.cooldownLeft > 0.05 ? `${a.evade.cooldownLeft.toFixed(1)}s` : '就緒');
@@ -2124,8 +2278,12 @@
             } else {
               const eTxt = a.silkArmor.buffTimer > 0.05 ? `護甲${a.silkArmor.buffTimer.toFixed(1)}s` : (a.silkArmor.cooldownLeft > 0.05 ? `${a.silkArmor.cooldownLeft.toFixed(1)}s` : '就緒');
               const qTxt = a.webShot.cooldownLeft > 0.05 ? `${a.webShot.cooldownLeft.toFixed(1)}s` : '就緒';
-              skillEl.textContent = `E白絲甲:${eTxt} · Q蛛網:${qTxt}`;
-              skillEl.style.color = '#cdeeff';
+              const al = st.allyImago;
+              const allyMine = !!(al && al.active && al.ownerRole === rKey);
+              const ultPct = a.summonUlt ? Math.round(a.summonUlt.ultEnergy) : 0;
+              const fTxt = allyMine ? `${Math.ceil(al.hp)}HP` : (ultPct >= 100 ? '★就緒' : `${ultPct}%`);
+              skillEl.textContent = `E護甲:${eTxt} · Q網:${qTxt} · F:${fTxt}`;
+              skillEl.style.color = (allyMine || ultPct >= 100) ? '#ffe97a' : '#cdeeff';
             }
 
             // Priority Status Tag (Electric Shock -> Cocoon -> Freeze -> Gravity Lift -> Down -> Web Slow -> Skills -> Default)
@@ -2150,12 +2308,12 @@
             } else if (sp === 'godzilla') {
               const wade = a.waterDepth > 0.15 ? ` 🌊涉水-${Math.round(Math.min(1, a.waterDepth / 1.75) * 32)}%` : '';
               const mud = ft.inMud ? ' 🟤泥地-20%' : '';
-              stateEl.textContent = a.guard.active ? '🛡️ 霸體護胸衝鋒 (-85%傷)' : a.tailWhip.active ? '🌪️ 重型迴旋甩尾' : (a.hasSuperArmor && a.hasSuperArmor()) ? '🛡️ 霸體啃咬' : a.jump.airborne ? '躍起' : a.breath.state !== 'idle' ? '原子吐息' : ((a.overheatMode ? '🔥 過載灼傷' : '🛡️ 普通防禦') + wade + mud);
+              stateEl.textContent = a.guard.active ? '🛡️ 舉臂捲尾格擋 (-80%傷)' : (a.dash && a.dash.active) ? '💨 巨獸前衝突進' : a.tailWhip.active ? '🌪️ 重型迴旋甩尾' : (a.hasSuperArmor && a.hasSuperArmor()) ? '🛡️ 霸體啃咬' : a.breath.state !== 'idle' ? '原子吐息' : ((a.overheatMode ? '🔥 過載灼傷' : '🛡️ 普通防禦') + wade + mud);
               stateEl.style.color = a.overheatMode ? '#ff8b52' : '#9ed9ff';
             } else if (sp === 'ghidorah') {
               const wade = (!a.flight.airborne && a.waterDepth > 0.15) ? ` 🌊涉水-${Math.round(Math.min(1, a.waterDepth / 1.70) * 52)}%` : '';
               const mud = ft.inMud ? ' 🟤泥地-20%' : '';
-              stateEl.textContent = a.evade.active ? '⚡ 無敵高速側閃' : a.gravWave.active ? '🌀 藍色引力場!' : a.bite.active ? '三頭蛇撲' : a.beam.state !== 'idle' ? '引力射線' : ((a.flight.airborne ? (a.wingsSpread ? '🦅 展翅滑翔' : '🐾 四足彈躍') : (a.wingsSpread ? '🦅 展翅空戰' : '🐾 趴地獵殺')) + wade + mud);
+              stateEl.textContent = a.evade.active ? '⚡ 無敵高速側閃' : (a.pounceDash && a.pounceDash.active) ? '🐾 四足伏地疾撲' : a.gravWave.active ? '🌀 藍色引力場!' : a.bite.active ? '三頭蛇撲' : a.beam.state !== 'idle' ? '引力射線' : ((a.flight.airborne ? (a.wingsSpread ? '🦅 展翅滑翔' : '🐾 四足彈躍') : (a.wingsSpread ? '🦅 展翅空戰' : '🐾 趴地獵殺')) + wade + mud);
               stateEl.style.color = a.wingsSpread ? '#ffe484' : '#7ef0b5';
             } else if (sp === 'leo') {
               const ultReady = a.shineStrike.ultEnergy >= 100;
@@ -2174,9 +2332,16 @@
               stateEl.style.color = a.shineStrike.active || ultReady ? '#ffe878' : '#8ef5b8';
             } else {
               const mud = ft.inMud ? ' 🟤泥地-20%' : '';
-              const armTxt = (a.silkArmor.buffTimer > 0 ? `🛡️ 白絲護甲 +30%防 (${a.silkArmor.buffTimer.toFixed(1)}s)` : '🐛 蠕動待命（搞笑低戰力）') + mud;
-              stateEl.textContent = a.ram.active ? '💨 猛力衝撞!' : a.silk.state !== 'idle' ? '🕸️ 快速吐絲 (+20%受困)' : a.webShot.active ? '🕸️ 蜘蛛網彈 (-50%速)' : a.jump.state === 'coil' ? '🌀 壓縮蓄彈!' : a.jump.airborne ? '🚀 前上方彈跳!' : armTxt;
-              stateEl.style.color = a.silkArmor.buffTimer > 0 ? '#ffffff' : '#bfe8ff';
+              const al = st.allyImago;
+              const allyMine = !!(al && al.active && al.ownerRole === rKey);
+              const ultReady = !!(a.summonUlt && a.summonUlt.ultEnergy >= 100);
+              const baseTxt = allyMine
+                ? `🦋 聖蛾援護中 (${Math.max(0, Math.ceil(al.duration - al.timer))}s · HP ${Math.ceil(al.hp)})`
+                : (ultReady
+                  ? '★ F 召喚成蟲已就緒!'
+                  : (a.silkArmor.buffTimer > 0 ? `🛡️ 白絲護甲 +30%防 (${a.silkArmor.buffTimer.toFixed(1)}s)` : '🐛 蠕動待命（奇蹟控場）'));
+              stateEl.textContent = (a.ram.active ? '💨 猛力衝撞!' : a.silk.state !== 'idle' ? '🕸️ 快速吐絲 (+20%受困)' : a.webShot.active ? '🕸️ 蜘蛛網彈 (-50%速)' : a.jump.state === 'coil' ? '🌀 壓縮蓄彈!' : a.jump.airborne ? '🚀 前上方彈跳!' : baseTxt) + mud;
+              stateEl.style.color = (allyMine || ultReady) ? '#ffe878' : (a.silkArmor.buffTimer > 0 ? '#ffffff' : '#bfe8ff');
             }
           };
 
@@ -2243,6 +2408,7 @@
             if (isArcade) {
               if (st.winner === st.playerRole) {
                 if (st.arcade.cleared) {
+                  arcadeAutoNextState.active = false;
                   winBanner.style.display = 'none';
                   if (!arcadeChampionShown) {
                     arcadeChampionShown = true;
@@ -2256,23 +2422,52 @@
                   const curHp = Math.ceil(pf.hp);
                   const nextHp = Math.min(pf.maxHp, Math.round(pf.hp + pf.maxHp * 0.50));
                   const healAmt = Math.max(0, nextHp - curHp);
+                  const nowMs = performance.now();
+                  if (!arcadeAutoNextState.active || arcadeAutoNextState.stageIndex !== st.arcade.stageIndex) {
+                    arcadeAutoNextState.active = true;
+                    arcadeAutoNextState.stageIndex = st.arcade.stageIndex;
+                    arcadeAutoNextState.remain = 5.0;
+                    arcadeAutoNextState.lastMs = nowMs;
+                  } else if (!st.paused) {
+                    arcadeAutoNextState.remain = Math.max(0, arcadeAutoNextState.remain - Math.min(0.25, (nowMs - arcadeAutoNextState.lastMs) / 1000));
+                    arcadeAutoNextState.lastMs = nowMs;
+                  } else {
+                    arcadeAutoNextState.lastMs = nowMs;
+                  }
+                  const secLeft = Math.max(1, Math.ceil(arcadeAutoNextState.remain));
                   winBanner.style.display = 'block';
                   winTitle.textContent = `STAGE ${st.arcade.stageIndex + 1} CLEAR!`;
-                  if (winSubInfo) winSubInfo.textContent = `剩餘 HP ${curHp} → 下關回復 +${healAmt}（進入第 ${st.arcade.stageIndex + 2} 關 HP：${nextHp} / ${pf.maxHp}）`;
-                  if (btnArcadeNext) btnArcadeNext.classList.remove('hidden-el');
+                  if (winSubInfo) winSubInfo.textContent = `剩餘 HP ${curHp} → 下關回復 +${healAmt}（進入第 ${st.arcade.stageIndex + 2} 關 HP：${nextHp} / ${pf.maxHp}）｜ ${secLeft} 秒後自動前進`;
+                  if (btnArcadeNext) {
+                    btnArcadeNext.classList.remove('hidden-el');
+                    btnArcadeNext.textContent = `立即進入第 ${st.arcade.stageIndex + 2} 關（Enter / Space · ${secLeft}s）▶`;
+                  }
                   if (btnArcadeRetry) btnArcadeRetry.classList.add('hidden-el');
                   if (btnRematch) btnRematch.classList.add('hidden-el');
+                  if (arcadeAutoNextState.remain <= 0.01 && !st.paused) {
+                    advanceArcadeStageSeamless();
+                  }
                 }
               } else {
+                arcadeAutoNextState.active = false;
+                if (!winBannerUnlockDone && document.pointerLockElement === canvas && document.exitPointerLock) {
+                  winBannerUnlockDone = true;
+                  try { document.exitPointerLock(); } catch (_) {}
+                }
                 const oppName = (st.fighters[st.winner] && st.fighters[st.winner].name) || (ROLE_NAME[st.winner] || '對手');
                 winBanner.style.display = 'block';
                 winTitle.textContent = `第 ${st.arcade.stageIndex + 1} 關敗北 — ${oppName} 獲勝`;
-                if (winSubInfo) winSubInfo.textContent = `可使用本關進場血量（${Math.ceil(st.arcade.stageEntryHp)} HP）續關再戰`;
+                if (winSubInfo) winSubInfo.textContent = `可使用本關進場血量（${Math.ceil(st.arcade.stageEntryHp)} HP）續關再戰（按 Enter 續關）`;
                 if (btnArcadeNext) btnArcadeNext.classList.add('hidden-el');
                 if (btnArcadeRetry) btnArcadeRetry.classList.remove('hidden-el');
                 if (btnRematch) btnRematch.classList.add('hidden-el');
               }
             } else {
+              arcadeAutoNextState.active = false;
+              if (!winBannerUnlockDone && document.pointerLockElement === canvas && document.exitPointerLock) {
+                winBannerUnlockDone = true;
+                try { document.exitPointerLock(); } catch (_) {}
+              }
               const winName = (st.fighters[st.winner] && st.fighters[st.winner].name) || (ROLE_NAME[st.winner] || st.winner);
               winBanner.style.display = 'block';
               winTitle.textContent = `${winName} 稱霸 ${curMapMeta.shortName}！`;
@@ -2284,25 +2479,31 @@
           } else {
             winBanner.style.display = 'none';
             arcadeChampionShown = false;
+            arcadeAutoNextState.active = false;
+            winBannerUnlockDone = false;
           }
 
           // Update Mobile Semi-Transparent SVG Skill Icons & Cooldowns
           const showTouch = shouldShowTouchHUD(st);
           touchControls.classList.toggle('visible', showTouch);
           if (showTouch) {
-            syncTouchIcons(role);
-            tbtnLock.classList.toggle('lock-active', !!st.softLockOn);
             const myAnim = st.fighters[role].anim;
+            syncTouchIcons(role, role === 'ghidorah' ? !!myAnim.wingsSpread : true);
+            tbtnLock.classList.toggle('lock-active', !!st.softLockOn);
             const eCd = isLeo ? (myAnim.mirror ? myAnim.mirror.cooldownLeft : 0) : (isMl ? (myAnim.silkArmor ? myAnim.silkArmor.cooldownLeft : 0) : (isGz ? (myAnim.guard ? myAnim.guard.cooldownLeft : 0) : (myAnim.evade ? myAnim.evade.cooldownLeft : 0)));
             const qCd = isLeo ? (myAnim.mirage ? myAnim.mirage.cooldownLeft : 0) : (isMl ? (myAnim.webShot ? myAnim.webShot.cooldownLeft : 0) : (isGz ? (myAnim.tailWhip ? myAnim.tailWhip.cooldownLeft : 0) : (myAnim.gravWave ? myAnim.gravWave.cooldownLeft : 0)));
             const bCd = isLeo ? (myAnim.crossLaser ? myAnim.crossLaser.cooldownLeft : 0) : (isMl ? (myAnim.silk ? myAnim.silk.cooldownLeft : 0) : (isGz ? (myAnim.breath ? myAnim.breath.cooldownLeft : 0) : (myAnim.beam ? myAnim.beam.cooldownLeft : 0)));
+            const jCd = isGz ? (myAnim.dash ? myAnim.dash.cooldownLeft : 0) : (role === 'ghidorah' && !myAnim.wingsSpread && myAnim.pounceDash ? myAnim.pounceDash.cooldownLeft : 0);
             setCooldownVisual(tbtnSkillE, eCd);
             setCooldownVisual(tbtnSkillQ, qCd);
             setCooldownVisual(tbtnBreath, bCd);
-            if (!isMl) {
-              const formActive = isLeo ? (myAnim.shineStrike && myAnim.shineStrike.ultEnergy >= 100) : (isGz ? !!myAnim.overheatMode : !!myAnim.wingsSpread);
-              tbtnForm.classList.toggle('active-form', formActive);
-            }
+            setCooldownVisual(tbtnJump, jCd);
+            const formActive = isLeo
+              ? (myAnim.shineStrike && myAnim.shineStrike.ultEnergy >= 100)
+              : (isMl
+                ? ((myAnim.summonUlt && myAnim.summonUlt.ultEnergy >= 100) || !!(st.allyImago && st.allyImago.active && st.allyImago.ownerRole === role))
+                : (isGz ? !!myAnim.overheatMode : !!myAnim.wingsSpread));
+            tbtnForm.classList.toggle('active-form', formActive);
           }
         }
       });
@@ -2758,7 +2959,40 @@
         }, { passive: true });
       }
       window.addEventListener('keydown', (e) => {
+        // 1) Win / Stage Clear Banner shortcuts (works seamlessly even while PC Pointer Lock is active!)
+        if (winBanner && winBanner.style.display === 'block' && !arena.state.paused) {
+          const arc = arena.state.arcade;
+          const isArcade = !!(arc && arc.active);
+          if (isArcade && arena.state.winner === arena.state.playerRole && !arc.cleared) {
+            if (e.code === 'Enter' || e.code === 'Space') {
+              e.preventDefault();
+              advanceArcadeStageSeamless();
+              return;
+            }
+          } else if (isArcade && arena.state.winner && arena.state.winner !== arena.state.playerRole) {
+            if (e.code === 'Enter' && btnArcadeRetry) {
+              e.preventDefault();
+              btnArcadeRetry.click();
+              return;
+            }
+          } else if (!isArcade && arena.state.winner) {
+            if (e.code === 'Enter' && btnRematch) {
+              e.preventDefault();
+              btnRematch.click();
+              return;
+            }
+          }
+        }
+
         if (!arcadeOverlay || !arcadeOverlay.classList.contains('open')) return;
+        // 2) Ladder screen Enter/Space instant launch
+        if (arcadeLadderView && !arcadeLadderView.classList.contains('hidden-el')) {
+          if (e.code === 'Enter' || e.code === 'Space') {
+            e.preventDefault();
+            if (btnLadderFight) btnLadderFight.click();
+          }
+          return;
+        }
         if (!arcadeSelectView || arcadeSelectView.classList.contains('hidden-el')) return;
         if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); stepArcadeWheel(-1); }
         else if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); stepArcadeWheel(1); }
@@ -3073,18 +3307,24 @@
       document.getElementById('btnPauseToTitle').onclick = goTitle;
       document.getElementById('btnWinTitle').onclick = goTitle;
       if (btnRematch) btnRematch.onclick = () => { arena.resetMatch(); canvas.focus(); requestBattlePointerLock(); };
+      const advanceArcadeStageSeamless = () => {
+        const arc = arena.state.arcade;
+        if (!arc || !arc.active) return;
+        const nextIdx = arc.stageIndex + 1;
+        if (nextIdx >= arc.stages.length) return;
+        const pf = arena.state.fighters[arc.playerRole];
+        const nextHp = Math.min(pf.maxHp, Math.round(pf.hp + pf.maxHp * 0.50));
+        arcadeAutoNextState.active = false;
+        winBanner.style.display = 'none';
+        showArcadeView('none');
+        arena.launchArcadeStage(nextIdx, nextHp);
+        syncScreens(arena.state.gameMode);
+        canvas.focus();
+      };
       if (btnArcadeNext) {
         btnArcadeNext.onclick = () => {
-          const arc = arena.state.arcade;
-          if (!arc || !arc.active) return;
-          const nextIdx = arc.stageIndex + 1;
-          if (nextIdx >= arc.stages.length) return;
-          const pf = arena.state.fighters[arc.playerRole];
-          const curHp = Math.ceil(pf.hp);
-          const nextHp = Math.min(pf.maxHp, Math.round(pf.hp + pf.maxHp * 0.50));
-          const healDelta = Math.max(0, nextHp - curHp);
-          winBanner.style.display = 'none';
-          openArcadeLadder(nextIdx, nextHp, healDelta);
+          advanceArcadeStageSeamless();
+          requestBattlePointerLock();
         };
       }
       if (btnArcadeRetry) {
