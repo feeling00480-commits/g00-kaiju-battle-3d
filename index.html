@@ -522,21 +522,22 @@
     }
     #arcadeOverlay.open, #arcadeOverlay.visible { display: flex; }
 
-    /* Dynamic Kaiju Theme Tokens on Radial Character Select */
+    /* Dynamic Kaiju Theme Tokens on Radial Character Select (Canonical 1120x640 stage, proportionally scaled via JS to ~70% on PC & 94% on Mobile!) */
     #arcadeSelectView {
       --k-accent: #38d9ff;
       --k-accent-2: #0284c7;
       --k-glow: rgba(56, 217, 255, 0.55);
       --k-bg-wash: rgba(14, 165, 233, 0.16);
       position: relative;
-      width: min(1160px, 97vw);
-      height: min(690px, 93vh);
-      max-height: 94vh;
+      width: 1120px;
+      height: 640px;
+      flex-shrink: 0;
+      transform-origin: center center;
       overflow: hidden;
       background:
         radial-gradient(circle at 28% 50%, var(--k-bg-wash), transparent 58%),
         linear-gradient(125deg, rgba(10, 13, 19, 0.97) 0%, rgba(7, 9, 14, 0.98) 60%, rgba(14, 18, 26, 0.96) 100%);
-      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
       border-radius: 16px;
       padding: 18px 26px 20px;
       box-shadow: 0 30px 90px rgba(0, 0, 0, 0.88), inset 0 0 60px var(--k-bg-wash);
@@ -565,7 +566,7 @@
     }
 
     .arcade-panel {
-      width: min(940px, 96vw); max-height: 92vh; overflow-y: auto;
+      width: 960px; flex-shrink: 0; transform-origin: center center;
       background: rgba(14, 18, 26, 0.94);
       border: 1px solid rgba(255, 220, 130, 0.34);
       border-radius: 14px;
@@ -709,10 +710,15 @@
       clip-path: polygon(0 0, 96% 0, 100% 14%, 100% 100%, 4% 100%, 0 86%);
     }
     .wheel-card img {
-      width: 100%; height: 100%; object-fit: cover; object-position: center 22%;
+      width: 100%; height: 100%; object-fit: cover; object-position: center 20%;
       display: block;
       transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
     }
+    /* Per-Kaiju Precision Portrait Framing (aligns Godzilla, Ghidorah, Mothra Leo eyes/wings & Mothra Larva face dead-center!) */
+    .wheel-card[data-role="godzilla"] img { object-position: center 18%; }
+    .wheel-card[data-role="ghidorah"] img { object-position: center 14%; }
+    .wheel-card[data-role="leo"] img      { object-position: center 100%; transform-origin: center 85%; }
+    .wheel-card[data-role="mothra"] img   { object-position: center 68%; }
     /* Dark Ink Vignette Over Portrait so White Calligraphy Name Pops with Maximum Impact! */
     .wheel-card::after {
       content: ''; position: absolute; inset: 0; pointer-events: none;
@@ -790,8 +796,8 @@
     }
     .wheel-brush-name {
       font-family: "Yuji Boku", "DFKai-SB", "BiauKai", "標楷體", "Noto Serif TC", serif;
-      font-size: 35px; font-weight: 900; line-height: 1.02;
-      letter-spacing: 0.08em;
+      font-size: 31px; font-weight: 900; line-height: 1.05;
+      letter-spacing: 0.05em; white-space: nowrap;
       color: #ffffff;
       text-shadow:
         -2px -2px 0 rgba(0, 0, 0, 0.92),
@@ -803,7 +809,7 @@
       transform: skewX(-5deg);
     }
     .wheel-card:not([data-slot="0"]) .wheel-brush-name {
-      font-size: 27px;
+      font-size: 24px;
       text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
     }
     .wheel-jp-sub {
@@ -954,73 +960,9 @@
       color: #ffe58a;
       text-shadow: 0 2px 14px rgba(255, 190, 60, 0.55);
     }
-    @media (max-width: 960px) {
-      #arcadeSelectView { height: auto; min-height: 86vh; overflow-y: auto; }
-      .wheel-stage { grid-template-columns: 1fr; gap: 14px; }
-      .wheel-viewport { min-height: 320px; }
-      .wheel-card { width: 280px; height: 152px; margin-top: -76px; }
-      .wheel-card[data-slot="-1"] { transform: translate3d(38px, -124px, 0) rotate(12deg) scale(0.76); }
-      .wheel-card[data-slot="1"]  { transform: translate3d(38px,  124px, 0) rotate(-12deg) scale(0.76); }
-      .wheel-hub { right: 56px; width: 92px; height: 92px; }
-      .wheel-disc-bg { width: 390px; height: 390px; right: -80px; }
-      .ladder-row { grid-template-columns: repeat(2, 1fr); }
-    }
-    /* Mobile Landscape Compact Radial Wheel Arcade UI (fits 844x390 / 932x430 phones cleanly!) */
+    /* All Arcade views (#arcadeSelectView, #arcadeLadderView, #arcadeChampionView) are proportionally scaled via syncArcadeScale() to fit ANY screen cleanly! */
     @media (max-height: 500px) {
-      #arcadeOverlay { padding: 6px 10px; }
-      #arcadeSelectView {
-        width: 98vw; height: 95vh; padding: 8px 14px 10px; gap: 6px; overflow: hidden;
-      }
-      .arcade-panel {
-        width: min(920px, 96vw); max-height: 94vh; overflow-y: auto;
-        padding: 10px 14px; gap: 8px;
-      }
-      .arcade-hdr { padding-bottom: 4px; }
-      .arcade-title { font-size: 17px; letter-spacing: 0.12em; }
-      .arcade-sub { font-size: 10px; }
-      .wheel-stage { grid-template-columns: 0.90fr 1.10fr; gap: 10px; min-height: 0; height: 100%; align-items: stretch; }
-      .wheel-viewport { min-height: 0; height: 100%; }
-      .wheel-disc-bg { width: 290px; height: 290px; right: -86px; }
-      .wheel-hub { right: 56px; width: 64px; height: 64px; }
-      .wheel-hub-logo { font-size: 14px; }
-      .wheel-hub-sub { font-size: 7px; }
-      .wheel-nav-btn { left: 96px; width: 34px; height: 20px; font-size: 10px; }
-      .wheel-nav-btn.up { top: 2px; }
-      .wheel-nav-btn.down { bottom: 2px; }
-      .wheel-card { left: 4px; width: 214px; height: 106px; margin-top: -53px; }
-      .wheel-card[data-slot="0"] { transform: translate3d(0px, 0px, 0) scale(1.05); }
-      .wheel-card[data-slot="-1"] { transform: translate3d(32px, -84px, 0) rotate(11deg) scale(0.74); }
-      .wheel-card[data-slot="1"]  { transform: translate3d(32px,  84px, 0) rotate(-11deg) scale(0.74); }
-      .wheel-card[data-slot="2"]  { transform: translate3d(66px, -145px, 0) rotate(22deg) scale(0.5); opacity: 0; }
-      .wheel-card[data-slot="-2"] { transform: translate3d(66px,  145px, 0) rotate(-22deg) scale(0.5); opacity: 0; }
-      .wheel-brush-name { font-size: 21px; }
-      .wheel-card:not([data-slot="0"]) .wheel-brush-name { font-size: 16px; }
-      .wheel-jp-sub { font-size: 8px; }
-      .wheel-hp-pill { font-size: 9.5px; padding: 2px 5px; }
-      .wheel-intel { padding: 7px 10px; gap: 4px; height: 100%; max-height: 100%; min-height: 0; }
-      .intel-head { padding-bottom: 4px; }
-      .intel-brush-title { font-size: 20px; }
-      .intel-en-sub { font-size: 9px; margin-top: 1px; }
-      .intel-seal { font-size: 10.5px; padding: 2px 6px; }
-      .intel-stats { gap: 5px; }
-      .istat-box { padding: 3px 5px; }
-      .istat-lbl { font-size: 8.5px; margin-bottom: 2px; }
-      .istat-bar { height: 4px; }
-      .intel-skills { gap: 4px; min-height: 0; }
-      .iskill-row { padding: 3px 7px; gap: 6px; }
-      .iskill-key { min-width: 36px; font-size: 9px; padding: 1.5px 4px; }
-      .iskill-body { font-size: 9.8px; line-height: 1.28; }
-      .iskill-body b { font-size: 10.2px; }
-      .intel-footer { padding-top: 4px; justify-content: flex-end; }
-      .wheel-hint-txt { display: none; }
-      .arcade-cta { padding: 6px 14px; font-size: 12px; }
-      .ladder-row { grid-template-columns: repeat(4, 1fr); gap: 8px; }
-      .stage-card { padding: 5px; gap: 3px; }
-      .stage-card img { aspect-ratio: 4 / 3; max-height: 108px; }
-      .stage-badge { font-size: 10px; }
-      .stage-opp { font-size: 11.5px; }
-      .stage-map { font-size: 10px; }
-      #champPortrait { width: 84px !important; height: 84px !important; }
+      #arcadeOverlay { padding: 0; }
     }
   </style>
 </head>
@@ -1489,16 +1431,16 @@
     </div>
   </div>
 
-  <script type="module" src="./glb-loader.js?v=20261205-24"></script>
-  <script src="./title-asset.js?v=20261205-24"></script>
-  <script src="./title-screen.js?v=20261205-24"></script>
-  <script src="./godzilla-model.js?v=20261205-24"></script>
-  <script src="./ghidorah-model.js?v=20261205-24"></script>
-  <script src="./mothra-larva-model.js?v=20261205-24"></script>
-  <script src="./mothra-imago-model.js?v=20261205-24"></script>
-  <script src="./ginza-1949-env.js?v=20261205-24"></script>
-  <script src="./arena-maps.js?v=20261205-24"></script>
-  <script src="./battle-arena.js?v=20261205-24"></script>
+  <script type="module" src="./glb-loader.js?v=20261205-25"></script>
+  <script src="./title-asset.js?v=20261205-25"></script>
+  <script src="./title-screen.js?v=20261205-25"></script>
+  <script src="./godzilla-model.js?v=20261205-25"></script>
+  <script src="./ghidorah-model.js?v=20261205-25"></script>
+  <script src="./mothra-larva-model.js?v=20261205-25"></script>
+  <script src="./mothra-imago-model.js?v=20261205-25"></script>
+  <script src="./ginza-1949-env.js?v=20261205-25"></script>
+  <script src="./arena-maps.js?v=20261205-25"></script>
+  <script src="./battle-arena.js?v=20261205-25"></script>
   <script>
     (function () {
       const titleScreen = document.getElementById('titleScreen');
@@ -2377,12 +2319,33 @@
         selectArcadeRoster(WHEEL_ORDER[nextIdx], dir);
       };
 
+      const syncArcadeScale = () => {
+        const vv = window.visualViewport;
+        const vw = Math.max(320, vv ? vv.width : window.innerWidth);
+        const vh = Math.max(240, vv ? vv.height : window.innerHeight);
+        const isCompact = (vh < 560 || vw < 980);
+        // PC monitors (1080p/2K/4K): scales proportionally to ~70% screen area (85% width x 83% height)
+        // Mobile / Tablet landscape: scales proportionally to fit 95% x 93% of visualViewport with zero clipping!
+        const fillW = isCompact ? 0.95 : 0.85;
+        const fillH = isCompact ? 0.93 : 0.83;
+        const selScale = Math.min((vw * fillW) / 1120, (vh * fillH) / 640);
+        if (arcadeSelectView) arcadeSelectView.style.transform = `scale(${selScale.toFixed(4)})`;
+        const panScale = Math.min((vw * fillW) / 960, (vh * fillH) / 520);
+        if (arcadeLadderView) arcadeLadderView.style.transform = `scale(${panScale.toFixed(4)})`;
+        if (arcadeChampionView) arcadeChampionView.style.transform = `scale(${panScale.toFixed(4)})`;
+      };
+      syncArcadeScale();
+      window.addEventListener('resize', syncArcadeScale);
+      window.addEventListener('orientationchange', () => setTimeout(syncArcadeScale, 80));
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', syncArcadeScale);
+
       const showArcadeView = (which) => {
         if (!arcadeOverlay) return;
         arcadeOverlay.classList.toggle('open', which !== 'none');
         if (arcadeSelectView) arcadeSelectView.classList.toggle('hidden-el', which !== 'select');
         if (arcadeLadderView) arcadeLadderView.classList.toggle('hidden-el', which !== 'ladder');
         if (arcadeChampionView) arcadeChampionView.classList.toggle('hidden-el', which !== 'champion');
+        if (which !== 'none') syncArcadeScale();
       };
 
       const openArcadeSelect = () => {
