@@ -1778,7 +1778,7 @@
 
     triggerGravityWave() {
       if (this.down.active || this.freeze.active || this.gravLift.active || this.gravWave.active || this.gravWave.cooldownLeft > 0 || this.evade.active || this.bite.active || this.beam.state !== 'idle') return false;
-      this.wingsSpread = true;
+      this.pounceDash.active = false;
       const fieldCenter = [this.pos[0] + Math.sin(this.yaw) * 6.5, this.groundY, this.pos[2] + Math.cos(this.yaw) * 6.5];
       this.gravWave.active = true;
       this.gravWave.phase = 'charging';
