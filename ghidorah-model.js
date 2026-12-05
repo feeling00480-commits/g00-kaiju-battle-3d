@@ -1509,7 +1509,7 @@
       this.beam = {
         state: 'idle',
         timer: 0,
-        chargeDuration: 1.05,
+        chargeDuration: 0.82,
         fireDuration: 2.25,
         coolDuration: 1.15,
         cooldownLeft: 0,
@@ -1739,11 +1739,11 @@
     }
 
     isInvulnerable() {
-      return this.evade.active && this.evade.timer >= 0.12 && this.evade.timer <= 0.64;
+      return this.evade.active;
     }
 
     isEvadeVulnerable() {
-      return this.evade.active && (this.evade.timer < 0.12 || this.evade.timer > 0.64);
+      return false;
     }
 
     triggerGravityWave() {
@@ -1977,7 +1977,7 @@
 
       // Update Vertical Jump / Wing-Beat Flight & Aerodynamic Glide Physics!
       if (fl.airborne || this.pos[1] > this.groundY + 0.001) {
-        this.pos[1] = Math.min(6.4, this.pos[1] + fl.velY * dt);
+        this.pos[1] = Math.min(this.groundY + 12.0, this.pos[1] + fl.velY * dt);
         let grav = 17.2;
         if (this.down.active) {
           grav = 25.0;
@@ -2192,10 +2192,14 @@
         for (let i = 0; i < obstacles.length; i++) {
           const ob = obstacles[i];
           if (ob.destroyed) continue;
-          if (ob.h && this.pos[1] > ob.h + 0.15) continue;
+          if (ob.h && this.pos[1] > (ob.baseY || 0) + ob.h + 0.15) continue;
           const hx = (ob.halfX || 1.2) + bodyRad, hz = (ob.halfZ || 1.2) + bodyRad;
           const dx = rx - ob.x, dz = rz - ob.z;
           if (Math.abs(dx) < hx && Math.abs(dz) < hz) {
+            if (ob.kind === 'tree') {
+              if (ob.destructible) ob.crushHit = (ob.crushHit || 0) + dt * 160;
+              continue;
+            }
             if (ob.destructible && (fl.airborne || this.bite.active || velMag > 2.0)) {
               ob.crushHit = (ob.crushHit || 0) + dt * 75;
             }

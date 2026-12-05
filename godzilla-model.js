@@ -1765,7 +1765,7 @@
       this.breath = {
         state: 'idle',
         timer: 0,
-        chargeDuration: 0.95,
+        chargeDuration: 0.78,
         fireDuration: 2.15,
         coolDuration: 2.50,
         cooldownLeft: 0,
@@ -1949,7 +1949,7 @@
         return false;
       }
       // Overheat Scorch Mode accelerates charge (-16%) and recovery; post-blast red glow lasts 2.0s!
-      this.breath.chargeDuration = this.overheatMode ? 0.80 : 0.95;
+      this.breath.chargeDuration = this.overheatMode ? 0.62 : 0.78;
       this.breath.coolDuration = 2.00;
       this.breath.state = 'charging';
       this.breath.timer = 0;
@@ -2149,15 +2149,16 @@
         // 0.88s~1.48s: Heavy braking ground-skid compression as mass grinds to a halt!
         guardBrake = smoothstep(0.86, 1.04, gt) * (1.0 - smoothstep(1.18, 1.54, gt));
 
-        if (gt >= 0.40 && !this.guard.bashEmitted) {
-          this.guard.bashEmitted = true;
+        // Continuous plow-charge impact check throughout the extended 6.2m bull-charge!
+        if (gt >= 0.22 && gt <= 0.98 && !this.guard.bashEmitted) {
           combatEvents.guardChargeHits.push({
-            pos: [this.pos[0] + Math.sin(this.yaw) * 1.25, this.pos[1] + 1.75, this.pos[2] + Math.cos(this.yaw) * 1.25],
+            pos: [this.pos[0] + Math.sin(this.yaw) * 1.45, this.pos[1] + 1.80, this.pos[2] + Math.cos(this.yaw) * 1.45],
             dir: [Math.sin(this.yaw), 0, Math.cos(this.yaw)],
-            radius: 3.5,
-            dmg: 45,
-            stagger: 42,
-            knockback: 3.8
+            radius: 3.85,
+            dmg: 72,
+            stagger: 92,
+            knockback: 4.8,
+            onHit: () => { this.guard.bashEmitted = true; }
           });
         }
         if (gt >= 0.94 && !this.guard.brakeEmitted) {
@@ -2320,10 +2321,10 @@
         }
       } else if (this.guard.active && !this.down.active) {
         const gt = this.guard.timer;
-        // Wait for initial 0.18s heavy foot-plant, then plow forward with thunderous momentum & heavy braking!
-        if (gt > 0.18 && gt < 0.96) {
-          const gu = (gt - 0.18) / 0.78;
-          lungeBurst = 5.8 * Math.sin(Math.pow(gu, 0.78) * Math.PI) * waterSlow;
+        // Brief 0.14s heavy brace, then thunderous extended 6.2m armored bull-charge across Ginza!
+        if (gt > 0.14 && gt < 1.00) {
+          const gu = (gt - 0.14) / 0.86;
+          lungeBurst = 11.5 * Math.sin(Math.pow(gu, 0.72) * Math.PI) * waterSlow;
         }
       }
       if (this.jump.airborne && (input.forward || 0) > 0.1) {
@@ -2389,6 +2390,10 @@
           const dx = resolvedX - ob.x;
           const dz = resolvedZ - ob.z;
           if (Math.abs(dx) < halfX && Math.abs(dz) < halfZ) {
+            if (ob.kind === 'tree') {
+              if (ob.destructible) ob.crushHit = (ob.crushHit || 0) + dt * 220;
+              continue;
+            }
             if (ob.destructible && (this.jump.airborne || lungeBurst > 0.8 || velMag > 1.8)) {
               ob.crushHit = (ob.crushHit || 0) + dt * (lungeBurst > 1.0 ? 115 : 65);
             }

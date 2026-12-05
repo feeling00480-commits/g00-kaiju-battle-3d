@@ -1,0 +1,1630 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>摩斯拉 LEO（Mothra Leo）3D 預覽 — 毛絨體表與翅紋檢視</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #062521;
+      font-family: "Noto Serif TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+      color: #f4f7f5;
+      user-select: none;
+    }
+    #glCanvas {
+      position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab;
+    }
+    #glCanvas:active { cursor: grabbing; }
+
+    .header-badge {
+      position: fixed; top: 18px; left: 22px; z-index: 10; pointer-events: none;
+    }
+    .header-title {
+      font-size: 20px; font-weight: 700; letter-spacing: 0.16em;
+      color: #ffffff;
+      text-shadow: 0 2px 16px rgba(0, 0, 0, 0.85);
+    }
+    .header-sub {
+      font-size: 11px; letter-spacing: 0.18em; color: rgba(215, 240, 232, 0.78);
+      margin-top: 4px; font-family: system-ui, sans-serif;
+    }
+
+    .panel {
+      position: fixed; right: 18px; top: 18px; z-index: 12;
+      width: 268px; max-height: calc(100vh - 36px); overflow-y: auto;
+      background: rgba(8, 18, 17, 0.76);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      padding: 14px 14px 12px;
+      display: flex; flex-direction: column; gap: 11px;
+      font-family: system-ui, -apple-system, "Microsoft JhengHei", sans-serif;
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
+    }
+    .sec-title {
+      font-size: 11px; letter-spacing: 0.14em; color: rgba(186, 228, 214, 0.85);
+      margin-bottom: 5px; font-weight: 600;
+    }
+    .btn-grid {
+      display: flex; flex-wrap: wrap; gap: 5px;
+    }
+    .pill-btn {
+      flex: 1 1 auto; min-width: 72px;
+      padding: 5px 8px; border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(242, 248, 246, 0.88);
+      font-size: 11.5px; cursor: pointer; transition: 0.14s;
+      text-align: center;
+    }
+    .pill-btn:hover { background: rgba(255, 255, 255, 0.15); border-color: rgba(255, 255, 255, 0.4); }
+    .pill-btn.active {
+      background: rgba(122, 224, 188, 0.24);
+      border-color: rgba(154, 246, 214, 0.85);
+      color: #ffffff; font-weight: 600;
+    }
+
+    .slider-row {
+      display: flex; flex-direction: column; gap: 3px;
+    }
+    .slider-head {
+      display: flex; justify-content: space-between; font-size: 11.5px; color: rgba(235, 245, 242, 0.88);
+    }
+    .slider-val { color: #9cf5d2; font-variant-numeric: tabular-nums; }
+    input[type="range"] {
+      width: 100%; accent-color: #7ee8be; cursor: pointer; height: 4px;
+    }
+
+    .hint-bar {
+      position: fixed; bottom: 16px; left: 22px; z-index: 10;
+      font-size: 11.5px; color: rgba(220, 240, 232, 0.72);
+      background: rgba(6, 16, 15, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 6px; padding: 5px 11px;
+      font-family: system-ui, sans-serif; pointer-events: none;
+    }
+    .stats-line {
+      font-size: 10.5px; color: rgba(190, 218, 210, 0.68);
+      border-top: 1px solid rgba(255, 255, 255, 0.10);
+      padding-top: 8px; display: flex; justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="glCanvas"></canvas>
+
+  <div class="header-badge">
+    <div class="header-title">摩斯拉 LEO · MOTHRA LEO</div>
+    <div class="header-sub">綠の守護神 · 3D VOLUMETRIC SHELL-FUR PREVIEW（獨立預覽，尚未加入遊戲）</div>
+  </div>
+
+  <div class="panel">
+    <div>
+      <div class="sec-title">視角預設</div>
+      <div class="btn-grid">
+        <button class="pill-btn active" data-cam="hero">四分之三</button>
+        <button class="pill-btn" data-cam="front">正面</button>
+        <button class="pill-btn" data-cam="side">側面</button>
+        <button class="pill-btn" data-cam="back">背面紋路</button>
+        <button class="pill-btn" data-cam="closeup">臉部毛絨特寫</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="sec-title">基本姿勢</div>
+      <div class="btn-grid">
+        <button class="pill-btn active" data-anim="hover">懸停展翅</button>
+        <button class="pill-btn" data-anim="statue">雕像靜止</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="sec-title">摩斯拉 LEO 原作招式樣態預覽</div>
+      <div class="btn-grid">
+        <button class="pill-btn" data-anim="crossLaser">十字熱光線</button>
+        <button class="pill-btn" data-anim="pileload">閃光重壓</button>
+        <button class="pill-btn" data-anim="mirage">蜃樓幻影</button>
+        <button class="pill-btn" data-anim="excelDash">超越突擊</button>
+        <button class="pill-btn" data-anim="shineStrike" style="flex-basis:100%; border-color:rgba(255,215,110,0.45); color:#ffe999;">★ 閃耀強襲爆裂（必殺技）</button>
+      </div>
+      <div id="lblSkillDesc" style="margin-top:6px; font-size:10.8px; line-height:1.45; color:rgba(210,238,228,0.82); min-height:28px;">
+        懸停展翅展示模式：可點選上方按鈕即時預覽摩斯拉 LEO 五大原作招式特效。
+      </div>
+    </div>
+
+    <div>
+      <div class="sec-title">體表毛絨質感 (Shell Fur)</div>
+      <div class="slider-row">
+        <div class="slider-head"><span>毛絨長度</span><span id="lblFurLen" class="slider-val">0.60x</span></div>
+        <input id="rngFurLen" type="range" min="0" max="180" value="60" />
+      </div>
+      <div class="slider-row" style="margin-top:6px;">
+        <div class="slider-head"><span>體積殼層數</span><span id="lblShells" class="slider-val">10 層</span></div>
+        <input id="rngShells" type="range" min="0" max="22" value="10" />
+      </div>
+      <div class="slider-row" style="margin-top:6px;">
+        <div class="slider-head"><span>毛束細緻度</span><span id="lblDensity" class="slider-val">1.00x</span></div>
+        <input id="rngDensity" type="range" min="50" max="160" value="100" />
+      </div>
+    </div>
+
+    <div>
+      <div class="sec-title">攝影棚背景</div>
+      <div class="btn-grid">
+        <button class="pill-btn active" data-bg="teal">深綠棚 (參考圖)</button>
+        <button class="pill-btn" data-bg="studio">亮灰棚</button>
+        <button class="pill-btn" data-bg="sunset">1949 黃昏</button>
+      </div>
+    </div>
+
+    <div class="btn-grid">
+      <button id="btnAutoRot" class="pill-btn">自動旋轉：關</button>
+      <button id="btnResetCam" class="pill-btn">重設鏡頭</button>
+    </div>
+
+    <div class="stats-line">
+      <span id="lblVerts">載入中...</span>
+      <span id="lblFps">60 FPS</span>
+    </div>
+  </div>
+
+  <div class="hint-bar">左鍵拖曳：360° 旋轉檢視 ｜ 滾輪：拉近細看體表毛絨 ｜ 右鍵拖曳：平移畫面</div>
+
+  <script src="mothra-imago-model.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const canvas = document.getElementById('glCanvas');
+      const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+      if (!gl) {
+        alert('瀏覽器不支援 WebGL2');
+        return;
+      }
+
+      // ==================== Build Mothra Imago Model ====================
+      const model = window.MothraImagoModel.buildMothraImagoGeometry({ lowPoly: false });
+      const anim = new window.MothraImagoModel.MothraImagoAnimator(model.skeleton);
+      const mesh = model.mesh;
+
+      document.getElementById('lblVerts').textContent =
+        `${(mesh.positions.length / 3).toLocaleString()} 頂點 · ${(mesh.indices.length / 3).toLocaleString()} 面`;
+
+      // ==================== Shaders (Base + Volumetric Shell-Fur Pass) ====================
+      const VS = `#version 300 es
+      precision highp float;
+      precision highp int;
+
+      layout(location = 0) in vec3 aPosition;
+      layout(location = 1) in vec3 aNormal;
+      layout(location = 2) in vec3 aMatData;
+      layout(location = 3) in vec2 aUV;
+      layout(location = 4) in vec4 aFurData; // x = furLen, yzw = combDir (rest space)
+      layout(location = 5) in vec4 aJoints;
+      layout(location = 6) in vec4 aWeights;
+
+      uniform mat4 uViewProj;
+      uniform mat4 uBones[16];
+      uniform float uShellH;       // 0.0 for solid base skin, (0..1] for volumetric fur shells
+      uniform float uFurLenScale;  // user slider multiplier
+      uniform float uTime;
+
+      out vec3 vWorldPos;
+      out vec3 vWorldNormal;
+      out vec3 vRestPos;
+      out vec3 vMatData;
+      out vec2 vUV;
+      out vec3 vCombRest;
+      out float vFurLen;
+      out mat3 vSkinRot;
+
+      void main() {
+        int j0 = int(aJoints.x + 0.5);
+        int j1 = int(aJoints.y + 0.5);
+        mat4 sm = uBones[j0] * aWeights.x + uBones[j1] * aWeights.y;
+
+        vec3 rPos = aPosition;
+        vec3 rNrm = normalize(aNormal);
+        float fLen = aFurData.x * uFurLenScale;
+        vec3 combR = normalize(aFurData.yzw + vec3(1e-5));
+
+        if (uShellH > 0.001 && fLen > 0.0005) {
+          // Extrude outward along normal + subtle curved lay-down along combed fur direction!
+          vec3 extrudeDir = normalize(mix(rNrm, combR, 0.36 * uShellH * uShellH));
+          // Micro-breeze quiver on outer fur tips during flight
+          float wind = sin(uTime * 5.2 + rPos.z * 9.0 + rPos.x * 6.0) * 0.004 * uShellH * uShellH;
+          rPos += extrudeDir * (fLen * uShellH) + vec3(0.0, wind, -abs(wind) * 0.5);
+        }
+
+        vec4 wp = sm * vec4(rPos, 1.0);
+        vSkinRot = mat3(sm);
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(vSkinRot * rNrm);
+        vRestPos = aPosition;
+        vMatData = aMatData;
+        vUV = aUV;
+        vCombRest = combR;
+        vFurLen = fLen;
+        gl_Position = uViewProj * wp;
+      }`;
+
+      const FS = `#version 300 es
+      precision highp float;
+      precision highp int;
+
+      in vec3 vWorldPos;
+      in vec3 vWorldNormal;
+      in vec3 vRestPos;
+      in vec3 vMatData;
+      in vec2 vUV;
+      in vec3 vCombRest;
+      in float vFurLen;
+      in mat3 vSkinRot;
+
+      uniform vec3 uCamPos;
+      uniform vec3 uKeyDir;
+      uniform vec3 uKeyCol;
+      uniform vec3 uFillCol;
+      uniform vec3 uRimCol;
+      uniform vec3 uAmbientCol;
+      uniform float uShellH;
+      uniform float uFurDensity;
+      uniform float uScalePower;
+      uniform float uTime;
+
+      out vec4 outColor;
+
+      // Fast smooth 3D hash & value noise
+      float hash31(vec3 p) {
+        p = fract(p * 0.3183099 + 0.13);
+        p *= 17.0;
+        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+      }
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+      float noise3(vec3 p) {
+        vec3 i = floor(p);
+        vec3 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float n000 = hash31(i + vec3(0,0,0)), n100 = hash31(i + vec3(1,0,0));
+        float n010 = hash31(i + vec3(0,1,0)), n110 = hash31(i + vec3(1,1,0));
+        float n001 = hash31(i + vec3(0,0,1)), n101 = hash31(i + vec3(1,0,1));
+        float n011 = hash31(i + vec3(0,1,1)), n111 = hash31(i + vec3(1,1,1));
+        return mix(mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
+                   mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y), f.z);
+      }
+      float fbm3(vec3 p) {
+        float v = 0.0, a = 0.5;
+        for (int i = 0; i < 3; i++) {
+          v += a * noise3(p);
+          p = p * 2.07 + vec3(1.7, 3.1, 2.3);
+          a *= 0.5;
+        }
+        return v;
+      }
+      float noise2(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash21(i), hash21(i + vec2(1,0)), f.x),
+                   mix(hash21(i + vec2(0,1)), hash21(i + vec2(1,1)), f.x), f.y);
+      }
+      float fbm2(vec2 p) {
+        float v = 0.0, a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += a * noise2(p);
+          p = p * 2.06 + vec2(3.7, 1.9);
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      // Anisotropic combed fur strand heightfield (silky fine flocked hair tufts!)
+      float evalFurStrand(vec3 restPos, vec3 combDir, float density) {
+        vec3 c = normalize(combDir + vec3(1e-5));
+        float along = dot(restPos, c);
+        vec3 perp = restPos - c * along;
+        vec3 pFine  = (perp * 66.0 + c * along * 24.0) * density;
+        vec3 pClump = (perp * 22.0 + c * along * 9.0)  * density;
+        float fineH  = noise3(pFine);
+        float microH = noise3(pFine * 2.15 + vec3(4.1, 2.7, 8.3));
+        float clumpH = noise3(pClump);
+        // Fine dense plush undercoat + crisp tapered brushed fur locks!
+        float strand = fineH * 0.50 + microH * 0.30 + clumpH * 0.34;
+        return clamp(strand * 1.16 - 0.10, 0.0, 1.0);
+      }
+
+      // Signed distance to a line segment in 2D
+      float sdSegment(vec2 p, vec2 a, vec2 b) {
+        vec2 pa = p - a, ba = b - a;
+        float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+        return length(pa - ba * h);
+      }
+
+      // ==================== Forewing Procedural Painting (True Linear-Space Saturated Colors!) ====================
+      vec3 paintForewing(vec2 uv, float isDorsal) {
+        float u = uv.x; // 0 = root -> 1 = wingtip
+        float v = uv.y; // 0 = leading edge -> 1 = trailing edge
+
+        vec2 warp = vec2(fbm2(uv * vec2(7.0, 9.0) + 1.3), fbm2(uv * vec2(8.0, 7.0) + 5.7)) - 0.5;
+        vec2 wuv = uv + warp * vec2(0.085, 0.095);
+
+        // Linear-space X-Plus Rebirth of Mothra wing palette (rich & punchy after gamma 2.2!)
+        vec3 limeGreen   = vec3(0.14, 0.46, 0.012);
+        vec3 brightLime  = vec3(0.26, 0.64, 0.024);
+        vec3 fieryOrange = vec3(0.76, 0.14, 0.008);
+        vec3 deepOrange  = vec3(0.52, 0.06, 0.004);
+        vec3 jetBlack    = vec3(0.004, 0.005, 0.004);
+        vec3 crimsonRed  = vec3(0.54, 0.014, 0.010);
+        vec3 pureWhite   = vec3(0.92, 0.91, 0.86);
+        vec3 goldenCore  = vec3(0.96, 0.60, 0.012);
+
+        float limeVar = fbm2(uv * 16.0);
+        vec3 baseCol = mix(limeGreen, brightLime, limeVar * 0.65 + (1.0 - v) * 0.25);
+
+        // Upper-leading fiery burnt-orange flame zone (u: 0.16..0.74, v: 0.0..0.38)
+        float orangeZone = smoothstep(0.14, 0.26, wuv.x)
+                         * (1.0 - smoothstep(0.62, 0.76, wuv.x))
+                         * (1.0 - smoothstep(0.24, 0.43, wuv.y));
+        baseCol = mix(baseCol, mix(deepOrange, fieryOrange, limeVar), orangeZone);
+
+        // Bold jagged jet-black tiger / bark camo stripes!
+        float stripeCoord = wuv.x * 13.0 - wuv.y * 5.0 + warp.x * 2.2;
+        float jag = fbm2(uv * vec2(18.0, 26.0) + vec2(2.1, 4.7));
+        float stripes = sin(stripeCoord * 3.14159) * 0.5 + 0.5;
+        float blackBlotch = smoothstep(0.47, 0.59, stripes * 0.60 + jag * 0.56);
+
+        // Crisp black trailing-edge & apex frame around the crimson/white/gold eyespot
+        float outerMargin = smoothstep(0.84, 0.94, v + warp.y * 0.07);
+        float apexMask = smoothstep(0.64, 0.76, u - v * 0.24 + warp.x * 0.04);
+        float leadBlack = (1.0 - smoothstep(0.02, 0.08, v)) * smoothstep(0.20, 0.34, u);
+        float blackMask = max(max(blackBlotch * smoothstep(0.14, 0.25, u), outerMargin), max(apexMask, leadBlack));
+
+        float limeRim = smoothstep(0.955, 0.992, v) * (1.0 - smoothstep(0.75, 0.88, u));
+        vec3 col = mix(baseCol, jetBlack, blackMask * (1.0 - limeRim * 0.80));
+
+        // Signature Wingtip Teardrop Eyespot (Crimson Red -> Pure White -> Golden Yellow!)
+        vec2 ep = vec2((u - 0.825) / 0.132, (v - 0.29) / 0.235);
+        ep.y /= mix(1.08, 0.68, clamp(ep.x * 0.5 + 0.5, 0.0, 1.0));
+        float ed = length(ep);
+
+        float redRing   = 1.0 - smoothstep(0.88, 0.98, ed);
+        float whiteOval = 1.0 - smoothstep(0.56, 0.63, ed);
+        vec2 gp = (ep - vec2(0.05, -0.02)) * vec2(1.42, 1.38);
+        float goldOval  = 1.0 - smoothstep(0.44, 0.53, length(gp));
+
+        col = mix(col, crimsonRed, redRing);
+        col = mix(col, pureWhite, whiteOval);
+        col = mix(col, goldenCore, goldOval);
+
+        // Subtle wing-root sky-blue fuzz blending under the 3D plumes
+        float rootBlue = (1.0 - smoothstep(0.12, 0.28, u)) * (1.0 - smoothstep(0.65, 0.95, v));
+        col = mix(col, vec3(0.14, 0.48, 0.72), rootBlue * 0.50);
+
+        // Subtle radial wing vein lines
+        float veinAng = atan(v * 0.88 + 0.05, max(0.08, u));
+        float veinLine = pow(0.5 + 0.5 * cos(veinAng * 28.0), 10.0);
+        col *= mix(1.0, 0.82, veinLine * 0.55 * smoothstep(0.08, 0.25, u));
+
+        col *= mix(0.96, 1.05, isDorsal);
+        return col;
+      }
+
+      // ==================== Hindwing Procedural Painting (Vivid Lime + Ornate Vermilion Flame Scrolls) ====================
+      vec3 paintHindwing(vec2 uv, float isDorsal) {
+        float u = uv.x;
+        float v = uv.y;
+
+        vec3 limeBase    = vec3(0.17, 0.50, 0.015);
+        vec3 brightLime  = vec3(0.30, 0.68, 0.028);
+        vec3 vermilion   = vec3(0.68, 0.075, 0.008);
+        vec3 flameOrange = vec3(0.86, 0.19, 0.012);
+
+        vec2 warp = vec2(fbm2(uv * 11.0 + 2.3), fbm2(uv * 12.0 + 7.1)) - 0.5;
+        vec2 p = uv + warp * 0.042;
+
+        float grad = fbm2(uv * 15.0);
+        vec3 col = mix(limeBase, brightLime, grad * 0.55 + u * 0.35);
+
+        // Ornate twin vermilion flame-scroll glyphs matching Images 1, 3, 4, 5!
+        float d = 1.0;
+        d = min(d, sdSegment(p, vec2(0.28, 0.19), vec2(0.84, 0.21)));
+        d = min(d, sdSegment(p, vec2(0.84, 0.21), vec2(0.82, 0.43)));
+        d = min(d, sdSegment(p, vec2(0.82, 0.43), vec2(0.45, 0.43)));
+        d = min(d, sdSegment(p, vec2(0.45, 0.43), vec2(0.55, 0.31)));
+
+        d = min(d, sdSegment(p, vec2(0.30, 0.56), vec2(0.86, 0.58)));
+        d = min(d, sdSegment(p, vec2(0.86, 0.58), vec2(0.84, 0.80)));
+        d = min(d, sdSegment(p, vec2(0.84, 0.80), vec2(0.47, 0.78)));
+        d = min(d, sdSegment(p, vec2(0.47, 0.78), vec2(0.57, 0.67)));
+
+        float scrollMask = 1.0 - smoothstep(0.044, 0.060, d);
+        float scrollCore = 1.0 - smoothstep(0.012, 0.040, d);
+        vec3 scrollCol = mix(vermilion, flameOrange, scrollCore * 0.60 + grad * 0.35);
+        col = mix(col, scrollCol, scrollMask * smoothstep(0.18, 0.28, u) * (1.0 - smoothstep(0.90, 0.96, u)));
+
+        float rootShadow = 1.0 - smoothstep(0.05, 0.25, u);
+        col = mix(col, vec3(0.14, 0.46, 0.68), rootShadow * 0.42);
+        float vein = pow(0.5 + 0.5 * cos(v * 3.14159 * 12.0), 10.0);
+        col *= mix(1.0, 0.84, vein * 0.45 * smoothstep(0.12, 0.30, u));
+        col *= mix(0.96, 1.05, isDorsal);
+        return col;
+      }
+
+      void main() {
+        float matId = vMatData.x;
+        float p1 = vMatData.y;
+        float ao = vMatData.z;
+
+        // Volumetric Shell-Fur Alpha Cutoff Pass
+        float strand = evalFurStrand(vRestPos, vCombRest, uFurDensity);
+        if (uShellH > 0.001) {
+          if (vFurLen < 0.001) discard;
+          float threshold = mix(0.10, 0.94, pow(uShellH, 0.86));
+          if (strand < threshold) discard;
+        }
+
+        vec3 geomN = normalize(gl_FrontFacing ? vWorldNormal : -vWorldNormal);
+        vec3 N = geomN;
+        vec3 V = normalize(uCamPos - vWorldPos);
+        float ndv = clamp(dot(N, V), 0.0, 1.0);
+
+        bool isFurryMat = ((matId < 2.5) || (matId > 4.5 && matId < 6.5)) && (vFurLen > 0.002);
+        if (isFurryMat) {
+          float eps = 0.005;
+          float gx = evalFurStrand(vRestPos + vec3(eps,0,0), vCombRest, uFurDensity) - strand;
+          float gy = evalFurStrand(vRestPos + vec3(0,eps,0), vCombRest, uFurDensity) - strand;
+          float gz = evalFurStrand(vRestPos + vec3(0,0,eps), vCombRest, uFurDensity) - strand;
+          vec3 gW = vSkinRot * vec3(gx, gy, gz) * 7.2;
+          gW -= geomN * dot(gW, geomN);
+          N = normalize(geomN + gW * mix(0.28, 0.48, uShellH));
+        }
+
+        vec3 albedo = vec3(0.82, 0.80, 0.72);
+        float specPower = 18.0;
+        float specScale = 0.10;
+        float fuzzStrength = 0.45;
+        vec3 fuzzTint = vec3(0.96, 0.94, 0.88);
+        vec3 emissive = vec3(0.0);
+
+        if (matId < 0.5) {
+          // 0: Creamy-White Plush Fur OR Smooth Hairless Satin Ivory Mouth Feelers (when vFurLen == 0!)
+          if (vFurLen < 0.002) {
+            albedo = vec3(0.88, 0.86, 0.78);
+            specPower = 44.0;
+            specScale = 0.34;
+            fuzzStrength = 0.0;
+          } else {
+            vec3 rootCream = vec3(0.46, 0.44, 0.36);
+            vec3 tipWhite  = vec3(0.92, 0.90, 0.82);
+            float clumpVar = fbm3(vRestPos * 16.0);
+            albedo = mix(rootCream, tipWhite, smoothstep(0.0, 0.95, 0.38 + 0.62 * uShellH) * mix(0.86, 1.08, clumpVar));
+            fuzzStrength = 0.72;
+            fuzzTint = vec3(0.98, 0.96, 0.90);
+            specScale = 0.04;
+          }
+        } else if (matId < 1.5) {
+          // 1: Deep Velvety Jet-Black Plush Fur OR Glossy Hairless Black Chitin Mandibles (when vFurLen == 0!)
+          if (vFurLen < 0.002 && p1 > 0.5) {
+            // Smooth glossy horizontally-ribbed black insect mouthpieces!
+            float rib = sin(vRestPos.y * 165.0) * 0.5 + 0.5;
+            albedo = mix(vec3(0.005, 0.006, 0.007), vec3(0.032, 0.034, 0.038), rib * 0.65);
+            specPower = 110.0;
+            specScale = 1.25;
+            fuzzStrength = 0.0;
+          } else {
+            vec3 deepBlack = vec3(0.006, 0.007, 0.009);
+            vec3 dustyTip  = vec3(0.024, 0.026, 0.032);
+            float clumpVar = fbm3(vRestPos * 18.0);
+            albedo = mix(deepBlack, dustyTip, smoothstep(0.20, 1.0, uShellH * 0.70 + clumpVar * 0.35));
+            fuzzStrength = 0.14;
+            fuzzTint = vec3(0.14, 0.16, 0.20);
+            specScale = 0.04;
+          }
+        } else if (matId < 2.5) {
+          // 2: Bold V-Chevron Striped Plush Abdomen (Ice-Blue/White & Deep Jet-Black — Image 1 & 5!)
+          float tAb = vUV.x;
+          float upness = p1 * 2.0 - 1.0;
+          float ax = abs(vRestPos.x);
+          float chev = tAb * 3.85 - ax * 2.30 - (1.0 - smoothstep(-0.2, 0.85, upness)) * 0.32;
+          float stripeWave = sin(chev * 3.14159 * 2.0);
+          float furEdgeJitter = (fbm3(vRestPos * 22.0) - 0.5) * 0.22;
+          float isLightBand = smoothstep(-0.15, 0.20, stripeWave + furEdgeJitter);
+
+          float bellyMask = 1.0 - smoothstep(-0.36, 0.04, upness);
+          float tailTipMask = smoothstep(0.85, 0.96, tAb);
+          isLightBand *= (1.0 - bellyMask) * (1.0 - tailTipMask);
+
+          float blueTint = smoothstep(0.15, 0.85, sin(chev * 3.14159) * 0.5 + 0.5);
+          vec3 iceBlue = mix(vec3(0.76, 0.84, 0.86), vec3(0.42, 0.68, 0.80), blueTint * 0.72);
+          vec3 blackBand = vec3(0.007, 0.009, 0.012);
+          albedo = mix(blackBand, iceBlue, isLightBand);
+          albedo *= mix(0.68, 1.08, uShellH * 0.65 + 0.35);
+          fuzzStrength = mix(0.14, 0.68, isLightBand);
+          fuzzTint = mix(vec3(0.14, 0.17, 0.22), vec3(0.76, 0.90, 0.98), isLightBand);
+          specScale = 0.04;
+        } else if (matId < 3.5) {
+          // 3: Glossy Deep Emerald Compound Eyes with Crisp Beaded Hexagonal Ommatidia Mosaic (1996 Movie Prop!)
+          vec2 cellUV = vUV * vec2(54.0, 28.0);
+          cellUV.x += mod(floor(cellUV.y), 2.0) * 0.5;
+          vec2 fCell = fract(cellUV) - 0.5;
+          float cellDot = 1.0 - smoothstep(0.22, 0.44, length(fCell));
+          vec3 rimDark       = vec3(0.002, 0.008, 0.003);
+          vec3 deepEmerald   = vec3(0.006, 0.048, 0.012);
+          vec3 cellGlow      = vec3(0.075, 0.34, 0.11);
+          float dome = smoothstep(0.12, 0.88, ndv);
+          albedo = mix(rimDark, mix(deepEmerald, cellGlow, cellDot * (0.45 + 0.55 * dome)), smoothstep(0.08, 0.38, ndv));
+          emissive = vec3(0.012, 0.085, 0.025) * cellDot * smoothstep(0.22, 0.90, ndv);
+          specPower = 240.0;
+          specScale = 2.25;
+          fuzzStrength = 0.0;
+        } else if (matId < 4.5) {
+          // 4: Vivid Golden-Amber Curved Insect Claws (Image 1–4)
+          vec3 baseAmber = vec3(0.42, 0.11, 0.004);
+          vec3 tipGold   = vec3(0.92, 0.36, 0.016);
+          albedo = mix(baseAmber, tipGold, p1);
+          specPower = 80.0;
+          specScale = 0.85;
+          fuzzStrength = 0.0;
+        } else if (matId < 5.5) {
+          // 5: Buttery Cream-Yellow Fluffy Wing Leading Edge & Feathered Antennae!
+          float diagStripe = sin((vUV.x * 92.0 + vUV.y * 14.0)) * 0.5 + 0.5;
+          vec3 warmOchre = vec3(0.46, 0.42, 0.11);
+          vec3 paleCream = vec3(0.86, 0.82, 0.34);
+          albedo = mix(warmOchre, paleCream, mix(0.32, 0.96, diagStripe * 0.45 + uShellH * 0.55));
+          fuzzStrength = 0.64;
+          fuzzTint = vec3(0.96, 0.92, 0.56);
+          specScale = 0.05;
+        } else if (matId < 6.5) {
+          // 6: Vibrant Sky-Blue / Ice-Blue Jagged Shoulder Plumes (White root -> Sky-blue feathered tips!)
+          float grad = smoothstep(0.06, 0.68, p1);
+          vec3 whiteBase = vec3(0.80, 0.86, 0.85);
+          vec3 deepCyan  = vec3(0.09, 0.38, 0.66);
+          vec3 skyBlue   = vec3(0.24, 0.66, 0.88);
+          float streak = fbm3(vRestPos * 20.0);
+          vec3 blueCol = mix(deepCyan, skyBlue, smoothstep(0.15, 0.88, streak * 0.5 + uShellH * 0.55));
+          albedo = mix(whiteBase, blueCol, grad);
+          fuzzStrength = 0.72;
+          fuzzTint = mix(vec3(0.92, 0.96, 0.98), vec3(0.42, 0.80, 0.98), grad);
+          specScale = 0.05;
+        } else if (matId < 7.5) {
+          // 7: Forewing Membrane (Crisp saturated colors + velvet scale sheen)
+          albedo = paintForewing(vUV, p1);
+          float scaleMicro = fbm2(vUV * 95.0);
+          albedo *= mix(0.90, 1.08, scaleMicro);
+          specPower = 32.0;
+          specScale = 0.08;
+          fuzzStrength = 0.06;
+          fuzzTint = vec3(0.55, 0.72, 0.35);
+          if (uScalePower > 0.01) {
+            float shimmer = pow(hash21(floor(vUV * 120.0) + floor(uTime * 8.0)), 8.0);
+            emissive += vec3(1.0, 0.82, 0.28) * uScalePower * (0.14 + shimmer * 1.45);
+          }
+        } else {
+          // 8: Hindwing Membrane (Vivid lime-green + fiery vermilion flame scrolls)
+          albedo = paintHindwing(vUV, p1);
+          float scaleMicro = fbm2(vUV * 85.0);
+          albedo *= mix(0.90, 1.08, scaleMicro);
+          specPower = 32.0;
+          specScale = 0.08;
+          fuzzStrength = 0.06;
+          fuzzTint = vec3(0.60, 0.74, 0.30);
+          if (uScalePower > 0.01) {
+            float shimmer = pow(hash21(floor(vUV * 100.0) + floor(uTime * 8.0)), 8.0);
+            emissive += vec3(1.0, 0.76, 0.24) * uScalePower * (0.16 + shimmer * 1.50);
+          }
+        }
+
+        // Volumetric Shell Self-Shadowing (Dark deep plush roots -> bright airy soft tips!)
+        float shellAO = (uShellH > 0.001) ? mix(0.36, 1.08, pow(uShellH, 0.62)) : mix(0.65, 1.0, ao);
+        float totalAO = ao * shellAO;
+
+        // Clean Studio 3-Point + Wrap-Diffuse Fur Lighting (high contrast, zero milky washout!)
+        vec3 L = normalize(uKeyDir);
+        float ndlRaw = dot(N, L);
+        float wrap = isFurryMat ? 0.38 : 0.22;
+        float diffKey = clamp((ndlRaw + wrap) / (1.0 + wrap), 0.0, 1.0);
+
+        float backLight = 0.0;
+        if (matId > 6.5) {
+          backLight = max(0.0, -ndlRaw) * 0.22;
+        }
+
+        vec3 Lfill = normalize(vec3(-0.72, -0.25, 0.65));
+        float diffFill = clamp(dot(N, Lfill) * 0.5 + 0.5, 0.0, 1.0);
+
+        vec3 Lrim = normalize(vec3(-0.35, 0.68, -0.82));
+        float rimWrap = pow(1.0 - ndv, isFurryMat ? 2.4 : 3.6);
+        float rimCatch = smoothstep(-0.25, 0.85, dot(N, Lrim) + 0.35);
+
+        float fuzzHalo = pow(1.0 - ndv, 2.5) * fuzzStrength * (0.55 + 0.55 * uShellH);
+
+        vec3 H = normalize(L + V);
+        float spec = pow(max(0.0, dot(N, H)), specPower) * specScale;
+
+        vec3 lit = albedo * (
+          uAmbientCol * 0.26 +
+          uKeyCol * diffKey * 1.15 +
+          uFillCol * diffFill * 0.28 +
+          uKeyCol * backLight
+        ) * totalAO;
+
+        lit += fuzzTint * (fuzzHalo * (0.28 + 0.38 * diffKey) + uRimCol * rimWrap * rimCatch * (isFurryMat ? 0.36 : 0.12)) * totalAO;
+        lit += uKeyCol * spec * totalAO;
+        lit += emissive;
+
+        // Filmic ACES tone mapping & sRGB gamma
+        lit = (lit * (2.51 * lit + 0.03)) / (lit * (2.43 * lit + 0.59) + 0.14);
+        lit = pow(clamp(lit, 0.0, 1.0), vec3(1.0 / 2.2));
+        outColor = vec4(lit, 1.0);
+      }`;
+
+      // Background Studio Gradient Quad Shader
+      const BG_VS = `#version 300 es
+      precision highp float;
+      const vec2 P[3] = vec2[3](vec2(-1.0,-1.0), vec2(3.0,-1.0), vec2(-1.0,3.0));
+      out vec2 vUV;
+      void main() {
+        gl_Position = vec4(P[gl_VertexID], 0.9999, 1.0);
+        vUV = P[gl_VertexID] * 0.5 + 0.5;
+      }`;
+
+      const BG_FS = `#version 300 es
+      precision highp float;
+      in vec2 vUV;
+      uniform vec3 uBgCenter;
+      uniform vec3 uBgEdge;
+      out vec4 outColor;
+      void main() {
+        float d = length((vUV - vec2(0.48, 0.54)) * vec2(1.15, 0.95));
+        vec3 col = mix(uBgCenter, uBgEdge, smoothstep(0.05, 1.05, d));
+        outColor = vec4(col, 1.0);
+      }`;
+
+      // Golden Mothra Scale Dust Particle Shader (active in 'scales' mode!)
+      const PT_VS = `#version 300 es
+      precision highp float;
+      layout(location = 0) in vec3 aPos;
+      layout(location = 1) in float aSize;
+      layout(location = 2) in float aAlpha;
+      uniform mat4 uViewProj;
+      out float vAlpha;
+      void main() {
+        vec4 p = uViewProj * vec4(aPos, 1.0);
+        gl_Position = p;
+        gl_PointSize = clamp(aSize * 280.0 / max(1.0, p.w), 2.0, 16.0);
+        vAlpha = aAlpha;
+      }`;
+
+      const PT_FS = `#version 300 es
+      precision highp float;
+      in float vAlpha;
+      out vec4 outColor;
+      void main() {
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        if (d > 1.0) discard;
+        float glow = pow(1.0 - d, 2.2);
+        vec3 col = mix(vec3(1.0, 0.84, 0.25), vec3(1.0, 0.99, 0.85), glow);
+        outColor = vec4(col, glow * vAlpha);
+      }`;
+
+      function compile(type, src) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+          throw new Error(gl.getShaderInfoLog(s));
+        }
+        return s;
+      }
+      function makeProg(vs, fs) {
+        const p = gl.createProgram();
+        gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
+        gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+          throw new Error(gl.getProgramInfoLog(p));
+        }
+        return p;
+      }
+
+      // Dynamic 3D Soft Volumetric Additive Energy VFX Shader (Silky Cinema Glow with Zero Hard Polygon Edges!)
+      const VFX_VS = `#version 300 es
+      precision highp float;
+      layout(location = 0) in vec3 aPos;
+      layout(location = 1) in vec3 aNrm;
+      layout(location = 2) in vec4 aCol;
+      uniform mat4 uViewProj;
+      out vec3 vWPos;
+      out vec3 vWNrm;
+      out vec4 vCol;
+      void main() {
+        gl_Position = uViewProj * vec4(aPos, 1.0);
+        vWPos = aPos;
+        vWNrm = aNrm;
+        vCol = aCol;
+      }`;
+
+      const VFX_FS = `#version 300 es
+      precision highp float;
+      in vec3 vWPos;
+      in vec3 vWNrm;
+      in vec4 vCol;
+      uniform vec3 uCamPos;
+      out vec4 outColor;
+      void main() {
+        float nl = length(vWNrm);
+        float soft = 1.0;
+        if (nl > 0.05) {
+          vec3 N = vWNrm / nl;
+          vec3 V = normalize(uCamPos - vWPos);
+          // Smooth volumetric falloff toward grazing edges -> eliminates hard geometric cylinder/sphere silhouettes!
+          soft = pow(abs(dot(N, V)), 1.65);
+        }
+        outColor = vec4(vCol.rgb, vCol.a * soft);
+      }`;
+
+      // Translucent Holographic Fresnel Clone Shader for 蜃樓幻影 (Illusion Mirage!)
+      const MIRAGE_VS = `#version 300 es
+      precision highp float;
+      precision highp int;
+      layout(location = 0) in vec3 aPosition;
+      layout(location = 1) in vec3 aNormal;
+      layout(location = 5) in vec4 aJoints;
+      layout(location = 6) in vec4 aWeights;
+      uniform mat4 uViewProj;
+      uniform mat4 uModel;
+      uniform mat4 uBones[16];
+      out vec3 vWPos;
+      out vec3 vWNrm;
+      void main() {
+        int j0 = int(aJoints.x + 0.5), j1 = int(aJoints.y + 0.5);
+        mat4 sm = uBones[j0] * aWeights.x + uBones[j1] * aWeights.y;
+        vec4 lp = sm * vec4(aPosition, 1.0);
+        vec4 wp = uModel * lp;
+        vWPos = wp.xyz;
+        vWNrm = normalize(mat3(uModel) * mat3(sm) * aNormal);
+        gl_Position = uViewProj * wp;
+      }`;
+
+      const MIRAGE_FS = `#version 300 es
+      precision highp float;
+      in vec3 vWPos;
+      in vec3 vWNrm;
+      uniform vec3 uCamPos;
+      uniform vec3 uTint;
+      uniform float uAlpha;
+      out vec4 outColor;
+      void main() {
+        vec3 N = normalize(gl_FrontFacing ? vWNrm : -vWNrm);
+        vec3 V = normalize(uCamPos - vWPos);
+        float rim = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 1.85);
+        vec3 col = mix(uTint * 0.45, vec3(0.95, 1.0, 0.90), rim * 0.85);
+        outColor = vec4(col, (0.16 + 0.78 * rim) * uAlpha);
+      }`;
+
+      const prog = makeProg(VS, FS);
+      const bgProg = makeProg(BG_VS, BG_FS);
+      const ptProg = makeProg(PT_VS, PT_FS);
+      const vfxProg = makeProg(VFX_VS, VFX_FS);
+      const mirageProg = makeProg(MIRAGE_VS, MIRAGE_FS);
+
+      // ==================== Upload Geometry VAOs ====================
+      function makeBuf(target, data) {
+        const b = gl.createBuffer();
+        gl.bindBuffer(target, b);
+        gl.bufferData(target, data, gl.STATIC_DRAW);
+        return b;
+      }
+
+      const posBuf = makeBuf(gl.ARRAY_BUFFER, mesh.positions);
+      const nrmBuf = makeBuf(gl.ARRAY_BUFFER, mesh.normals);
+      const matBuf = makeBuf(gl.ARRAY_BUFFER, mesh.matData);
+      const uvBuf  = makeBuf(gl.ARRAY_BUFFER, mesh.uvs);
+      const furBuf = makeBuf(gl.ARRAY_BUFFER, mesh.furData);
+      const jntBuf = makeBuf(gl.ARRAY_BUFFER, mesh.joints);
+      const wgtBuf = makeBuf(gl.ARRAY_BUFFER, mesh.weights);
+
+      function buildVAO(indexArray) {
+        const vao = gl.createVertexArray();
+        gl.bindVertexArray(vao);
+        const bindAttr = (loc, buf, size) => {
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          gl.enableVertexAttribArray(loc);
+          gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+        };
+        bindAttr(0, posBuf, 3);
+        bindAttr(1, nrmBuf, 3);
+        bindAttr(2, matBuf, 3);
+        bindAttr(3, uvBuf, 2);
+        bindAttr(4, furBuf, 4);
+        bindAttr(5, jntBuf, 4);
+        bindAttr(6, wgtBuf, 4);
+        makeBuf(gl.ELEMENT_ARRAY_BUFFER, indexArray);
+        gl.bindVertexArray(null);
+        return vao;
+      }
+
+      const baseVAO = buildVAO(mesh.indices);
+      const furVAO  = buildVAO(mesh.furIndices);
+      const bgVAO   = gl.createVertexArray();
+
+      // Golden Scale Dust Buffer
+      const PT_COUNT = 220;
+      const ptData = new Float32Array(PT_COUNT * 5);
+      const ptState = Array.from({ length: PT_COUNT }, () => ({
+        x: (Math.random() - 0.5) * 6.5,
+        y: Math.random() * 3.5 - 1.0,
+        z: (Math.random() - 0.5) * 3.0,
+        vy: -0.35 - Math.random() * 0.45,
+        vx: (Math.random() - 0.5) * 0.25,
+        vz: (Math.random() - 0.5) * 0.25,
+        phase: Math.random() * 6.28,
+        size: 0.4 + Math.random() * 0.9
+      }));
+      const ptVAO = gl.createVertexArray();
+      const ptBuf = gl.createBuffer();
+      gl.bindVertexArray(ptVAO);
+      gl.bindBuffer(gl.ARRAY_BUFFER, ptBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, ptData.byteLength, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 20, 12);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 20, 16);
+      gl.bindVertexArray(null);
+
+      // Dynamic 3D Volumetric VFX Triangle Batch Buffer (pos[3] + nrm[3] + rgba[4] = 10 floats / vert)
+      const MAX_VFX_VERTS = 24000;
+      const vfxData = new Float32Array(MAX_VFX_VERTS * 10);
+      let vfxVertCount = 0;
+      const vfxVAO = gl.createVertexArray();
+      const vfxBuf = gl.createBuffer();
+      gl.bindVertexArray(vfxVAO);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vfxBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, vfxData.byteLength, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 40, 0);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 40, 12);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 40, 24);
+      gl.bindVertexArray(null);
+
+      function vfxPushTriN(a, na, b, nb, c, nc, r, g, bl, al) {
+        if (vfxVertCount + 3 > MAX_VFX_VERTS) return;
+        let o = vfxVertCount * 10;
+        vfxData[o]=a[0]; vfxData[o+1]=a[1]; vfxData[o+2]=a[2]; vfxData[o+3]=na[0]; vfxData[o+4]=na[1]; vfxData[o+5]=na[2]; vfxData[o+6]=r; vfxData[o+7]=g; vfxData[o+8]=bl; vfxData[o+9]=al; o+=10;
+        vfxData[o]=b[0]; vfxData[o+1]=b[1]; vfxData[o+2]=b[2]; vfxData[o+3]=nb[0]; vfxData[o+4]=nb[1]; vfxData[o+5]=nb[2]; vfxData[o+6]=r; vfxData[o+7]=g; vfxData[o+8]=bl; vfxData[o+9]=al; o+=10;
+        vfxData[o]=c[0]; vfxData[o+1]=c[1]; vfxData[o+2]=c[2]; vfxData[o+3]=nc[0]; vfxData[o+4]=nc[1]; vfxData[o+5]=nc[2]; vfxData[o+6]=r; vfxData[o+7]=g; vfxData[o+8]=bl; vfxData[o+9]=al;
+        vfxVertCount += 3;
+      }
+      function vfxPushTri(a, b, c, r, g, bl, al) {
+        const z = [0, 0, 0];
+        vfxPushTriN(a, z, b, z, c, z, r, g, bl, al);
+      }
+      function vfxOrthoBasis(dir) {
+        const l = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+        const d = [dir[0]/l, dir[1]/l, dir[2]/l];
+        const up = Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+        let rx = up[1]*d[2] - up[2]*d[1], ry = up[2]*d[0] - up[0]*d[2], rz = up[0]*d[1] - up[1]*d[0];
+        const rl = Math.hypot(rx, ry, rz) || 1; rx/=rl; ry/=rl; rz/=rl;
+        const ux = d[1]*rz - d[2]*ry, uy = d[2]*rx - d[0]*rz, uz = d[0]*ry - d[1]*rx;
+        return { d, r: [rx, ry, rz], u: [ux, uy, uz] };
+      }
+      function vfxBeam(p0, p1, r0, r1, segs, col, alpha) {
+        const dir = [p1[0]-p0[0], p1[1]-p0[1], p1[2]-p0[2]];
+        const { r, u } = vfxOrthoBasis(dir);
+        for (let i = 0; i < segs; i++) {
+          const a0 = (i / segs) * Math.PI * 2, a1 = ((i + 1) / segs) * Math.PI * 2;
+          const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+          const n0 = [r[0]*c0+u[0]*s0, r[1]*c0+u[1]*s0, r[2]*c0+u[2]*s0];
+          const n1 = [r[0]*c1+u[0]*s1, r[1]*c1+u[1]*s1, r[2]*c1+u[2]*s1];
+          const v00 = [p0[0]+n0[0]*r0, p0[1]+n0[1]*r0, p0[2]+n0[2]*r0];
+          const v01 = [p0[0]+n1[0]*r0, p0[1]+n1[1]*r0, p0[2]+n1[2]*r0];
+          const v10 = [p1[0]+n0[0]*r1, p1[1]+n0[1]*r1, p1[2]+n0[2]*r1];
+          const v11 = [p1[0]+n1[0]*r1, p1[1]+n1[1]*r1, p1[2]+n1[2]*r1];
+          vfxPushTriN(v00, n0, v01, n1, v10, n0, col[0], col[1], col[2], alpha);
+          vfxPushTriN(v01, n1, v11, n1, v10, n0, col[0], col[1], col[2], alpha);
+        }
+      }
+      function vfxRing(ctr, axis, radIn, radOut, segs, col, alpha) {
+        const { r, u } = vfxOrthoBasis(axis);
+        for (let i = 0; i < segs; i++) {
+          const a0 = (i / segs) * Math.PI * 2, a1 = ((i + 1) / segs) * Math.PI * 2;
+          const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+          const p00 = [ctr[0]+(r[0]*c0+u[0]*s0)*radIn,  ctr[1]+(r[1]*c0+u[1]*s0)*radIn,  ctr[2]+(r[2]*c0+u[2]*s0)*radIn];
+          const p01 = [ctr[0]+(r[0]*c1+u[0]*s1)*radIn,  ctr[1]+(r[1]*c1+u[1]*s1)*radIn,  ctr[2]+(r[2]*c1+u[2]*s1)*radIn];
+          const p10 = [ctr[0]+(r[0]*c0+u[0]*s0)*radOut, ctr[1]+(r[1]*c0+u[1]*s0)*radOut, ctr[2]+(r[2]*c0+u[2]*s0)*radOut];
+          const p11 = [ctr[0]+(r[0]*c1+u[0]*s1)*radOut, ctr[1]+(r[1]*c1+u[1]*s1)*radOut, ctr[2]+(r[2]*c1+u[2]*s1)*radOut];
+          vfxPushTri(p00, p01, p10, col[0], col[1], col[2], alpha);
+          vfxPushTri(p01, p11, p10, col[0], col[1], col[2], alpha);
+        }
+      }
+      function vfxDiamond(ctr, normal, size, col, alpha) {
+        const { r, u } = vfxOrthoBasis(normal);
+        const top = [ctr[0]+u[0]*size, ctr[1]+u[1]*size, ctr[2]+u[2]*size];
+        const bot = [ctr[0]-u[0]*size, ctr[1]-u[1]*size, ctr[2]-u[2]*size];
+        const lft = [ctr[0]-r[0]*size*0.72, ctr[1]-r[1]*size*0.72, ctr[2]-r[2]*size*0.72];
+        const rgt = [ctr[0]+r[0]*size*0.72, ctr[1]+r[1]*size*0.72, ctr[2]+r[2]*size*0.72];
+        vfxPushTri(top, rgt, bot, col[0], col[1], col[2], alpha);
+        vfxPushTri(top, bot, lft, col[0], col[1], col[2], alpha);
+      }
+      function vfxCrossFlare(ctr, size, col, alpha) {
+        const axes = [
+          [[size, 0, 0], [0, size*0.14, 0], [0, 0, size*0.14]],
+          [[0, size, 0], [size*0.14, 0, 0], [0, 0, size*0.14]],
+          [[0, 0, size*0.65], [size*0.14, 0, 0], [0, size*0.14, 0]]
+        ];
+        for (const [main, t1, t2] of axes) {
+          const pP = [ctr[0]+main[0], ctr[1]+main[1], ctr[2]+main[2]];
+          const pN = [ctr[0]-main[0], ctr[1]-main[1], ctr[2]-main[2]];
+          const a = [ctr[0]+t1[0], ctr[1]+t1[1], ctr[2]+t1[2]];
+          const b = [ctr[0]-t1[0], ctr[1]-t1[1], ctr[2]-t1[2]];
+          const c = [ctr[0]+t2[0], ctr[1]+t2[1], ctr[2]+t2[2]];
+          const d = [ctr[0]-t2[0], ctr[1]-t2[1], ctr[2]-t2[2]];
+          vfxPushTri(pP, a, c, col[0], col[1], col[2], alpha);
+          vfxPushTri(pP, c, b, col[0], col[1], col[2], alpha);
+          vfxPushTri(pP, b, d, col[0], col[1], col[2], alpha);
+          vfxPushTri(pP, d, a, col[0], col[1], col[2], alpha);
+          vfxPushTri(pN, c, a, col[0], col[1], col[2], alpha);
+          vfxPushTri(pN, b, c, col[0], col[1], col[2], alpha);
+          vfxPushTri(pN, d, b, col[0], col[1], col[2], alpha);
+          vfxPushTri(pN, a, d, col[0], col[1], col[2], alpha);
+        }
+      }
+      function vfxSphere(ctr, rad, col, alpha) {
+        const rings = 12, segs = 18;
+        for (let r = 0; r < rings; r++) {
+          const p0 = (r / rings) * Math.PI, p1 = ((r + 1) / rings) * Math.PI;
+          const sp0 = Math.sin(p0), cp0 = Math.cos(p0), sp1 = Math.sin(p1), cp1 = Math.cos(p1);
+          for (let s = 0; s < segs; s++) {
+            const t0 = (s / segs) * Math.PI * 2, t1 = ((s + 1) / segs) * Math.PI * 2;
+            const nrm = (sp, cp, th) => [sp*Math.cos(th), cp, sp*Math.sin(th)];
+            const n00 = nrm(sp0, cp0, t0), n01 = nrm(sp0, cp0, t1), n10 = nrm(sp1, cp1, t0), n11 = nrm(sp1, cp1, t1);
+            const pt = (n) => [ctr[0] + n[0]*rad, ctr[1] + n[1]*rad, ctr[2] + n[2]*rad];
+            vfxPushTriN(pt(n00), n00, pt(n01), n01, pt(n10), n10, col[0], col[1], col[2], alpha);
+            vfxPushTriN(pt(n01), n01, pt(n11), n11, pt(n10), n10, col[0], col[1], col[2], alpha);
+          }
+        }
+      }
+
+      // Uniforms
+      const uLoc = (p, name) => gl.getUniformLocation(p, name);
+      const U = {
+        viewProj: uLoc(prog, 'uViewProj'),
+        bones: uLoc(prog, 'uBones'),
+        shellH: uLoc(prog, 'uShellH'),
+        furLenScale: uLoc(prog, 'uFurLenScale'),
+        time: uLoc(prog, 'uTime'),
+        camPos: uLoc(prog, 'uCamPos'),
+        keyDir: uLoc(prog, 'uKeyDir'),
+        keyCol: uLoc(prog, 'uKeyCol'),
+        fillCol: uLoc(prog, 'uFillCol'),
+        rimCol: uLoc(prog, 'uRimCol'),
+        ambientCol: uLoc(prog, 'uAmbientCol'),
+        furDensity: uLoc(prog, 'uFurDensity'),
+        scalePower: uLoc(prog, 'uScalePower')
+      };
+
+      // ==================== Orbit Camera & Lighting Presets ====================
+      const cam = {
+        yaw: 0.58,
+        pitch: 0.14,
+        dist: 7.4,
+        target: [0, 0.52, -0.05],
+        tYaw: 0.58,
+        tPitch: 0.14,
+        tDist: 7.4,
+        tTarget: [0, 0.52, -0.05],
+        autoRotate: false
+      };
+
+      const CAM_PRESETS = {
+        hero:    { yaw: 0.52,  pitch: 0.12, dist: 7.4, target: [0.0, 0.48, -0.05] },
+        front:   { yaw: 0.00,  pitch: 0.08, dist: 8.2, target: [0.0, 0.58,  0.00] },
+        side:    { yaw: 1.54,  pitch: 0.06, dist: 7.6, target: [0.0, 0.65, -0.10] },
+        back:    { yaw: 3.14,  pitch: 0.16, dist: 8.0, target: [0.0, 0.52, -0.15] },
+        closeup: { yaw: 0.54,  pitch: 0.08, dist: 2.35, target: [0.04, 0.06, 0.78] },
+        shine:   { yaw: 0.24,  pitch: 0.06, dist: 14.2, target: [0.0, -0.35, 0.0] }
+      };
+
+      const BG_PRESETS = {
+        teal:   {
+          bgCenter: [0.04, 0.30, 0.25], bgEdge: [0.01, 0.09, 0.08],
+          keyDir: [0.55, 0.72, 0.78], keyCol: [1.05, 1.02, 0.96],
+          fillCol: [0.46, 0.78, 0.72], rimCol: [0.76, 0.98, 0.92], ambientCol: [0.30, 0.44, 0.40]
+        },
+        studio: {
+          bgCenter: [0.34, 0.36, 0.39], bgEdge: [0.16, 0.17, 0.19],
+          keyDir: [0.58, 0.78, 0.72], keyCol: [1.08, 1.06, 1.02],
+          fillCol: [0.64, 0.68, 0.76], rimCol: [0.95, 0.96, 1.00], ambientCol: [0.42, 0.44, 0.48]
+        },
+        sunset: {
+          bgCenter: [0.44, 0.26, 0.13], bgEdge: [0.10, 0.06, 0.05],
+          keyDir: [0.72, 0.44, 0.68], keyCol: [1.18, 0.86, 0.58],
+          fillCol: [0.42, 0.48, 0.68], rimCol: [1.00, 0.72, 0.40], ambientCol: [0.36, 0.28, 0.24]
+        }
+      };
+
+      let activeBg = BG_PRESETS.teal;
+      let furLenScale = 0.60;
+      let shellCount = 10;
+      let furDensity = 1.00;
+
+      // URL query parameters for deterministic multi-angle inspection!
+      const qs = new URLSearchParams(location.search);
+      if (qs.get('cam') && CAM_PRESETS[qs.get('cam')]) {
+        const p = CAM_PRESETS[qs.get('cam')];
+        cam.yaw = cam.tYaw = p.yaw;
+        cam.pitch = cam.tPitch = p.pitch;
+        cam.dist = cam.tDist = p.dist;
+        cam.target = p.target.slice();
+        cam.tTarget = p.target.slice();
+      }
+      if (qs.get('anim')) anim.setMode(qs.get('anim'));
+      if (qs.get('bg') && BG_PRESETS[qs.get('bg')]) activeBg = BG_PRESETS[qs.get('bg')];
+      if (qs.get('ui') === '0') {
+        document.querySelector('.panel').style.display = 'none';
+        document.querySelector('.hint-bar').style.display = 'none';
+      }
+
+      // ==================== UI Controls ====================
+      document.querySelectorAll('[data-cam]').forEach((btn) => {
+        btn.onclick = () => {
+          document.querySelectorAll('[data-cam]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const p = CAM_PRESETS[btn.dataset.cam];
+          if (!p) return;
+          cam.tYaw = p.yaw;
+          cam.tPitch = p.pitch;
+          cam.tDist = p.dist;
+          cam.tTarget = p.target.slice();
+          cam.autoRotate = false;
+          document.getElementById('btnAutoRot').classList.remove('active');
+          document.getElementById('btnAutoRot').textContent = '自動旋轉：關';
+        };
+      });
+
+      const SKILL_DESCS = {
+        hover:       '懸停展翅展示模式：可點選上方招式即時預覽摩斯拉 LEO 原作五大攻擊特效。',
+        statue:      '雕像靜止展示：東寶大怪獸系列經典高 V 展翅靜態細節檢視。',
+        crossLaser:  '【十字熱光線】額頭中央亮起十字星芒，向前射出帶脈衝光環的翠綠高貫穿光線。',
+        pileload:    '【閃光重壓】高速振翅散佈金綠鱗粉，並自腹部正下方降下巨型毀滅光柱壓殺目標。',
+        mirage:      '【蜃樓幻影】放出大量小型半透明翠綠／青藍發光蛾分身纏繞目標，高速撞擊並不斷引發連鎖火花爆炸！',
+        excelDash:   '【超越突擊】雙翅後掠進入馬赫 80–85 超音速俯衝，全身包覆金翠色馬赫衝擊錐撞擊！',
+        shineStrike: '【閃耀強襲爆裂 ★必殺技】從天際降下多道高熱太陽神光，透過鱗粉反光層展開橫貫天際的巨大金色十字光翼，垂直聚焦轟炸地表引發太陽級超高熱爆裂！'
+      };
+      const lblSkillDesc = document.getElementById('lblSkillDesc');
+
+      document.querySelectorAll('[data-anim]').forEach((btn) => {
+        btn.onclick = () => {
+          document.querySelectorAll('[data-anim]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const m = btn.dataset.anim;
+          anim.setMode(m);
+          if (lblSkillDesc) lblSkillDesc.textContent = SKILL_DESCS[m] || '';
+          // Auto-frame camera nicely for wide VFX skills while letting user still freely orbit!
+          if (m === 'pileload') { cam.tDist = 9.2; cam.tTarget = [0, -0.45, 0]; }
+          else if (m === 'shineStrike') { cam.tDist = 14.2; cam.tYaw = 0.24; cam.tPitch = 0.06; cam.tTarget = [0, -0.35, 0]; }
+          else if (m === 'crossLaser') { cam.tDist = 8.8; cam.tYaw = 0.92; cam.tPitch = 0.14; cam.tTarget = [0, 0.3, 1.8]; }
+          else if (m === 'mirage') { cam.tDist = 10.4; cam.tYaw = 0.98; cam.tPitch = 0.18; cam.tTarget = [0, 0.25, 2.1]; }
+          else if (m === 'excelDash') { cam.tDist = 8.4; cam.tYaw = 0.78; cam.tPitch = 0.14; cam.tTarget = [0, 0.2, 0.4]; }
+        };
+      });
+
+      document.querySelectorAll('[data-bg]').forEach((btn) => {
+        btn.onclick = () => {
+          document.querySelectorAll('[data-bg]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          activeBg = BG_PRESETS[btn.dataset.bg] || BG_PRESETS.teal;
+        };
+      });
+
+      const rngFurLen = document.getElementById('rngFurLen');
+      const lblFurLen = document.getElementById('lblFurLen');
+      rngFurLen.oninput = () => {
+        furLenScale = Number(rngFurLen.value) / 100;
+        lblFurLen.textContent = furLenScale.toFixed(2) + 'x';
+      };
+
+      const rngShells = document.getElementById('rngShells');
+      const lblShells = document.getElementById('lblShells');
+      rngShells.oninput = () => {
+        shellCount = Number(rngShells.value);
+        lblShells.textContent = shellCount + ' 層';
+      };
+
+      const rngDensity = document.getElementById('rngDensity');
+      const lblDensity = document.getElementById('lblDensity');
+      rngDensity.oninput = () => {
+        furDensity = Number(rngDensity.value) / 100;
+        lblDensity.textContent = furDensity.toFixed(2) + 'x';
+      };
+
+      const btnAutoRot = document.getElementById('btnAutoRot');
+      btnAutoRot.onclick = () => {
+        cam.autoRotate = !cam.autoRotate;
+        btnAutoRot.classList.toggle('active', cam.autoRotate);
+        btnAutoRot.textContent = cam.autoRotate ? '自動旋轉：開' : '自動旋轉：關';
+      };
+
+      document.getElementById('btnResetCam').onclick = () => {
+        const p = CAM_PRESETS.hero;
+        cam.tYaw = p.yaw; cam.tPitch = p.pitch; cam.tDist = p.dist; cam.tTarget = p.target.slice();
+      };
+
+      // Mouse / Wheel Orbit Controls
+      let dragBtn = -1, lastX = 0, lastY = 0;
+      canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+      canvas.addEventListener('pointerdown', (e) => {
+        dragBtn = e.button; lastX = e.clientX; lastY = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        if (dragBtn < 0) return;
+        const dx = e.clientX - lastX, dy = e.clientY - lastY;
+        lastX = e.clientX; lastY = e.clientY;
+        if (dragBtn === 0) {
+          cam.tYaw -= dx * 0.008;
+          cam.tPitch = Math.max(-1.25, Math.min(1.25, cam.tPitch + dy * 0.007));
+        } else if (dragBtn === 2) {
+          const panScale = cam.dist * 0.0014;
+          const rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
+          cam.tTarget[0] -= rx * dx * panScale;
+          cam.tTarget[2] -= rz * dx * panScale;
+          cam.tTarget[1] += dy * panScale;
+        }
+      });
+      canvas.addEventListener('pointerup', () => { dragBtn = -1; });
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        cam.tDist = Math.max(1.5, Math.min(15.0, cam.tDist * Math.exp(e.deltaY * 0.001)));
+      }, { passive: false });
+
+      // ==================== Matrix Math ====================
+      function perspective(fov, aspect, near, far) {
+        const f = 1 / Math.tan(fov * 0.5);
+        const nf = 1 / (near - far);
+        return new Float32Array([
+          f / aspect, 0, 0, 0,
+          0, f, 0, 0,
+          0, 0, (far + near) * nf, -1,
+          0, 0, 2 * far * near * nf, 0
+        ]);
+      }
+      function lookAt(eye, ctr, up) {
+        let zx = eye[0] - ctr[0], zy = eye[1] - ctr[1], zz = eye[2] - ctr[2];
+        let l = Math.hypot(zx, zy, zz) || 1; zx /= l; zy /= l; zz /= l;
+        let xx = up[1] * zz - up[2] * zy, xy = up[2] * zx - up[0] * zz, xz = up[0] * zy - up[1] * zx;
+        l = Math.hypot(xx, xy, xz) || 1; xx /= l; xy /= l; xz /= l;
+        const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+        return new Float32Array([
+          xx, yx, zx, 0,
+          xy, yy, zy, 0,
+          xz, yz, zz, 0,
+          -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+          -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+          -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+          1
+        ]);
+      }
+      function mul4(a, b) {
+        const o = new Float32Array(16);
+        for (let c = 0; c < 4; c++) {
+          const b0 = b[c*4], b1 = b[c*4+1], b2 = b[c*4+2], b3 = b[c*4+3];
+          o[c*4+0] = a[0]*b0 + a[4]*b1 + a[8]*b2  + a[12]*b3;
+          o[c*4+1] = a[1]*b0 + a[5]*b1 + a[9]*b2  + a[13]*b3;
+          o[c*4+2] = a[2]*b0 + a[6]*b1 + a[10]*b2 + a[14]*b3;
+          o[c*4+3] = a[3]*b0 + a[7]*b1 + a[11]*b2 + a[15]*b3;
+        }
+        return o;
+      }
+
+      // ==================== Render Loop ====================
+      let lastTime = performance.now();
+      let fpsFrames = 0, fpsTimer = 0;
+      const lblFps = document.getElementById('lblFps');
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.floor(window.innerWidth * dpr);
+        const h = Math.floor(window.innerHeight * dpr);
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        gl.viewport(0, 0, canvas.width, canvas.height);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      function frame(now) {
+        const dt = Math.min(0.05, (now - lastTime) * 0.001);
+        lastTime = now;
+        fpsFrames++; fpsTimer += dt;
+        if (fpsTimer >= 0.45) {
+          lblFps.textContent = Math.round(fpsFrames / fpsTimer) + ' FPS';
+          fpsFrames = 0; fpsTimer = 0;
+        }
+
+        if (cam.autoRotate) cam.tYaw += dt * 0.48;
+        const sm = 1.0 - Math.exp(-9.0 * dt);
+        cam.yaw   += (cam.tYaw   - cam.yaw)   * sm;
+        cam.pitch += (cam.tPitch - cam.pitch) * sm;
+        cam.dist  += (cam.tDist  - cam.dist)  * sm;
+        for (let i = 0; i < 3; i++) cam.target[i] += (cam.tTarget[i] - cam.target[i]) * sm;
+
+        anim.update(dt);
+
+        const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+        const eye = [
+          cam.target[0] + Math.sin(cam.yaw) * cp * cam.dist,
+          cam.target[1] + sp * cam.dist,
+          cam.target[2] + Math.cos(cam.yaw) * cp * cam.dist
+        ];
+        const proj = perspective(0.68, canvas.width / Math.max(1, canvas.height), 0.1, 60.0);
+        const view = lookAt(eye, cam.target, [0, 1, 0]);
+        const vp = mul4(proj, view);
+
+        gl.clearDepth(1.0);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+
+        // 1. Studio Backdrop
+        gl.disable(gl.DEPTH_TEST);
+        gl.useProgram(bgProg);
+        gl.uniform3fv(uLoc(bgProg, 'uBgCenter'), activeBg.bgCenter);
+        gl.uniform3fv(uLoc(bgProg, 'uBgEdge'), activeBg.bgEdge);
+        gl.bindVertexArray(bgVAO);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+        // 2. Mothra Imago Base Solid Mesh + Multi-Layer Volumetric Shell-Fur Pass!
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthMask(true);
+        gl.disable(gl.CULL_FACE);
+
+        gl.useProgram(prog);
+        gl.uniformMatrix4fv(U.viewProj, false, vp);
+        gl.uniformMatrix4fv(U.bones, false, anim.skinMatrices);
+        gl.uniform1f(U.furLenScale, furLenScale);
+        gl.uniform1f(U.time, anim.time);
+        gl.uniform3fv(U.camPos, eye);
+        gl.uniform3fv(U.keyDir, activeBg.keyDir);
+        gl.uniform3fv(U.keyCol, activeBg.keyCol);
+        gl.uniform3fv(U.fillCol, activeBg.fillCol);
+        gl.uniform3fv(U.rimCol, activeBg.rimCol);
+        gl.uniform3fv(U.ambientCol, activeBg.ambientCol);
+        gl.uniform1f(U.furDensity, furDensity);
+        gl.uniform1f(U.scalePower, anim.scalePower);
+
+        // Pass A: Base skin + wings + eyes + claws (uShellH = 0)
+        gl.uniform1f(U.shellH, 0.0);
+        gl.bindVertexArray(baseVAO);
+        gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_INT, 0);
+
+        // Pass B: Volumetric Fur Shells (1..shellCount) rendered strictly on fur-bearing geometry!
+        if (shellCount > 0 && furLenScale > 0.01) {
+          gl.bindVertexArray(furVAO);
+          for (let s = 1; s <= shellCount; s++) {
+            const h = s / shellCount;
+            gl.uniform1f(U.shellH, h);
+            gl.drawElements(gl.TRIANGLES, mesh.furIndices.length, gl.UNSIGNED_INT, 0);
+          }
+        }
+
+        // 3. Mothra Leo Signature Attack 3D VFX Pass!
+        const mode = anim.mode;
+        const t = anim.time;
+        vfxVertCount = 0;
+
+        if (mode === 'crossLaser') {
+          // 十字熱光線: Forehead emerald-gold cross flare + pulsed piercing laser beam + traveling energy rings!
+          const origin = anim.foreheadWorldPos || [0, 0.28, 1.22];
+          const target = [origin[0], origin[1] - 0.15, origin[2] + 9.5];
+          const pulse = 0.85 + 0.20 * Math.sin(t * 28.0);
+          vfxCrossFlare(origin, 0.62 * pulse, [0.95, 1.0, 0.82], 0.95);
+          vfxCrossFlare(origin, 0.95 * pulse, [0.22, 1.0, 0.46], 0.55);
+          vfxBeam(origin, target, 0.055 * pulse, 0.08 * pulse, 10, [1.0, 1.0, 0.92], 0.95);
+          vfxBeam(origin, target, 0.13 * pulse, 0.22 * pulse, 12, [0.25, 1.0, 0.52], 0.48);
+          vfxBeam(origin, target, 0.24 * pulse, 0.38 * pulse, 12, [0.12, 0.82, 0.35], 0.18);
+          for (let i = 0; i < 6; i++) {
+            const u = ((t * 2.2 + i / 6) % 1.0);
+            const rp = [origin[0], origin[1] - 0.15 * u, origin[2] + 9.2 * u];
+            const rr = 0.16 + 0.28 * Math.sin(u * Math.PI);
+            vfxRing(rp, [0, 0, 1], rr * 0.72, rr, 16, [0.55, 1.0, 0.72], 0.65 * (1.0 - u * 0.6));
+          }
+        } else if (mode === 'pileload') {
+          // 閃光重壓: Massive vertical golden-emerald crushing pillar shooting down from abdomen + impact rings!
+          const ab = anim.abdomenWorldPos || [0, 0.25, -0.35];
+          const topP = [ab[0], ab[1] + 0.05, ab[2]];
+          const botP = [ab[0], -3.6, ab[2]];
+          const pulse = 0.88 + 0.16 * Math.sin(t * 22.0);
+          vfxSphere(topP, 0.52 * pulse, [1.0, 0.98, 0.75], 0.78);
+          vfxBeam(topP, botP, 0.28 * pulse, 0.58 * pulse, 14, [1.0, 0.99, 0.86], 0.82);
+          vfxBeam(topP, botP, 0.58 * pulse, 1.18 * pulse, 16, [0.35, 1.0, 0.55], 0.38);
+          vfxBeam(topP, botP, 0.92 * pulse, 1.75 * pulse, 16, [1.0, 0.82, 0.24], 0.20);
+          for (let i = 0; i < 4; i++) {
+            const u = ((t * 1.4 + i * 0.25) % 1.0);
+            const ry = topP[1] + (botP[1] - topP[1]) * u;
+            const rOut = 0.65 + u * 1.55;
+            vfxRing([ab[0], ry, ab[2]], [0, 1, 0], rOut * 0.78, rOut, 20, [0.95, 1.0, 0.55], 0.60 * (1.0 - u * 0.4));
+          }
+          // Ground impact shockwave
+          const gU = (t * 1.8) % 1.0;
+          vfxRing(botP, [0, 1, 0], 0.8 + gU * 2.2, 1.1 + gU * 2.7, 24, [1.0, 0.92, 0.45], (1.0 - gU) * 0.85);
+        } else if (mode === 'excelDash') {
+          // 超越突擊: Mach 80–85 supersonic multi-layered shock cones enveloping Mothra Leo!
+          const nose = [0, 0.10, 1.65];
+          const mid  = [0, 0.05, -0.35];
+          const tail = [0, -0.05, -2.55];
+          const pulse = 0.92 + 0.12 * Math.sin(t * 36.0);
+          vfxBeam(nose, mid,  0.04, 1.45 * pulse, 18, [1.0, 0.98, 0.78], 0.48);
+          vfxBeam(nose, tail, 0.06, 2.35 * pulse, 20, [0.30, 1.0, 0.58], 0.26);
+          vfxBeam([0, 0.12, 1.95], [0, 0.02, -1.65], 0.02, 1.90 * pulse, 18, [1.0, 0.84, 0.28], 0.22);
+          for (let i = 0; i < 5; i++) {
+            const u = ((t * 3.8 + i * 0.2) % 1.0);
+            const z = 1.6 - u * 4.4;
+            const rad = 0.35 + u * 2.2;
+            vfxRing([0, 0.06, z], [0, 0, 1], rad * 0.86, rad, 20, [0.85, 1.0, 0.70], (1.0 - u) * 0.72);
+          }
+        } else if (mode === 'shineStrike') {
+          // 閃耀強襲爆裂 (Movie-accurate Heaven-Splitting Golden Solar Cross + Catastrophic Ground Explosion!)
+          const crossY = 0.65;
+          const skyY = 14.5;
+          const groundY = -4.25;
+          const focus = [0, groundY, 0];
+          const pulse = 0.92 + 0.12 * Math.sin(t * 24.0);
+          const boom = 0.90 + 0.16 * Math.sin(t * 15.0);
+
+          // 1. Massive Descending Vertical Solar Beam Bundle (Soft Volumetric Cinema Rays!)
+          vfxBeam([0, skyY, 0], [0, crossY, 0], 1.25 * pulse, 1.55 * pulse, 22, [1.0, 0.96, 0.78], 0.24);
+          vfxBeam([0, crossY, 0], focus, 1.45 * pulse, 0.78 * pulse, 22, [1.0, 0.98, 0.84], 0.44);
+          vfxBeam([0, skyY, 0], [0, crossY, 0], 2.45 * pulse, 2.75 * pulse, 22, [1.0, 0.86, 0.48], 0.14);
+          vfxBeam([0, crossY, 0], focus, 2.65 * pulse, 1.45 * pulse, 22, [1.0, 0.80, 0.38], 0.22);
+
+          // 14 distinct sharp heaven shafts streaming down behind & around Mothra Leo!
+          const rayCount = 14;
+          for (let i = 0; i < rayCount; i++) {
+            const frac = (i / (rayCount - 1)) * 2.0 - 1.0;
+            const ang = i * 1.13 + t * 0.28;
+            const rxSky = frac * 2.35 + Math.cos(ang) * 0.18;
+            const rzSky = -0.35 + Math.sin(ang) * 0.75;
+            const rxCross = frac * 2.05;
+            const rzCross = -0.25 + Math.sin(ang) * 0.50;
+            const rxGround = frac * 0.85;
+            const rzGround = Math.sin(ang) * 0.35;
+            const rw = (0.095 + 0.055 * Math.sin(t * 14.0 + i * 2.1)) * pulse;
+            const rAlpha = 0.32 + 0.20 * Math.sin(t * 18.0 + i * 1.7);
+            vfxBeam([rxSky, skyY, rzSky], [rxCross, crossY, rzCross], rw, rw * 1.15, 8, [1.0, 0.98, 0.84], rAlpha);
+            vfxBeam([rxCross, crossY, rzCross], [rxGround, groundY, rzGround], rw * 1.15, rw * 0.85, 8, [1.0, 0.94, 0.68], rAlpha * 1.25);
+          }
+
+          // 2. Colossal Horizon-Spanning Horizontal Reflective-Scale Cross Wing (Soft Volumetric Golden Flare!)
+          const hLen = 14.5;
+          vfxBeam([-hLen, crossY, 0], [0, crossY, 0], 0.05, 0.85 * pulse, 18, [1.0, 0.99, 0.88], 0.48);
+          vfxBeam([ hLen, crossY, 0], [0, crossY, 0], 0.05, 0.85 * pulse, 18, [1.0, 0.99, 0.88], 0.48);
+          vfxBeam([-hLen * 1.15, crossY, 0], [0, crossY, 0], 0.10, 2.05 * pulse, 18, [1.0, 0.84, 0.44], 0.22);
+          vfxBeam([ hLen * 1.15, crossY, 0], [0, crossY, 0], 0.10, 2.05 * pulse, 18, [1.0, 0.84, 0.44], 0.22);
+          vfxBeam([0, crossY, -hLen * 0.85], [0, crossY, 0], 0.05, 0.72 * pulse, 14, [1.0, 0.95, 0.72], 0.28);
+          vfxBeam([0, crossY,  hLen * 0.85], [0, crossY, 0], 0.05, 0.72 * pulse, 14, [1.0, 0.95, 0.72], 0.28);
+
+          // Blinding soft central cross heart glow & glittering reflective scale crystal mirrors!
+          vfxSphere([0, crossY, 0], 1.75 * pulse, [1.0, 0.98, 0.86], 0.42);
+          vfxSphere([0, crossY, 0], 3.10 * pulse, [1.0, 0.84, 0.42], 0.18);
+          for (let m = 0; m < 16; m++) {
+            const ma = (m / 16) * Math.PI * 2 + t * 0.75;
+            const mr = 1.6 + (m % 4) * 1.1;
+            const mp = [Math.cos(ma) * mr, crossY + Math.sin(t * 4.0 + m) * 0.45, Math.sin(ma) * mr * 0.45];
+            vfxDiamond(mp, [Math.cos(ma + 1.0), 0.3, Math.sin(ma + 1.0)], 0.24 + (m % 3) * 0.08, [1.0, 0.99, 0.86], 0.78);
+          }
+
+          // 3. Catastrophic Ground Solar-Temperature Detonation (地面太陽級劇烈爆炸＋衝擊波!)
+          vfxSphere([0, groundY + 0.35, 0], 1.45 * boom, [1.0, 1.0, 0.95], 0.92);
+          vfxSphere([0, groundY + 0.55, 0], 2.35 * boom, [1.0, 0.84, 0.32], 0.48);
+          vfxSphere([0, groundY + 0.70, 0], 3.30 * boom, [1.0, 0.44, 0.08], 0.24);
+          // Continuous erupting fireball domes & shockwave rings around the blast crater!
+          for (let e = 0; e < 5; e++) {
+            const eu = (t * 1.45 + e * 0.20) % 1.0;
+            const ea = e * 1.38 + Math.floor(t * 1.45 + e * 0.20) * 2.1;
+            const er = eu * 2.6;
+            const ex = Math.cos(ea) * er * 0.85;
+            const ey = groundY + 0.3 + eu * 2.4;
+            const ez = Math.sin(ea) * er * 0.85;
+            const rad = (0.45 + eu * 1.35) * (1.0 - eu * 0.25);
+            const eal = Math.pow(1.0 - eu, 1.25) * 0.78;
+            vfxSphere([ex, ey, ez], rad * 0.6, [1.0, 0.98, 0.82], eal);
+            vfxSphere([ex, ey, ez], rad * 1.1, [1.0, 0.56, 0.12], eal * 0.52);
+          }
+          for (let r = 0; r < 3; r++) {
+            const su = (t * 1.35 + r * 0.33) % 1.0;
+            const radIn = 0.8 + su * 5.8;
+            vfxRing([0, groundY + 0.12, 0], [0, 1, 0], radIn, radIn + 0.65, 28, [1.0, 0.90, 0.46], Math.pow(1.0 - su, 1.1) * 0.88);
+          }
+        }
+
+        // Render Swarming Translucent Mini-Moth Clones + Continuous Chain Explosions for 蜃樓幻影 (Illusion Mirage!)
+        if (mode === 'mirage') {
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+          gl.depthMask(false);
+          gl.useProgram(mirageProg);
+          gl.uniformMatrix4fv(uLoc(mirageProg, 'uViewProj'), false, vp);
+          gl.uniformMatrix4fv(uLoc(mirageProg, 'uBones'), false, anim.skinMatrices);
+          gl.uniform3fv(uLoc(mirageProg, 'uCamPos'), eye);
+          gl.bindVertexArray(baseVAO);
+
+          const targetCtr = [0, 0.15, 3.85];
+          const cloneCount = 28;
+          for (let i = 0; i < cloneCount; i++) {
+            const seed = i * 1.6180339;
+            // Each mini-moth loops from Leo outward, swarms tightly around targetCtr, and dives in to detonate!
+            const cycle = (t * (0.55 + (i % 5) * 0.11) + (i / cloneCount)) % 1.0;
+            const ang = seed * 11.3 + t * (2.6 + (i % 4) * 0.7) * (i % 2 === 0 ? 1 : -1);
+            const elev = Math.sin(seed * 7.1 + t * 3.4) * 1.35;
+            // Approach phase (0..0.28): launch from Leo -> Swarm & dive phase (0.28..0.88): tighten around target -> Burst (0.88..1.0)
+            let cx, cy, cz, cYaw, alphaFade;
+            if (cycle < 0.28) {
+              const u = cycle / 0.28;
+              const spreadR = 0.8 + u * 2.1;
+              cx = Math.cos(ang) * spreadR;
+              cy = 0.25 + elev * u;
+              cz = 0.6 + u * (targetCtr[2] - 0.6) + Math.sin(ang) * 0.7 * u;
+              cYaw = Math.atan2(targetCtr[0] - cx, targetCtr[2] - cz);
+              alphaFade = Math.min(1, u * 3.0);
+            } else if (cycle < 0.88) {
+              const u = (cycle - 0.28) / 0.60;
+              const orbitR = (2.3 - u * 1.85) + 0.35 * Math.sin(t * 7.0 + i);
+              cx = targetCtr[0] + Math.cos(ang) * orbitR;
+              cy = targetCtr[1] + elev * (1.0 - u * 0.55) + Math.cos(t * 5.2 + seed) * 0.35;
+              cz = targetCtr[2] + Math.sin(ang) * orbitR;
+              cYaw = Math.atan2(targetCtr[0] - cx, targetCtr[2] - cz);
+              alphaFade = 1.0;
+            } else {
+              // Detonation flash right inside target zone!
+              const bu = (cycle - 0.88) / 0.12;
+              cx = targetCtr[0] + Math.cos(seed * 9.0) * 0.75;
+              cy = targetCtr[1] + Math.sin(seed * 5.0) * 0.65;
+              cz = targetCtr[2] + Math.sin(seed * 7.0) * 0.75;
+              cYaw = ang;
+              alphaFade = 0.0;
+              const exR = (0.18 + bu * 0.68) * (1.0 - bu * 0.35);
+              const exAlpha = (1.0 - bu) * 0.92;
+              vfxSphere([cx, cy, cz], exR * 0.55, [1.0, 0.99, 0.86], exAlpha);
+              vfxSphere([cx, cy, cz], exR * 1.05, [1.0, 0.68, 0.22], exAlpha * 0.62);
+              vfxSphere([cx, cy, cz], exR * 1.45, [0.42, 1.0, 0.64], exAlpha * 0.30);
+              vfxRing([cx, cy, cz], [Math.cos(seed), Math.sin(seed), 0.5], exR * 0.8, exR * 1.35, 14, [1.0, 0.86, 0.42], exAlpha * 0.72);
+            }
+
+            if (alphaFade > 0.02) {
+              const sc = 0.12 + (i % 4) * 0.022; // Tiny glowing mini-moth swarm!
+              const cY = Math.cos(cYaw), sY = Math.sin(cYaw);
+              const m = new Float32Array([
+                cY*sc, 0, -sY*sc, 0,
+                0, sc, 0, 0,
+                sY*sc, 0, cY*sc, 0,
+                cx, cy, cz, 1
+              ]);
+              gl.uniformMatrix4fv(uLoc(mirageProg, 'uModel'), false, m);
+              const tint = (i % 3 === 0) ? [0.30, 1.0, 0.62] : ((i % 3 === 1) ? [0.45, 0.98, 0.96] : [0.76, 1.0, 0.72]);
+              gl.uniform3fv(uLoc(mirageProg, 'uTint'), tint);
+              gl.uniform1f(uLoc(mirageProg, 'uAlpha'), (0.72 + 0.26 * Math.sin(t * 14.0 + i)) * alphaFade);
+              gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_INT, 0);
+            }
+          }
+
+          // Extra rapid popping center fireballs & glowing mint-gold bursts in the swarm zone!
+          for (let b = 0; b < 6; b++) {
+            const bu = (t * 2.1 + b * 0.17) % 1.0;
+            const bx = targetCtr[0] + Math.sin(b * 3.7 + Math.floor(t * 2.1 + b * 0.17) * 2.3) * 1.05;
+            const by = targetCtr[1] + Math.cos(b * 2.9 + Math.floor(t * 2.1 + b * 0.17) * 1.9) * 0.95;
+            const bz = targetCtr[2] + Math.sin(b * 5.1 + Math.floor(t * 2.1 + b * 0.17) * 3.1) * 1.05;
+            const br = 0.16 + bu * 0.82;
+            const ba = Math.pow(1.0 - bu, 1.4) * 0.88;
+            vfxSphere([bx, by, bz], br * 0.48, [1.0, 1.0, 0.90], ba);
+            vfxSphere([bx, by, bz], br * 0.95, [1.0, 0.62, 0.18], ba * 0.55);
+            vfxCrossFlare([bx, by, bz], br * 1.15, [0.78, 1.0, 0.72], ba * 0.65);
+          }
+
+          gl.depthMask(true);
+          gl.disable(gl.BLEND);
+        }
+
+        // Flush Dynamic Additive 3D Volumetric VFX Triangles
+        if (vfxVertCount > 0) {
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+          gl.depthMask(false);
+          gl.useProgram(vfxProg);
+          gl.uniformMatrix4fv(uLoc(vfxProg, 'uViewProj'), false, vp);
+          gl.uniform3fv(uLoc(vfxProg, 'uCamPos'), eye);
+          gl.bindVertexArray(vfxVAO);
+          gl.bindBuffer(gl.ARRAY_BUFFER, vfxBuf);
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, vfxData.subarray(0, vfxVertCount * 10));
+          gl.drawArrays(gl.TRIANGLES, 0, vfxVertCount);
+          gl.depthMask(true);
+          gl.disable(gl.BLEND);
+        }
+
+        // 4. Shimmering Golden/Emerald Scale Dust Particles!
+        if (anim.scalePower > 0.02) {
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+          gl.depthMask(false);
+          for (let i = 0; i < PT_COUNT; i++) {
+            const p = ptState[i];
+            if (mode === 'excelDash') {
+              p.z -= 12.0 * dt;
+              if (p.z < -3.5) {
+                p.z = 2.8 + Math.random() * 2.0;
+                const a = Math.random() * 6.28, r = 0.5 + Math.random() * 2.2;
+                p.x = Math.cos(a) * r; p.y = Math.sin(a) * r * 0.75;
+              }
+            } else if (mode === 'mirage') {
+              // Explosive shower sparks bursting out of the swarming detonation zone!
+              p.x += p.vx * 5.2 * dt;
+              p.y += (p.vy * 3.8 - 1.6 * dt) * dt;
+              p.z += p.vz * 5.2 * dt;
+              if (p.y < -2.2 || Math.hypot(p.x, p.y - 0.15, p.z - 3.85) > 3.6) {
+                const a = Math.random() * 6.28, b = (Math.random() - 0.5) * 3.14;
+                const spd = 0.45 + Math.random() * 0.95;
+                p.x = (Math.random() - 0.5) * 1.4;
+                p.y = 0.15 + (Math.random() - 0.5) * 1.2;
+                p.z = 3.85 + (Math.random() - 0.5) * 1.4;
+                p.vx = Math.cos(a) * Math.cos(b) * spd;
+                p.vy = Math.sin(b) * spd + 0.35;
+                p.vz = Math.sin(a) * Math.cos(b) * spd;
+              }
+            } else if (mode === 'shineStrike') {
+              // Sparkling golden scale dust raining down the heavenly vertical shaft + fiery blast sparks rising from ground!
+              if (i % 2 === 0) {
+                p.y -= 2.4 * dt;
+                if (p.y < -4.2) {
+                  p.y = 6.5 + Math.random() * 5.0;
+                  p.x = (Math.random() - 0.5) * 4.4;
+                  p.z = (Math.random() - 0.5) * 2.8;
+                }
+              } else {
+                p.x += p.vx * 5.5 * dt;
+                p.y += (2.8 + Math.abs(p.vy) * 4.0) * dt;
+                p.z += p.vz * 5.5 * dt;
+                if (p.y > 1.8) {
+                  const a = Math.random() * 6.28, r = Math.random() * 1.8;
+                  p.x = Math.cos(a) * r; p.y = -4.2; p.z = Math.sin(a) * r;
+                  p.vx = Math.cos(a) * (0.4 + Math.random() * 0.8);
+                  p.vz = Math.sin(a) * (0.4 + Math.random() * 0.8);
+                }
+              }
+            } else {
+              p.x += (p.vx + Math.sin(anim.time * 2.5 + p.phase) * 0.25) * dt;
+              p.y += p.vy * dt;
+              p.z += (p.vz + Math.cos(anim.time * 2.1 + p.phase) * 0.20) * dt;
+              if (p.y < -2.4) {
+                p.x = (Math.random() - 0.5) * 6.8;
+                p.y = 1.4 + Math.random() * 2.0;
+                p.z = (Math.random() - 0.5) * 3.0;
+              }
+            }
+            const o = i * 5;
+            ptData[o + 0] = p.x;
+            ptData[o + 1] = p.y;
+            ptData[o + 2] = p.z;
+            ptData[o + 3] = p.size;
+            ptData[o + 4] = anim.scalePower * (0.45 + 0.55 * Math.sin(anim.time * 8.0 + p.phase));
+          }
+          gl.useProgram(ptProg);
+          gl.uniformMatrix4fv(uLoc(ptProg, 'uViewProj'), false, vp);
+          gl.bindVertexArray(ptVAO);
+          gl.bindBuffer(gl.ARRAY_BUFFER, ptBuf);
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, ptData);
+          gl.drawArrays(gl.POINTS, 0, PT_COUNT);
+          gl.depthMask(true);
+          gl.disable(gl.BLEND);
+        }
+
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

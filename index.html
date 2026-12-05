@@ -134,6 +134,8 @@
     .hp-fill-gz { height: 100%; width: 100%; background: linear-gradient(90deg, #1b82d4, #6ee5ff); transition: width 0.1s; }
     .hp-fill-kg { height: 100%; width: 100%; background: linear-gradient(90deg, #c97d14, #ffe06b); transition: width 0.1s; }
     .hp-fill-ml { height: 100%; width: 100%; background: linear-gradient(90deg, #8c5233, #66d9ff); transition: width 0.1s; }
+    .hp-fill-leo { height: 100%; width: 100%; background: linear-gradient(90deg, #1ea856, #8ef264, #ffd859); transition: width 0.1s; }
+    .ult-fill-leo { height: 100%; width: 0%; background: linear-gradient(90deg, #32d885, #ffe26a); transition: width 0.12s; }
     .sub-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 11px; color: rgba(255,255,255,0.72); font-family: system-ui, sans-serif; }
     .mini-track { flex: 1; height: 4px; background: rgba(255, 255, 255, 0.12); border-radius: 2px; overflow: hidden; }
     .stagger-fill { height: 100%; width: 0%; background: #ff5b3b; }
@@ -496,6 +498,151 @@
     @media (orientation: portrait) and (pointer: coarse) {
       #landscapeGate { display: flex; }
     }
+
+    /* ==================== Fighting-Game Arcade Select, 4-Stage Ladder & Champion Overlay ==================== */
+    #arcadeOverlay {
+      position: fixed; inset: 0; z-index: 60;
+      display: none; align-items: center; justify-content: center;
+      background: radial-gradient(ellipse at center, rgba(16, 22, 32, 0.92), rgba(6, 8, 12, 0.97));
+      backdrop-filter: blur(8px);
+      padding: 18px;
+      pointer-events: auto;
+    }
+    #arcadeOverlay.open, #arcadeOverlay.visible { display: flex; }
+    .arcade-panel {
+      width: min(940px, 96vw); max-height: 92vh; overflow-y: auto;
+      background: rgba(14, 18, 26, 0.92);
+      border: 1px solid rgba(255, 220, 130, 0.34);
+      border-radius: 14px;
+      padding: 20px 24px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.72), inset 0 0 36px rgba(255, 210, 100, 0.05);
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .arcade-hdr {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14); padding-bottom: 10px;
+    }
+    .arcade-title {
+      font-size: 22px; font-weight: 800; letter-spacing: 0.16em;
+      color: #ffe38b; text-shadow: 0 2px 14px rgba(255, 190, 60, 0.45);
+    }
+    .arcade-sub { font-size: 12px; color: rgba(226, 232, 240, 0.76); letter-spacing: 0.08em; }
+    .arcade-select-grid {
+      display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; align-items: stretch;
+    }
+    .roster-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
+    }
+    .roster-card {
+      position: relative; cursor: pointer;
+      background: rgba(22, 28, 38, 0.85);
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px; overflow: hidden;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+      display: flex; flex-direction: column;
+    }
+    .roster-card:hover { transform: translateY(-2px); border-color: rgba(255, 226, 138, 0.65); }
+    .roster-card.selected {
+      border-color: #ffe27a;
+      box-shadow: 0 0 0 2px rgba(255, 220, 100, 0.35), 0 10px 26px rgba(255, 185, 55, 0.25);
+      transform: scale(1.02);
+    }
+    .roster-card img {
+      width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: center 26%;
+      display: block; background: #1e232c;
+    }
+    .roster-card-meta {
+      padding: 8px 10px; display: flex; justify-content: space-between; align-items: center;
+      background: linear-gradient(180deg, rgba(16, 20, 28, 0.85), rgba(10, 13, 18, 0.96));
+    }
+    .roster-name { font-size: 14px; font-weight: 700; color: #ffffff; letter-spacing: 0.08em; }
+    .roster-hp { font-size: 11px; font-weight: 700; color: #8ef5b8; }
+    .roster-detail {
+      background: rgba(18, 24, 34, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px; padding: 14px 16px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .detail-top { display: flex; gap: 12px; align-items: center; }
+    .detail-portrait {
+      width: 92px; height: 92px; border-radius: 10px; object-fit: cover;
+      border: 2px solid rgba(255, 220, 120, 0.55); flex-shrink: 0; background: #1b2029;
+    }
+    .detail-skills {
+      font-size: 12px; line-height: 1.65; color: #dbe6f3;
+      background: rgba(8, 12, 18, 0.55); border-radius: 8px; padding: 10px 12px;
+    }
+    .ladder-row {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+    }
+    .stage-card {
+      position: relative;
+      background: rgba(20, 25, 35, 0.86);
+      border: 1.5px solid rgba(255, 255, 255, 0.15);
+      border-radius: 10px; overflow: hidden; padding: 8px;
+      display: flex; flex-direction: column; gap: 6px; text-align: center;
+      opacity: 0.62; transition: all 0.18s;
+    }
+    .stage-card.done { opacity: 0.82; border-color: rgba(110, 240, 160, 0.55); }
+    .stage-card.current {
+      opacity: 1; border-color: #ffe27a; transform: translateY(-3px);
+      box-shadow: 0 0 22px rgba(255, 200, 75, 0.30);
+    }
+    .stage-card img {
+      width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 7px; background: #1a202a;
+    }
+    .alt-portrait { filter: hue-rotate(135deg) saturate(1.45) contrast(1.08); }
+    .mirror-tag {
+      position: absolute; top: 12px; right: 12px;
+      background: linear-gradient(90deg, #a832ff, #ff3e7f);
+      color: #fff; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+      letter-spacing: 0.08em; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+    }
+    .stage-badge { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; color: #ffe27a; }
+    .stage-opp { font-size: 13px; font-weight: 700; color: #fff; }
+    .stage-map { font-size: 11px; color: #9be0ff; }
+    .arcade-cta {
+      background: linear-gradient(90deg, #f59e0b, #fbbf24);
+      color: #121418; border: none; border-radius: 8px;
+      padding: 11px 22px; font-size: 15px; font-weight: 800; letter-spacing: 0.14em;
+      cursor: pointer; transition: transform 0.12s, filter 0.12s;
+    }
+    .arcade-cta:hover { transform: scale(1.03); filter: brightness(1.08); }
+    .menu-link.arcade-gold {
+      color: #ffe58a;
+      text-shadow: 0 2px 14px rgba(255, 190, 60, 0.55);
+    }
+    @media (max-width: 780px) {
+      .arcade-select-grid { grid-template-columns: 1fr; }
+      .ladder-row { grid-template-columns: repeat(2, 1fr); }
+    }
+    /* Mobile Landscape Compact Arcade UI (fits 844x390 / 932x430 phones with zero clipping!) */
+    @media (max-height: 500px) {
+      #arcadeOverlay { padding: 8px 12px; }
+      .arcade-panel {
+        width: min(920px, 96vw); max-height: 94vh; overflow-y: auto;
+        padding: 10px 14px; gap: 8px;
+      }
+      .arcade-title { font-size: 16px; letter-spacing: 0.12em; }
+      .arcade-sub { font-size: 10.5px; }
+      .arcade-select-grid { grid-template-columns: 1.05fr 0.95fr; gap: 10px; }
+      .roster-grid { gap: 7px; }
+      .roster-card img { aspect-ratio: 16 / 10; }
+      .roster-card-meta { padding: 4px 6px; }
+      .roster-name { font-size: 11.5px; }
+      .roster-hp { font-size: 10px; }
+      .roster-detail { padding: 9px 11px; gap: 6px; }
+      .detail-portrait { width: 52px; height: 52px; }
+      .detail-skills { font-size: 10.5px; line-height: 1.45; }
+      .ladder-row { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+      .stage-card { padding: 5px; gap: 3px; }
+      .stage-card img { aspect-ratio: 4 / 3; max-height: 108px; }
+      .stage-badge { font-size: 10px; }
+      .stage-opp { font-size: 11.5px; }
+      .stage-map { font-size: 10px; }
+      .arcade-cta { padding: 7px 14px; font-size: 12.5px; }
+      #champPortrait { width: 84px !important; height: 84px !important; }
+    }
   </style>
 </head>
 <body>
@@ -522,7 +669,8 @@
 
       <!-- Main Simple White-Text Menu -->
       <div id="menuMain" class="white-menu-row">
-        <button id="btnMenuBattle" class="menu-link">對戰模式</button>
+        <button id="btnMenuArcade" class="menu-link">怪獸爭霸戰</button>
+        <button id="btnMenuBattle" class="menu-link">自由對戰</button>
         <button id="btnMenuTraining" class="menu-link">訓練模式</button>
         <button id="btnMenuShowcase" class="menu-link">展示模式</button>
       </div>
@@ -534,6 +682,7 @@
           <button id="btnPickGz" class="menu-link">哥吉拉</button>
           <button id="btnPickKg" class="menu-link">王者基多拉</button>
           <button id="btnPickMl" class="menu-link">摩斯拉幼蟲</button>
+          <button id="btnPickLeo" class="menu-link">摩斯拉 LEO</button>
         </div>
         <div id="pickOppRow" class="white-menu-row horizontal" style="gap:10px; margin-top:2px;">
           <span class="title-sub" style="margin:0; font-size:11px; letter-spacing:0.16em;">對手：</span>
@@ -541,8 +690,91 @@
           <button id="btnPickOppGz" class="ghost-btn" type="button">哥吉拉</button>
           <button id="btnPickOppKg" class="ghost-btn" type="button">基多拉</button>
           <button id="btnPickOppMl" class="ghost-btn" type="button">摩斯拉幼蟲</button>
+          <button id="btnPickOppLeo" class="ghost-btn" type="button">摩斯拉 LEO</button>
+        </div>
+        <div id="pickMapRow" class="white-menu-row horizontal" style="gap:10px; margin-top:2px;">
+          <span class="title-sub" style="margin:0; font-size:11px; letter-spacing:0.16em;">戰場：</span>
+          <button id="btnPickMapGinza" class="ghost-btn active" type="button">1949 銀座</button>
+          <button id="btnPickMapForest" class="ghost-btn" type="button">晴空山林</button>
+          <button id="btnPickMapHimeji" class="ghost-btn" type="button">姬路古都</button>
+          <button id="btnPickMapMetro" class="ghost-btn" type="button">霓虹都會</button>
         </div>
         <button id="btnPickBack" class="menu-link sub-sm">返回</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Fighting-Game Arcade Select, 4-Stage Ladder & Champion Overlay ==================== -->
+  <div id="arcadeOverlay">
+    <!-- View 1: Fighting-Game Portrait Character Select -->
+    <div id="arcadeSelectView" class="arcade-panel">
+      <div class="arcade-hdr">
+        <div>
+          <div class="arcade-title">★ 怪獸爭霸戰 — 選擇出擊怪獸</div>
+          <div class="arcade-sub">4 連戰淘汰階梯（含隨機異色鏡像對手）｜每勝一場僅回復 +50% 血量｜4 大戰場輪替決戰</div>
+        </div>
+        <button id="btnArcadeCancel" class="ghost-btn" type="button">返回主選單</button>
+      </div>
+      <div class="arcade-select-grid">
+        <div class="roster-grid">
+          <div class="roster-card selected" data-role="godzilla">
+            <img src="./portraits/godzilla.png" alt="哥吉拉" />
+            <div class="roster-card-meta"><span class="roster-name">哥吉拉</span><span class="roster-hp">HP 1150</span></div>
+          </div>
+          <div class="roster-card" data-role="ghidorah">
+            <img src="./portraits/ghidorah.png" alt="王者基多拉" />
+            <div class="roster-card-meta"><span class="roster-name">王者基多拉</span><span class="roster-hp">HP 1100</span></div>
+          </div>
+          <div class="roster-card" data-role="leo">
+            <img src="./portraits/leo.png" alt="摩斯拉 LEO" />
+            <div class="roster-card-meta"><span class="roster-name">摩斯拉 LEO</span><span class="roster-hp">HP 550</span></div>
+          </div>
+          <div class="roster-card" data-role="mothra">
+            <img src="./portraits/mothra.png" alt="摩斯拉幼蟲" />
+            <div class="roster-card-meta"><span class="roster-name">摩斯拉幼蟲</span><span class="roster-hp">HP 550</span></div>
+          </div>
+        </div>
+        <div class="roster-detail">
+          <div class="detail-top">
+            <img id="arcadeDetailImg" class="detail-portrait" src="./portraits/godzilla.png" alt="角色頭像" />
+            <div>
+              <div id="arcadeDetailName" style="font-size:20px; font-weight:800; color:#ffe27a; letter-spacing:0.1em;">哥吉拉 (1949 / -1.0)</div>
+              <div id="arcadeDetailTag" style="font-size:12px; color:#9be0ff; margin-top:4px;">重裝核能怪獸王 ｜ HP 1150</div>
+            </div>
+          </div>
+          <div id="arcadeDetailSkills" class="detail-skills"></div>
+          <div style="margin-top:auto; display:flex; justify-content:flex-end; gap:10px;">
+            <button id="btnArcadeStart" class="arcade-cta" type="button">排定 4 連戰賽程 ▶</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- View 2: 4-Stage Random Tournament Ladder & Next-Fight Briefing -->
+    <div id="arcadeLadderView" class="arcade-panel hidden-el">
+      <div class="arcade-hdr">
+        <div>
+          <div id="ladderTitle" class="arcade-title">★ 怪獸爭霸戰 — 對戰階梯</div>
+          <div id="ladderSub" class="arcade-sub">已隨機排定 4 隻怪獸（含異色鏡像）與 4 張專屬戰場！</div>
+        </div>
+        <button id="btnLadderQuit" class="ghost-btn" type="button">放棄返回</button>
+      </div>
+      <div id="ladderCards" class="ladder-row"></div>
+      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding-top:4px;">
+        <div id="ladderHpInfo" style="font-size:13px; color:#8ef5b8; font-weight:700;"></div>
+        <button id="btnLadderFight" class="arcade-cta" type="button">進入第 1 戰！ ▶</button>
+      </div>
+    </div>
+
+    <!-- View 3: Arcade Champion Victory Screen -->
+    <div id="arcadeChampionView" class="arcade-panel hidden-el" style="text-align:center; align-items:center;">
+      <div class="arcade-title" style="font-size:28px;">👑 怪獸之王稱霸！（CHAMPION）</div>
+      <img id="champPortrait" class="detail-portrait" style="width:128px; height:128px;" src="./portraits/godzilla.png" alt="冠軍頭像" />
+      <div id="champSummary" style="font-size:15px; color:#fff; font-weight:700;"></div>
+      <div id="champRecord" style="font-size:12px; color:#b8d4ee; line-height:1.8;"></div>
+      <div style="display:flex; gap:12px; margin-top:6px;">
+        <button id="btnChampAgain" class="arcade-cta" type="button">再挑戰怪獸爭霸戰</button>
+        <button id="btnChampTitle" class="ghost-btn" type="button">返回主選單</button>
       </div>
     </div>
   </div>
@@ -612,7 +844,10 @@
     <!-- Victory Banner -->
     <div id="winBanner">
       <h2 id="winTitle">決戰結束</h2>
-      <div style="display:flex; gap:12px; justify-content:center;">
+      <div id="winSubInfo" style="font-size:12px; color:#b8d4ee; margin-bottom:10px;"></div>
+      <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+        <button id="btnArcadeNext" class="arcade-cta hidden-el" style="padding:8px 18px; font-size:13px;">進入下一關（回復 +50% HP）▶</button>
+        <button id="btnArcadeRetry" class="ghost-btn active hidden-el">續關重戰本關</button>
         <button id="btnRematch" class="ghost-btn active">再戰一場 (R)</button>
         <button id="btnWinTitle" class="ghost-btn">返回標題</button>
       </div>
@@ -642,6 +877,7 @@
               <button id="btnPauseGz" class="pause-btn is-active">哥吉拉</button>
               <button id="btnPauseKg" class="pause-btn">王者基多拉</button>
               <button id="btnPauseMl" class="pause-btn">摩斯拉幼蟲</button>
+              <button id="btnPauseLeo" class="pause-btn">摩斯拉 LEO</button>
             </div>
 
             <div id="pauseOppSec" class="pause-sec-lbl" style="margin-top:2px;">切換對手</div>
@@ -649,11 +885,20 @@
               <button id="btnOppGz" class="pause-btn">哥吉拉</button>
               <button id="btnOppKg" class="pause-btn">基多拉</button>
               <button id="btnOppMl" class="pause-btn">摩斯拉幼蟲</button>
+              <button id="btnOppLeo" class="pause-btn">摩斯拉 LEO</button>
+            </div>
+
+            <div class="pause-sec-lbl" style="margin-top:2px;">切換戰場地圖</div>
+            <div id="pauseMapRow" class="pause-btn-row">
+              <button id="btnMapGinza" class="pause-btn is-active">1949 銀座</button>
+              <button id="btnMapForest" class="pause-btn">晴空山林</button>
+              <button id="btnMapHimeji" class="pause-btn">姬路古都</button>
+              <button id="btnMapMetro" class="pause-btn">霓虹都會</button>
             </div>
 
             <div class="pause-sec-lbl" style="margin-top:2px;">切換遊戲模式</div>
             <div class="pause-btn-row">
-              <button id="btnPauseModeBattle" class="pause-btn">對戰</button>
+              <button id="btnPauseModeBattle" class="pause-btn">自由對戰</button>
               <button id="btnPauseModeTraining" class="pause-btn">訓練</button>
               <button id="btnPauseModeShowcase" class="pause-btn">展示</button>
             </div>
@@ -775,6 +1020,7 @@
           <button id="btnShowGz" class="ghost-btn active">哥吉拉 (-1.0)</button>
           <button id="btnShowKg" class="ghost-btn">王者基多拉</button>
           <button id="btnShowMl" class="ghost-btn">摩斯拉幼蟲</button>
+          <button id="btnShowLeo" class="ghost-btn">摩斯拉 LEO</button>
           <span class="dock-sep"></span>
           <button id="btnShowEnv" class="ghost-btn active">背景：純灰展示棚</button>
           <span class="dock-sep"></span>
@@ -804,13 +1050,15 @@
     </div>
   </div>
 
-  <script src="./title-asset.js?v=20261204-11"></script>
-  <script src="./title-screen.js?v=20261204-11"></script>
-  <script src="./godzilla-model.js?v=20261204-11"></script>
-  <script src="./ghidorah-model.js?v=20261204-11"></script>
-  <script src="./mothra-larva-model.js?v=20261204-11"></script>
-  <script src="./ginza-1949-env.js?v=20261204-11"></script>
-  <script src="./battle-arena.js?v=20261204-11"></script>
+  <script src="./title-asset.js?v=20261205-14"></script>
+  <script src="./title-screen.js?v=20261205-14"></script>
+  <script src="./godzilla-model.js?v=20261205-14"></script>
+  <script src="./ghidorah-model.js?v=20261205-14"></script>
+  <script src="./mothra-larva-model.js?v=20261205-14"></script>
+  <script src="./mothra-imago-model.js?v=20261205-14"></script>
+  <script src="./ginza-1949-env.js?v=20261205-14"></script>
+  <script src="./arena-maps.js?v=20261205-14"></script>
+  <script src="./battle-arena.js?v=20261205-14"></script>
   <script>
     (function () {
       const titleScreen = document.getElementById('titleScreen');
@@ -852,6 +1100,11 @@
       const cardKg = document.getElementById('cardKg');
       const winBanner = document.getElementById('winBanner');
       const winTitle = document.getElementById('winTitle');
+      const winSubInfo = document.getElementById('winSubInfo');
+      const btnArcadeNext = document.getElementById('btnArcadeNext');
+      const btnArcadeRetry = document.getElementById('btnArcadeRetry');
+      const btnRematch = document.getElementById('btnRematch');
+      const introStageMain = introStageTitle ? introStageTitle.querySelector('.intro-main') : null;
       const crosshairLayer = document.getElementById('crosshairLayer');
       const mouseLeadRing = document.getElementById('mouseLeadRing');
       const hitMarkerX = document.getElementById('hitMarkerX');
@@ -860,6 +1113,7 @@
       const btnShowGz = document.getElementById('btnShowGz');
       const btnShowKg = document.getElementById('btnShowKg');
       const btnShowMl = document.getElementById('btnShowMl');
+      const btnShowLeo = document.getElementById('btnShowLeo');
       const leftFighterName = document.getElementById('leftFighterName');
       const rightFighterName = document.getElementById('rightFighterName');
       const leftSubLabel = document.getElementById('leftSubLabel');
@@ -869,6 +1123,12 @@
       const btnPickOppGz = document.getElementById('btnPickOppGz');
       const btnPickOppKg = document.getElementById('btnPickOppKg');
       const btnPickOppMl = document.getElementById('btnPickOppMl');
+      const btnPickOppLeo = document.getElementById('btnPickOppLeo');
+      const pickMapRow = document.getElementById('pickMapRow');
+      const btnPickMapGinza = document.getElementById('btnPickMapGinza');
+      const btnPickMapForest = document.getElementById('btnPickMapForest');
+      const btnPickMapHimeji = document.getElementById('btnPickMapHimeji');
+      const btnPickMapMetro = document.getElementById('btnPickMapMetro');
       const btnShowEnv = document.getElementById('btnShowEnv');
       const btnCamHero = document.getElementById('btnCamHero');
       const btnCamHead = document.getElementById('btnCamHead');
@@ -894,11 +1154,34 @@
       const btnPauseGz = document.getElementById('btnPauseGz');
       const btnPauseKg = document.getElementById('btnPauseKg');
       const btnPauseMl = document.getElementById('btnPauseMl');
+      const btnPauseLeo = document.getElementById('btnPauseLeo');
       const pauseOppSec = document.getElementById('pauseOppSec');
       const pauseOppRow = document.getElementById('pauseOppRow');
       const btnOppGz = document.getElementById('btnOppGz');
       const btnOppKg = document.getElementById('btnOppKg');
       const btnOppMl = document.getElementById('btnOppMl');
+      const btnOppLeo = document.getElementById('btnOppLeo');
+      const pauseMapRow = document.getElementById('pauseMapRow');
+      const btnMapGinza = document.getElementById('btnMapGinza');
+      const btnMapForest = document.getElementById('btnMapForest');
+      const btnMapHimeji = document.getElementById('btnMapHimeji');
+      const btnMapMetro = document.getElementById('btnMapMetro');
+      const arcadeOverlay = document.getElementById('arcadeOverlay');
+      const arcadeSelectView = document.getElementById('arcadeSelectView');
+      const arcadeLadderView = document.getElementById('arcadeLadderView');
+      const arcadeChampionView = document.getElementById('arcadeChampionView');
+      const arcadeDetailImg = document.getElementById('arcadeDetailImg');
+      const arcadeDetailName = document.getElementById('arcadeDetailName');
+      const arcadeDetailTag = document.getElementById('arcadeDetailTag');
+      const arcadeDetailSkills = document.getElementById('arcadeDetailSkills');
+      const ladderTitle = document.getElementById('ladderTitle');
+      const ladderSub = document.getElementById('ladderSub');
+      const ladderCards = document.getElementById('ladderCards');
+      const ladderHpInfo = document.getElementById('ladderHpInfo');
+      const btnLadderFight = document.getElementById('btnLadderFight');
+      const champPortrait = document.getElementById('champPortrait');
+      const champSummary = document.getElementById('champSummary');
+      const champRecord = document.getElementById('champRecord');
       const btnPauseTrainAI = document.getElementById('btnPauseTrainAI');
       const btnPauseShowEnv = document.getElementById('btnPauseShowEnv');
       const btnPauseCrosshair = document.getElementById('btnPauseCrosshair');
@@ -912,11 +1195,70 @@
       const titleRenderer = window.G00TitleScreen.createTitleRenderer(titleCanvas, { logoScale: 0.86, logoOffsetY: 0.08 });
 
       let pendingMode = 'battle';
-      let pendingOpp = 'auto'; // 'auto' | 'godzilla' | 'ghidorah' | 'mothra'
+      let pendingOpp = 'auto'; // 'auto' | 'godzilla' | 'ghidorah' | 'mothra' | 'leo'
+      let pendingMap = 'ginza'; // 'ginza' | 'forest' | 'himeji' | 'metropolis'
+      let selectedArcadeRole = 'godzilla';
+      let arcadeChampionShown = false;
+      let pendingArcadeStageIdx = 0;
+      let pendingArcadeCarryHp = null;
       let touchPref = 'auto'; // 'auto' | 'on' | 'off'
       let portraitAutoPaused = false;
       let lastTouchIconRole = '';
-      const ROLE_NAME = { godzilla: '哥吉拉', ghidorah: '王者基多拉', mothra: '摩斯拉幼蟲' };
+      const ROLE_NAME = { godzilla: '哥吉拉', ghidorah: '王者基多拉', mothra: '摩斯拉幼蟲', leo: '摩斯拉 LEO' };
+      const KAIJU_PROFILES = {
+        godzilla: {
+          name: '哥吉拉 (1949 / -1.0)',
+          shortName: '哥吉拉',
+          hp: 1150,
+          tag: '重裝核能怪獸王 ｜ HP 1150 ｜ 霸體反制＆遠距熱線',
+          portrait: './portraits/godzilla.png',
+          skills: [
+            '<b>左鍵｜霸體啃咬</b>：近距離高傷撕咬附帶短暫霸體',
+            '<b>右鍵｜原子吐息</b>：超遠距 38m 藍白核能光束（F 切換紫紅過載收束）',
+            '<b>E｜霸體護胸衝鋒</b>：遠距突進撞飛＋大量倒地判定＋-85% 減傷＋免疫控場',
+            '<b>Q｜重型迴旋甩尾</b>：360° 擊飛範圍技，瓦解近身圍攻'
+          ]
+        },
+        ghidorah: {
+          name: '王者基多拉',
+          shortName: '王者基多拉',
+          hp: 1100,
+          tag: '宇宙三頭黃金龍 ｜ HP 1100 ｜ 空戰壓制＆無敵側閃',
+          portrait: './portraits/ghidorah.png',
+          skills: [
+            '<b>左鍵｜三頭蛇撲</b>：高機動力三首連咬突進',
+            '<b>右鍵｜三道引力射線</b>：36m 遠距三道金色閃電光束掃射',
+            '<b>E｜無敵高速側閃</b>：全程無敵瞬移閃避所有光線與重擊',
+            '<b>Q｜藍色引力場</b>：將敵人浮空牽引壓制並造成持續傷害'
+          ]
+        },
+        leo: {
+          name: '摩斯拉 LEO（綠の守護神）',
+          shortName: '摩斯拉 LEO',
+          hp: 550,
+          tag: '高機動空戰聖獸 ｜ HP 550 ｜ 鱗粉反彈＆必殺爆裂',
+          portrait: './portraits/leo.png',
+          skills: [
+            '<b>左鍵｜超越突擊</b>：高速翼斬突進（空中可連段）',
+            '<b>右鍵｜十字熱光線</b>：中近距 16.5m 單發三點七彩雷射射擊',
+            '<b>E｜反光鱗粉鏡壁</b>：周身翡翠鱗粉減傷 70% 並反彈敵方光線',
+            '<b>Q｜蜃樓幻影蛾群 / F｜閃耀強襲爆裂</b>：海量微蛾控場＆滿能大絕'
+          ]
+        },
+        mothra: {
+          name: '摩斯拉幼蟲',
+          shortName: '摩斯拉幼蟲',
+          hp: 550,
+          tag: '奇蹟逆襲挑釁者 ｜ HP 550 ｜ 白絲纏繞控場',
+          portrait: './portraits/mothra.png',
+          skills: [
+            '<b>左鍵｜猛力衝撞</b>：貼地高速衝撞打斷敵人節奏',
+            '<b>右鍵｜快速吐絲</b>：持續疊加受困值，滿 100% 將敵人白絲封鎖',
+            '<b>E｜白絲護甲</b>：全身包覆白絲提升 +30% 防禦',
+            '<b>Q｜蜘蛛網彈</b>：遠距命中降低敵人 50% 移速長達 5 秒'
+          ]
+        }
+      };
 
       // High-Detail Pure-White Solid Silhouette SVG Skill Emblems (Matched to Reference Style!)
       const SVG_ICONS = {
@@ -949,13 +1291,14 @@
         lastTouchIconRole = role;
         const isGz = (role === 'godzilla');
         const isMl = (role === 'mothra');
-        setBtnIcon(tbtnBite, isMl ? SVG_ICONS.mlRam : (isGz ? SVG_ICONS.gzBite : SVG_ICONS.kgBite));
-        setBtnIcon(tbtnBreath, isMl ? SVG_ICONS.mlSilk : (isGz ? SVG_ICONS.gzBreath : SVG_ICONS.kgBeam));
+        const isLeo = (role === 'leo');
+        setBtnIcon(tbtnBite, isMl ? SVG_ICONS.mlRam : (isLeo ? SVG_ICONS.kgEvade : (isGz ? SVG_ICONS.gzBite : SVG_ICONS.kgBite)));
+        setBtnIcon(tbtnBreath, isMl ? SVG_ICONS.mlSilk : (isLeo ? SVG_ICONS.gzBreath : (isGz ? SVG_ICONS.gzBreath : SVG_ICONS.kgBeam)));
         tbtnBreath.classList.toggle('role-kg', role === 'ghidorah');
-        setBtnIcon(tbtnSkillE, isMl ? SVG_ICONS.mlArmor : (isGz ? SVG_ICONS.gzGuard : SVG_ICONS.kgEvade));
-        setBtnIcon(tbtnSkillQ, isMl ? SVG_ICONS.mlWeb : (isGz ? SVG_ICONS.gzTail : SVG_ICONS.kgGrav));
-        setBtnIcon(tbtnJump, isMl ? SVG_ICONS.mlJump : (isGz ? SVG_ICONS.gzJump : SVG_ICONS.kgFlap));
-        // Mothra Larva has NO form transformation -> hide F button completely!
+        setBtnIcon(tbtnSkillE, isMl ? SVG_ICONS.mlArmor : (isLeo ? SVG_ICONS.gzGuard : (isGz ? SVG_ICONS.gzGuard : SVG_ICONS.kgEvade)));
+        setBtnIcon(tbtnSkillQ, isMl ? SVG_ICONS.mlWeb : (isLeo ? SVG_ICONS.kgGrav : (isGz ? SVG_ICONS.gzTail : SVG_ICONS.kgGrav)));
+        setBtnIcon(tbtnJump, isMl ? SVG_ICONS.mlJump : (isLeo ? SVG_ICONS.kgFlap : (isGz ? SVG_ICONS.gzJump : SVG_ICONS.kgFlap)));
+        // Mothra Larva has NO form/ultimate -> hide F button; Leo uses F for Shine Strike Buster Ultimate!
         tbtnForm.style.display = isMl ? 'none' : 'flex';
         if (!isMl) setBtnIcon(tbtnForm, isGz ? SVG_ICONS.gzForm : SVG_ICONS.kgForm);
       };
@@ -986,20 +1329,44 @@
           const opp = st.opponentRole;
           const isShowcase = st.gameMode === 'showcase';
           const isTraining = st.gameMode === 'training';
+          const isArcade = !!(st.arcade && st.arcade.active);
+          const curMap = st.mapId || 'ginza';
+          const mapMeta = (window.ArenaMaps && window.ArenaMaps.MAP_META && window.ArenaMaps.MAP_META[curMap]) || { shortName: '1949 銀座' };
+          [btnPauseGz, btnPauseKg, btnPauseMl, btnPauseLeo].forEach((b) => {
+            if (!b) return;
+            b.disabled = isArcade;
+            b.style.opacity = isArcade ? '0.4' : '1';
+          });
           btnPauseGz.classList.toggle('is-active', role === 'godzilla');
           btnPauseKg.classList.toggle('is-active', role === 'ghidorah');
           if (btnPauseMl) btnPauseMl.classList.toggle('is-active', role === 'mothra');
-          if (pauseOppSec) pauseOppSec.classList.toggle('hidden-el', isShowcase);
-          if (pauseOppRow) pauseOppRow.classList.toggle('hidden-el', isShowcase);
-          if (!isShowcase) {
+          if (btnPauseLeo) btnPauseLeo.classList.toggle('is-active', role === 'leo');
+          if (pauseOppSec) pauseOppSec.classList.toggle('hidden-el', isShowcase || isArcade);
+          if (pauseOppRow) pauseOppRow.classList.toggle('hidden-el', isShowcase || isArcade);
+          if (!isShowcase && !isArcade) {
             if (btnOppGz) { btnOppGz.classList.toggle('is-active', opp === 'godzilla'); btnOppGz.disabled = (role === 'godzilla'); btnOppGz.style.opacity = role === 'godzilla' ? '0.35' : '1'; }
             if (btnOppKg) { btnOppKg.classList.toggle('is-active', opp === 'ghidorah'); btnOppKg.disabled = (role === 'ghidorah'); btnOppKg.style.opacity = role === 'ghidorah' ? '0.35' : '1'; }
             if (btnOppMl) { btnOppMl.classList.toggle('is-active', opp === 'mothra'); btnOppMl.disabled = (role === 'mothra'); btnOppMl.style.opacity = role === 'mothra' ? '0.35' : '1'; }
+            if (btnOppLeo) { btnOppLeo.classList.toggle('is-active', opp === 'leo'); btnOppLeo.disabled = (role === 'leo'); btnOppLeo.style.opacity = role === 'leo' ? '0.35' : '1'; }
           }
-          const mName = isShowcase ? '展示模式' : (isTraining ? '訓練模式（不死）' : '對戰模式');
+          const mapBtns = [
+            [btnMapGinza, 'ginza'],
+            [btnMapForest, 'forest'],
+            [btnMapHimeji, 'himeji'],
+            [btnMapMetro, 'metropolis']
+          ];
+          mapBtns.forEach(([b, mid]) => {
+            if (!b) return;
+            b.classList.toggle('is-active', curMap === mid);
+            b.disabled = isArcade || isShowcase;
+            b.style.opacity = (isArcade || isShowcase) ? '0.4' : '1';
+          });
+          const mName = isArcade
+            ? `怪獸爭霸戰 第 ${st.arcade.stageIndex + 1}/4 關（${mapMeta.shortName}）`
+            : (isShowcase ? '展示模式' : (isTraining ? '訓練模式（不死）' : `自由對戰（${mapMeta.shortName}）`));
           pauseModeInfo.textContent = `${mName} ｜ 目前怪獸：${ROLE_NAME[role] || role}`;
-          pauseRoleHeading.textContent = isShowcase ? '切換展示怪獸' : '切換操控角色（自動重新開局）';
-          btnPauseRestart.textContent = isShowcase ? '重置展示姿勢' : '重新開局';
+          pauseRoleHeading.textContent = isArcade ? '爭霸戰進行中（鎖定角色與戰場）' : (isShowcase ? '切換展示怪獸' : '切換操控角色（自動重新開局）');
+          btnPauseRestart.textContent = isArcade ? '重戰本關（保留血量）' : (isShowcase ? '重置展示姿勢' : '重新開局');
 
           btnPauseCrosshair.classList.toggle('hidden-el', isShowcase);
           btnPauseCrosshair.textContent = st.showCrosshair
@@ -1070,11 +1437,13 @@
           const gz = st.fighters.godzilla;
           const kg = st.fighters.ghidorah;
           const ml = st.fighters.mothra;
+          const leo = st.fighters.leo;
           const role = st.playerRole;
           const oppRole = st.opponentRole;
           const isGz = role === 'godzilla';
           const isKg = role === 'ghidorah';
           const isMl = role === 'mothra';
+          const isLeo = role === 'leo';
           const isShowcase = st.gameMode === 'showcase';
           const isTraining = st.gameMode === 'training';
 
@@ -1087,6 +1456,7 @@
             btnShowGz.classList.toggle('active', isGz);
             btnShowKg.classList.toggle('active', isKg);
             if (btnShowMl) btnShowMl.classList.toggle('active', isMl);
+            if (btnShowLeo) btnShowLeo.classList.toggle('active', isLeo);
             btnShowEnv.textContent = isStudioEnv ? '背景：純灰展示棚' : '背景：1949 銀座';
             btnShowEnv.classList.toggle('active', isStudioEnv);
 
@@ -1097,22 +1467,24 @@
             btnCamSpecial.classList.toggle('active', pre === 'special');
             btnCamTail.classList.toggle('active', pre === 'tail');
 
-            btnCamHead.textContent = isMl ? '2 頭部特寫' : (isGz ? '2 頭部銳齒' : '2 三龍首特寫');
-            btnCamSide.textContent = isMl ? '3 側面圓節' : (isGz ? '3 背鰭輪廓' : '3 恐龍後腿');
-            btnCamSpecial.textContent = isMl ? '4 額凹藍眼' : (isGz ? '4 胸口炭火' : '4 巨翼展翅');
-            btnCamTail.textContent = isMl ? '5 尾棘特寫' : (isGz ? '5 巨尾特寫' : '5 雙尾特寫');
+            btnCamHead.textContent = isLeo ? '2 臉部毛絨特寫' : (isMl ? '2 頭部特寫' : (isGz ? '2 頭部銳齒' : '2 三龍首特寫'));
+            btnCamSide.textContent = isLeo ? '3 側面翅紋' : (isMl ? '3 側面圓節' : (isGz ? '3 背鰭輪廓' : '3 恐龍後腿'));
+            btnCamSpecial.textContent = isLeo ? '4 翅根羽絨' : (isMl ? '4 額凹藍眼' : (isGz ? '4 胸口炭火' : '4 巨翼展翅'));
+            btnCamTail.textContent = isLeo ? '5 背面V紋' : (isMl ? '5 尾棘特寫' : (isGz ? '5 巨尾特寫' : '5 雙尾特寫'));
 
-            btnShowSkillE.textContent = isMl ? 'E：白絲護甲 (+30%防)' : (isGz ? 'E：護胸短衝防禦' : 'E：高速側閃');
-            btnShowSkillQ.textContent = isMl ? 'Q：蜘蛛網彈 (-50%速)' : (isGz ? 'Q：重型迴旋甩尾' : 'Q：單首藍引力線');
-            btnShowBite.textContent = isMl ? '猛力衝撞' : (isGz ? '霸體前衝啃咬' : '三頭蛇撲撕咬');
-            btnShowBeam.textContent = isMl ? '快速吐絲' : (isGz ? '原子吐息' : '三道引力射線');
+            btnShowSkillE.textContent = isLeo ? 'E：反光鱗粉鏡壁' : (isMl ? 'E：白絲護甲 (+30%防)' : (isGz ? 'E：護胸短衝防禦' : 'E：高速側閃'));
+            btnShowSkillQ.textContent = isLeo ? 'Q：蜃樓幻影蛾群' : (isMl ? 'Q：蜘蛛網彈 (-50%速)' : (isGz ? 'Q：重型迴旋甩尾' : 'Q：單首藍引力線'));
+            btnShowBite.textContent = isLeo ? '超越突擊' : (isMl ? '猛力衝撞' : (isGz ? '霸體前衝啃咬' : '三頭蛇撲撕咬'));
+            btnShowBeam.textContent = isLeo ? '十字熱光線' : (isMl ? '快速吐絲' : (isGz ? '原子吐息' : '三道引力射線'));
             btnShowStance.style.display = isMl ? 'none' : '';
             if (!isMl) {
-              btnShowStance.textContent = isGz
-                ? (gz.anim.overheatMode ? 'F：切回普通防禦' : 'F：開啟過載紅光')
-                : (kg.anim.wingsSpread ? 'F：切為趴地收翼' : 'F：展開 9.2m 巨翼');
+              btnShowStance.textContent = isLeo
+                ? '★ F：閃耀強襲爆裂'
+                : (isGz
+                  ? (gz.anim.overheatMode ? 'F：切回普通防禦' : 'F：開啟過載收束紫光')
+                  : (kg.anim.wingsSpread ? 'F：切為趴地收翼' : 'F：展開 9.2m 巨翼'));
             }
-            btnShowJump.textContent = isMl ? '壓縮彈跳' : (isGz ? '巨獸躍起' : (kg.anim.wingsSpread ? '拍翼飛起滑翔' : '四足蓄力跳躍'));
+            btnShowJump.textContent = isLeo ? '拍翼拉升' : (isMl ? '壓縮彈跳' : (isGz ? '巨獸躍起' : (kg.anim.wingsSpread ? '拍翼飛起滑翔' : '四足蓄力跳躍')));
 
             btnShowWalk.classList.toggle('active', st.showcase.demoWalk);
             btnShowSlow.classList.toggle('active', st.showcase.slowMo);
@@ -1126,7 +1498,7 @@
             const mShowRot = document.getElementById('mShowRot');
             if (mShowRole) {
               const t = mShowRole.querySelector('.pill-txt');
-              if (t) t.textContent = isGz ? '換：基多拉' : (isKg ? '換：摩斯拉' : '換：哥吉拉');
+              if (t) t.textContent = isGz ? '換：基多拉' : (isKg ? '換：幼蟲' : (isMl ? '換：LEO' : '換：哥吉拉'));
             }
             if (mShowEnv) {
               const t = mShowEnv.querySelector('.pill-txt');
@@ -1138,13 +1510,15 @@
             setCooldownVisual(tbtnSkillE, 0);
             setCooldownVisual(tbtnSkillQ, 0);
             setCooldownVisual(tbtnBreath, 0);
-            if (!isMl) tbtnForm.classList.toggle('active-form', isGz ? !!gz.anim.overheatMode : !!kg.anim.wingsSpread);
+            if (!isMl) tbtnForm.classList.toggle('active-form', isLeo ? true : (isGz ? !!gz.anim.overheatMode : !!kg.anim.wingsSpread));
             return;
           }
 
-          // Dynamic Battle & Training Mode HUD (Left = Player, Right = Opponent!)
+          // Dynamic Battle & Training Mode HUD (Left = Player, Right = Opponent — including Alt-Color Mirror Match!)
           const formatFighterHUD = (rKey, isLeft) => {
             const ft = st.fighters[rKey];
+            if (!ft || !ft.anim) return;
+            const sp = (rKey === 'mirror') ? (ft.species || 'godzilla') : rKey;
             const a = ft.anim;
             const nameEl = isLeft ? leftFighterName : rightFighterName;
             const hpBarEl = isLeft ? hpGz : hpKg;
@@ -1154,22 +1528,28 @@
             const skillEl = isLeft ? skillInfoGz : skillInfoKg;
             const stateEl = isLeft ? gzStateTag : kgStateTag;
 
-            if (nameEl) nameEl.textContent = ROLE_NAME[rKey] || rKey;
-            hpBarEl.className = rKey === 'godzilla' ? 'hp-fill-gz' : (rKey === 'ghidorah' ? 'hp-fill-kg' : 'hp-fill-ml');
+            if (nameEl) nameEl.textContent = (rKey === 'mirror') ? (ft.name || '異色鏡像') : (ROLE_NAME[rKey] || rKey);
+            hpBarEl.className = sp === 'godzilla' ? 'hp-fill-gz' : (sp === 'ghidorah' ? 'hp-fill-kg' : (sp === 'leo' ? 'hp-fill-leo' : 'hp-fill-ml'));
             hpBarEl.style.width = ((ft.hp / ft.maxHp) * 100).toFixed(1) + '%';
             hpTxtEl.textContent = isTraining ? `${Math.ceil(ft.hp)} (不死)` : `${Math.ceil(ft.hp)} / ${ft.maxHp}`;
 
-            // Sub-meter: show 白絲受困值 % if Mothra is in the match & this fighter is facing Mothra (or has silk buildup)!
-            const showSilkMeter = (rKey !== 'mothra' && (role === 'mothra' || oppRole === 'mothra'));
+            // Sub-meter: show 白絲受困值 % if Mothra Larva is in the match & this fighter is facing Mothra Larva!
+            const oppSp = (oppRole === 'mirror' && st.fighters.mirror) ? st.fighters.mirror.species : oppRole;
+            const showSilkMeter = ((ft.silkTrapMeter || 0) > 0.5) || (sp !== 'mothra' && (role === 'mothra' || oppSp === 'mothra'));
             if (showSilkMeter) {
               if (subLblEl) subLblEl.textContent = `受困 ${Math.round(ft.silkTrapMeter || 0)}%`;
               subBarEl.className = 'silk-fill';
               subBarEl.style.width = Math.min(100, ft.silkTrapMeter || 0).toFixed(0) + '%';
-            } else if (rKey === 'ghidorah') {
+            } else if (sp === 'leo') {
+              const ultPct = Math.round((a.shineStrike.ultEnergy / a.shineStrike.maxUltEnergy) * 100);
+              if (subLblEl) subLblEl.textContent = ultPct >= 100 ? '★F必殺就緒!' : `必殺能量 ${ultPct}%`;
+              subBarEl.className = 'ult-fill-leo';
+              subBarEl.style.width = Math.min(100, ultPct).toFixed(0) + '%';
+            } else if (sp === 'ghidorah') {
               if (subLblEl) subLblEl.textContent = '展翅體力';
               subBarEl.className = 'flight-fill';
               subBarEl.style.width = ((a.flight.energy / a.flight.maxEnergy) * 100).toFixed(0) + '%';
-            } else if (rKey === 'mothra') {
+            } else if (sp === 'mothra') {
               if (subLblEl) subLblEl.textContent = a.silkArmor.buffTimer > 0 ? `護甲 ${a.silkArmor.buffTimer.toFixed(0)}s` : '護甲';
               subBarEl.className = 'silk-fill';
               subBarEl.style.width = ((a.silkArmor.buffTimer / a.silkArmor.buffDuration) * 100).toFixed(0) + '%';
@@ -1179,16 +1559,22 @@
               subBarEl.style.width = Math.min(100, ft.stagger).toFixed(0) + '%';
             }
 
-            if (rKey === 'godzilla') {
-              const eTxt = a.guard.active ? '架盾中' : (a.guard.cooldownLeft > 0.05 ? `${a.guard.cooldownLeft.toFixed(1)}s` : '就緒');
+            if (sp === 'godzilla') {
+              const eTxt = a.guard.active ? '霸體衝鋒' : (a.guard.cooldownLeft > 0.05 ? `${a.guard.cooldownLeft.toFixed(1)}s` : '就緒');
               const qTxt = a.tailWhip.active ? '甩尾中' : (a.tailWhip.cooldownLeft > 0.05 ? `${a.tailWhip.cooldownLeft.toFixed(1)}s` : '就緒');
               skillEl.textContent = `E架盾:${eTxt} · Q甩尾:${qTxt}`;
               skillEl.style.color = '#9ed9ff';
-            } else if (rKey === 'ghidorah') {
-              const eTxt = a.evade.active ? (a.isInvulnerable() ? '無敵閃避!' : '硬直破綻') : (a.evade.cooldownLeft > 0.05 ? `${a.evade.cooldownLeft.toFixed(1)}s` : '就緒');
+            } else if (sp === 'ghidorah') {
+              const eTxt = a.evade.active ? '無敵閃避!' : (a.evade.cooldownLeft > 0.05 ? `${a.evade.cooldownLeft.toFixed(1)}s` : '就緒');
               const qTxt = a.gravWave.active ? '引力場!' : (a.gravWave.cooldownLeft > 0.05 ? `${a.gravWave.cooldownLeft.toFixed(1)}s` : '就緒');
               skillEl.textContent = `E側閃:${eTxt} · Q引力:${qTxt}`;
               skillEl.style.color = '#ffe484';
+            } else if (sp === 'leo') {
+              const eTxt = a.mirror.active ? '鱗粉鏡壁!' : (a.mirror.cooldownLeft > 0.05 ? `${a.mirror.cooldownLeft.toFixed(1)}s` : '就緒');
+              const qTxt = a.mirage.cooldownLeft > 0.05 ? `${a.mirage.cooldownLeft.toFixed(1)}s` : '就緒';
+              const fTxt = a.shineStrike.ultEnergy >= 100 ? '★就緒' : `${Math.round(a.shineStrike.ultEnergy)}%`;
+              skillEl.textContent = `E鏡壁:${eTxt} · Q蜃樓:${qTxt} · F必殺:${fTxt}`;
+              skillEl.style.color = a.shineStrike.ultEnergy >= 100 ? '#ffe97a' : '#8ef5b8';
             } else {
               const eTxt = a.silkArmor.buffTimer > 0.05 ? `護甲${a.silkArmor.buffTimer.toFixed(1)}s` : (a.silkArmor.cooldownLeft > 0.05 ? `${a.silkArmor.cooldownLeft.toFixed(1)}s` : '就緒');
               const qTxt = a.webShot.cooldownLeft > 0.05 ? `${a.webShot.cooldownLeft.toFixed(1)}s` : '就緒';
@@ -1196,8 +1582,11 @@
               skillEl.style.color = '#cdeeff';
             }
 
-            // Priority Status Tag (Cocoon -> Web Slow -> Freeze -> Gravity Lift -> Down -> Skills -> Default)
-            if (ft.cocoon && ft.cocoon.active) {
+            // Priority Status Tag (Electric Shock -> Cocoon -> Freeze -> Gravity Lift -> Down -> Web Slow -> Skills -> Default)
+            if (ft.shock && ft.shock.active) {
+              stateEl.textContent = `⚡ 高壓電擊麻痺 (${ft.shock.timer.toFixed(1)}s)`;
+              stateEl.style.color = '#7ef6ff';
+            } else if (ft.cocoon && ft.cocoon.active) {
               stateEl.textContent = `🕸️ 白絲受困掙扎 (${ft.cocoon.timer.toFixed(1)}s)`;
               stateEl.style.color = '#ffffff';
             } else if (a.freeze && a.freeze.active) {
@@ -1212,16 +1601,34 @@
             } else if (ft.webSlow && ft.webSlow.timer > 0) {
               stateEl.textContent = `🕸️ 蛛網緩速 -50% (${ft.webSlow.timer.toFixed(1)}s)`;
               stateEl.style.color = '#e6f2ff';
-            } else if (rKey === 'godzilla') {
+            } else if (sp === 'godzilla') {
               const wade = a.waterDepth > 0.15 ? ` 🌊涉水-${Math.round(Math.min(1, a.waterDepth / 1.75) * 32)}%` : '';
-              stateEl.textContent = a.guard.active ? '🛡️ 雙手護胸衝鋒 (-70%傷)' : a.tailWhip.active ? '🌪️ 重型迴旋甩尾' : (a.hasSuperArmor && a.hasSuperArmor()) ? '🛡️ 霸體啃咬' : a.jump.airborne ? '躍起' : a.breath.state !== 'idle' ? '原子吐息' : ((a.overheatMode ? '🔥 過載灼傷' : '🛡️ 普通防禦') + wade);
+              const mud = ft.inMud ? ' 🟤泥地-20%' : '';
+              stateEl.textContent = a.guard.active ? '🛡️ 霸體護胸衝鋒 (-85%傷)' : a.tailWhip.active ? '🌪️ 重型迴旋甩尾' : (a.hasSuperArmor && a.hasSuperArmor()) ? '🛡️ 霸體啃咬' : a.jump.airborne ? '躍起' : a.breath.state !== 'idle' ? '原子吐息' : ((a.overheatMode ? '🔥 過載灼傷' : '🛡️ 普通防禦') + wade + mud);
               stateEl.style.color = a.overheatMode ? '#ff8b52' : '#9ed9ff';
-            } else if (rKey === 'ghidorah') {
+            } else if (sp === 'ghidorah') {
               const wade = (!a.flight.airborne && a.waterDepth > 0.15) ? ` 🌊涉水-${Math.round(Math.min(1, a.waterDepth / 1.70) * 52)}%` : '';
-              stateEl.textContent = a.evade.active ? (a.isInvulnerable() ? '⚡ 高速側閃' : '⚠️ 側閃破綻') : a.gravWave.active ? '🌀 藍色引力場!' : a.bite.active ? '三頭蛇撲' : a.beam.state !== 'idle' ? '引力射線' : ((a.flight.airborne ? (a.wingsSpread ? '🦅 展翅滑翔' : '🐾 四足彈躍') : (a.wingsSpread ? '🦅 展翅空戰' : '🐾 趴地獵殺')) + wade);
+              const mud = ft.inMud ? ' 🟤泥地-20%' : '';
+              stateEl.textContent = a.evade.active ? '⚡ 無敵高速側閃' : a.gravWave.active ? '🌀 藍色引力場!' : a.bite.active ? '三頭蛇撲' : a.beam.state !== 'idle' ? '引力射線' : ((a.flight.airborne ? (a.wingsSpread ? '🦅 展翅滑翔' : '🐾 四足彈躍') : (a.wingsSpread ? '🦅 展翅空戰' : '🐾 趴地獵殺')) + wade + mud);
               stateEl.style.color = a.wingsSpread ? '#ffe484' : '#7ef0b5';
+            } else if (sp === 'leo') {
+              const ultReady = a.shineStrike.ultEnergy >= 100;
+              const mud = ft.inMud ? ' 🟤泥地-20%' : '';
+              stateEl.textContent = a.shineStrike.active
+                ? '★ 閃耀強襲爆裂降臨!!'
+                : a.mirror.active
+                  ? '🛡️ 翡翠鱗粉護盾 (-70%傷+反彈)'
+                  : a.excelDash.active
+                    ? '⚡ 超越突擊 Mach 85!'
+                    : a.crossLaser.state !== 'idle'
+                      ? '💚 十字熱光線'
+                      : a.mirage.active
+                        ? '✨ 蜃樓幻影蛾群!'
+                        : ((ultReady ? '★ F 必殺能量已滿!' : `🦋 綠の守護神 · 體力 ${Math.round(a.flight.energy)}%`) + mud);
+              stateEl.style.color = a.shineStrike.active || ultReady ? '#ffe878' : '#8ef5b8';
             } else {
-              const armTxt = a.silkArmor.buffTimer > 0 ? `🛡️ 白絲護甲 +30%防 (${a.silkArmor.buffTimer.toFixed(1)}s)` : '🐛 蠕動待命（搞笑低戰力）';
+              const mud = ft.inMud ? ' 🟤泥地-20%' : '';
+              const armTxt = (a.silkArmor.buffTimer > 0 ? `🛡️ 白絲護甲 +30%防 (${a.silkArmor.buffTimer.toFixed(1)}s)` : '🐛 蠕動待命（搞笑低戰力）') + mud;
               stateEl.textContent = a.ram.active ? '💨 猛力衝撞!' : a.silk.state !== 'idle' ? '🕸️ 快速吐絲 (+20%受困)' : a.webShot.active ? '🕸️ 蜘蛛網彈 (-50%速)' : a.jump.state === 'coil' ? '🌀 壓縮蓄彈!' : a.jump.airborne ? '🚀 前上方彈跳!' : armTxt;
               stateEl.style.color = a.silkArmor.buffTimer > 0 ? '#ffffff' : '#bfe8ff';
             }
@@ -1232,10 +1639,16 @@
           cardGz.classList.add('active-role');
           cardKg.classList.remove('active-role');
 
-          // Battle Mode Cinema Intro Animation ("1949 銀座" fade in/out -> "FIGHT!" 1.0s impact!)
+          // Battle Mode Cinema Intro Animation (Dynamic Stage / Map Title -> "FIGHT!" 1.0s impact!)
+          const curMapMeta = (window.ArenaMaps && window.ArenaMaps.MAP_META && window.ArenaMaps.MAP_META[st.mapId]) || { shortName: '1949 銀座', name: '1949 銀座＆東京灣' };
           const bi = st.battleIntro;
           if (battleIntroOverlay && bi && bi.active && !st.paused) {
             battleIntroOverlay.classList.add('active');
+            if (introStageMain) {
+              introStageMain.textContent = (st.arcade && st.arcade.active)
+                ? `STAGE ${st.arcade.stageIndex + 1}/4 · ${curMapMeta.shortName}`
+                : curMapMeta.shortName;
+            }
             if (bi.phase === 'title') {
               introStageTitle.style.display = 'flex';
               introFightText.style.display = 'none';
@@ -1266,10 +1679,10 @@
           mouseLeadRing.style.transform = `translate(${st.aim.leadOffsetPx[0].toFixed(1)}px, ${st.aim.leadOffsetPx[1].toFixed(1)}px)`;
           hitMarkerX.style.opacity = st.aim.hitMarker.toFixed(2);
           if (st.aim.breathMode === 'firing') {
-            aimModeBadge.textContent = isMl ? '白絲噴射中' : (isGz ? '原子吐息・低速轉向' : '引力射線・低速轉向');
-            aimModeBadge.style.color = isMl ? '#ffffff' : '#ffd966';
+            aimModeBadge.textContent = isLeo ? '十字熱光線' : (isMl ? '白絲噴射中' : (isGz ? (gz.anim.overheatMode ? '過載收束紫光' : '原子吐息・電漿閃電') : '引力射線・低速轉向'));
+            aimModeBadge.style.color = isLeo ? '#8ef5b8' : (isMl ? '#ffffff' : '#ffd966');
           } else if (st.aim.breathMode === 'charging') {
-            aimModeBadge.textContent = isMl ? '吐絲蓄力' : '蓄能中・轉向減速';
+            aimModeBadge.textContent = isLeo ? '十字光線蓄能' : (isMl ? '吐絲蓄力' : '蓄能中・轉向減速');
             aimModeBadge.style.color = '#9be6ff';
           } else if (st.aim.lockedOnEnemy) {
             aimModeBadge.textContent = '鎖定目標';
@@ -1280,12 +1693,51 @@
           }
 
           if (st.winner) {
-            winBanner.style.display = 'block';
-            winTitle.textContent = st.winner === 'godzilla'
-              ? '哥吉拉 稱霸銀座'
-              : (st.winner === 'ghidorah' ? '王者基多拉 君臨東京灣' : '摩斯拉幼蟲 奇蹟逆襲稱霸銀座！');
+            const isArcade = !!(st.arcade && st.arcade.active);
+            if (isArcade) {
+              if (st.winner === st.playerRole) {
+                if (st.arcade.cleared) {
+                  winBanner.style.display = 'none';
+                  if (!arcadeChampionShown) {
+                    arcadeChampionShown = true;
+                    if (document.pointerLockElement === canvas && document.exitPointerLock) {
+                      try { document.exitPointerLock(); } catch (_) {}
+                    }
+                    openArcadeChampion();
+                  }
+                } else {
+                  const pf = st.fighters[st.playerRole];
+                  const curHp = Math.ceil(pf.hp);
+                  const nextHp = Math.min(pf.maxHp, Math.round(pf.hp + pf.maxHp * 0.50));
+                  const healAmt = Math.max(0, nextHp - curHp);
+                  winBanner.style.display = 'block';
+                  winTitle.textContent = `STAGE ${st.arcade.stageIndex + 1} CLEAR!`;
+                  if (winSubInfo) winSubInfo.textContent = `剩餘 HP ${curHp} → 下關回復 +${healAmt}（進入第 ${st.arcade.stageIndex + 2} 關 HP：${nextHp} / ${pf.maxHp}）`;
+                  if (btnArcadeNext) btnArcadeNext.classList.remove('hidden-el');
+                  if (btnArcadeRetry) btnArcadeRetry.classList.add('hidden-el');
+                  if (btnRematch) btnRematch.classList.add('hidden-el');
+                }
+              } else {
+                const oppName = (st.fighters[st.winner] && st.fighters[st.winner].name) || (ROLE_NAME[st.winner] || '對手');
+                winBanner.style.display = 'block';
+                winTitle.textContent = `第 ${st.arcade.stageIndex + 1} 關敗北 — ${oppName} 獲勝`;
+                if (winSubInfo) winSubInfo.textContent = `可使用本關進場血量（${Math.ceil(st.arcade.stageEntryHp)} HP）續關再戰`;
+                if (btnArcadeNext) btnArcadeNext.classList.add('hidden-el');
+                if (btnArcadeRetry) btnArcadeRetry.classList.remove('hidden-el');
+                if (btnRematch) btnRematch.classList.add('hidden-el');
+              }
+            } else {
+              const winName = (st.fighters[st.winner] && st.fighters[st.winner].name) || (ROLE_NAME[st.winner] || st.winner);
+              winBanner.style.display = 'block';
+              winTitle.textContent = `${winName} 稱霸 ${curMapMeta.shortName}！`;
+              if (winSubInfo) winSubInfo.textContent = '';
+              if (btnArcadeNext) btnArcadeNext.classList.add('hidden-el');
+              if (btnArcadeRetry) btnArcadeRetry.classList.add('hidden-el');
+              if (btnRematch) btnRematch.classList.remove('hidden-el');
+            }
           } else {
             winBanner.style.display = 'none';
+            arcadeChampionShown = false;
           }
 
           // Update Mobile Semi-Transparent SVG Skill Icons & Cooldowns
@@ -1295,13 +1747,16 @@
             syncTouchIcons(role);
             tbtnLock.classList.toggle('lock-active', !!st.softLockOn);
             const myAnim = st.fighters[role].anim;
-            const eCd = isMl ? (myAnim.silkArmor ? myAnim.silkArmor.cooldownLeft : 0) : (isGz ? (myAnim.guard ? myAnim.guard.cooldownLeft : 0) : (myAnim.evade ? myAnim.evade.cooldownLeft : 0));
-            const qCd = isMl ? (myAnim.webShot ? myAnim.webShot.cooldownLeft : 0) : (isGz ? (myAnim.tailWhip ? myAnim.tailWhip.cooldownLeft : 0) : (myAnim.gravWave ? myAnim.gravWave.cooldownLeft : 0));
-            const bCd = isMl ? (myAnim.silk ? myAnim.silk.cooldownLeft : 0) : (isGz ? (myAnim.breath ? myAnim.breath.cooldownLeft : 0) : (myAnim.beam ? myAnim.beam.cooldownLeft : 0));
+            const eCd = isLeo ? (myAnim.mirror ? myAnim.mirror.cooldownLeft : 0) : (isMl ? (myAnim.silkArmor ? myAnim.silkArmor.cooldownLeft : 0) : (isGz ? (myAnim.guard ? myAnim.guard.cooldownLeft : 0) : (myAnim.evade ? myAnim.evade.cooldownLeft : 0)));
+            const qCd = isLeo ? (myAnim.mirage ? myAnim.mirage.cooldownLeft : 0) : (isMl ? (myAnim.webShot ? myAnim.webShot.cooldownLeft : 0) : (isGz ? (myAnim.tailWhip ? myAnim.tailWhip.cooldownLeft : 0) : (myAnim.gravWave ? myAnim.gravWave.cooldownLeft : 0)));
+            const bCd = isLeo ? (myAnim.crossLaser ? myAnim.crossLaser.cooldownLeft : 0) : (isMl ? (myAnim.silk ? myAnim.silk.cooldownLeft : 0) : (isGz ? (myAnim.breath ? myAnim.breath.cooldownLeft : 0) : (myAnim.beam ? myAnim.beam.cooldownLeft : 0)));
             setCooldownVisual(tbtnSkillE, eCd);
             setCooldownVisual(tbtnSkillQ, qCd);
             setCooldownVisual(tbtnBreath, bCd);
-            if (!isMl) tbtnForm.classList.toggle('active-form', isGz ? !!myAnim.overheatMode : !!myAnim.wingsSpread);
+            if (!isMl) {
+              const formActive = isLeo ? (myAnim.shineStrike && myAnim.shineStrike.ultEnergy >= 100) : (isGz ? !!myAnim.overheatMode : !!myAnim.wingsSpread);
+              tbtnForm.classList.toggle('active-form', formActive);
+            }
           }
         }
       });
@@ -1354,6 +1809,23 @@
         if (btnPickOppGz) btnPickOppGz.classList.toggle('active', pendingOpp === 'godzilla');
         if (btnPickOppKg) btnPickOppKg.classList.toggle('active', pendingOpp === 'ghidorah');
         if (btnPickOppMl) btnPickOppMl.classList.toggle('active', pendingOpp === 'mothra');
+        if (btnPickOppLeo) btnPickOppLeo.classList.toggle('active', pendingOpp === 'leo');
+      };
+      const syncPickMapBtns = () => {
+        if (btnPickMapGinza) btnPickMapGinza.classList.toggle('active', pendingMap === 'ginza');
+        if (btnPickMapForest) btnPickMapForest.classList.toggle('active', pendingMap === 'forest');
+        if (btnPickMapHimeji) btnPickMapHimeji.classList.toggle('active', pendingMap === 'himeji');
+        if (btnPickMapMetro) btnPickMapMetro.classList.toggle('active', pendingMap === 'metropolis');
+      };
+
+      const requestBattlePointerLock = () => {
+        if (arena.state.isTouchDevice || arena.state.gameMode === 'showcase' || arena.state.gameMode === 'title') return;
+        if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+          try {
+            const p = canvas.requestPointerLock();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          } catch (_) {}
+        }
       };
 
       const openCharPicker = (mode) => {
@@ -1363,10 +1835,12 @@
         } else if (mode === 'showcase') {
           pickHeading.textContent = '展示模式 — 選擇要檢視細節與動作的怪獸';
         } else {
-          pickHeading.textContent = '對戰模式 — 選擇出擊怪獸';
+          pickHeading.textContent = '自由對戰 — 選擇出擊怪獸與戰場';
         }
         if (pickOppRow) pickOppRow.classList.toggle('hidden-el', mode === 'showcase');
+        if (pickMapRow) pickMapRow.classList.toggle('hidden-el', mode === 'showcase');
         syncPickOppBtns();
+        syncPickMapBtns();
         menuMain.classList.add('hidden-el');
         menuCharPick.classList.remove('hidden-el');
       };
@@ -1374,10 +1848,150 @@
       const startSelected = (role) => {
         arena.audio.unlock();
         if (arena.state.isTouchDevice) tryLockMobileLandscape();
+        if (pendingMode !== 'showcase') {
+          arena.setMap(pendingMap, false);
+        }
         const oppArg = (pendingOpp !== 'auto' && pendingOpp !== role) ? pendingOpp : 'auto';
         arena.enterMode(pendingMode, role, oppArg);
         syncScreens(arena.state.gameMode);
+        requestBattlePointerLock();
       };
+
+      // ==================== Fighting-Game Arcade Championship UI ====================
+      const selectArcadeRoster = (role) => {
+        selectedArcadeRole = KAIJU_PROFILES[role] ? role : 'godzilla';
+        const p = KAIJU_PROFILES[selectedArcadeRole];
+        document.querySelectorAll('#arcadeSelectView .roster-card').forEach((card) => {
+          card.classList.toggle('selected', card.dataset.role === selectedArcadeRole);
+        });
+        if (arcadeDetailImg) arcadeDetailImg.src = p.portrait;
+        if (arcadeDetailName) arcadeDetailName.textContent = p.name;
+        if (arcadeDetailTag) arcadeDetailTag.textContent = p.tag;
+        if (arcadeDetailSkills) arcadeDetailSkills.innerHTML = p.skills.map((s) => `<div>• ${s}</div>`).join('');
+      };
+
+      const showArcadeView = (which) => {
+        if (!arcadeOverlay) return;
+        arcadeOverlay.classList.toggle('open', which !== 'none');
+        if (arcadeSelectView) arcadeSelectView.classList.toggle('hidden-el', which !== 'select');
+        if (arcadeLadderView) arcadeLadderView.classList.toggle('hidden-el', which !== 'ladder');
+        if (arcadeChampionView) arcadeChampionView.classList.toggle('hidden-el', which !== 'champion');
+      };
+
+      const openArcadeSelect = () => {
+        arena.audio.unlock();
+        selectArcadeRoster(selectedArcadeRole);
+        showArcadeView('select');
+      };
+
+      const openArcadeLadder = (stageIdx, carryHp, healDelta) => {
+        const arc = arena.state.arcade;
+        if (!arc || !arc.active) return;
+        pendingArcadeStageIdx = stageIdx;
+        pendingArcadeCarryHp = (typeof carryHp === 'number') ? carryHp : null;
+        const pProf = KAIJU_PROFILES[arc.playerRole] || KAIJU_PROFILES.godzilla;
+        if (ladderTitle) ladderTitle.textContent = `★ 怪獸爭霸戰 — ${pProf.shortName} 4 連戰階梯`;
+        if (ladderSub) {
+          ladderSub.textContent = stageIdx === 0
+            ? '已隨機排定 4 位對手（含異色鏡像）與 4 座戰場！每勝一場僅回復 +50% 最大血量。'
+            : `已連勝 ${stageIdx} 場！準備迎接第 ${stageIdx + 1} 戰！`;
+        }
+        if (ladderCards) {
+          ladderCards.innerHTML = arc.stages.map((stg, i) => {
+            const cls = i < stageIdx ? 'done' : (i === stageIdx ? 'current' : '');
+            const oppProf = KAIJU_PROFILES[stg.oppSpecies] || KAIJU_PROFILES.godzilla;
+            const statusTxt = i < stageIdx ? '✓ CLEAR' : (i === stageIdx ? '▶ NEXT' : `STAGE ${stg.stageNum}`);
+            const mirrorBadge = stg.isMirror ? '<span class="mirror-tag">異色鏡像</span>' : '';
+            const imgCls = stg.isMirror ? 'alt-portrait' : '';
+            return `<div class="stage-card ${cls}">
+              <div class="stage-badge">${statusTxt}${mirrorBadge}</div>
+              <img class="${imgCls}" src="${oppProf.portrait}" alt="${stg.oppName}" />
+              <div class="stage-opp">${stg.oppName}</div>
+              <div class="stage-map">${stg.mapShortName}</div>
+            </div>`;
+          }).join('');
+        }
+        const pf = arena.state.fighters[arc.playerRole];
+        const maxHp = pf ? pf.maxHp : pProf.hp;
+        const nextHp = (pendingArcadeCarryHp !== null) ? pendingArcadeCarryHp : maxHp;
+        if (ladderHpInfo) {
+          ladderHpInfo.textContent = stageIdx === 0
+            ? `出擊血量：${maxHp} / ${maxHp} HP（滿血出戰）`
+            : `戰後回復 +${Math.max(0, healDelta || 0)} HP → 本關出擊血量：${nextHp} / ${maxHp} HP`;
+        }
+        if (btnLadderFight) {
+          btnLadderFight.textContent = `進入第 ${stageIdx + 1} 戰！ ▶`;
+        }
+        showArcadeView('ladder');
+      };
+
+      const openArcadeChampion = () => {
+        const arc = arena.state.arcade;
+        if (!arc || !arc.active) return;
+        const pProf = KAIJU_PROFILES[arc.playerRole] || KAIJU_PROFILES.godzilla;
+        const pf = arena.state.fighters[arc.playerRole];
+        const sec = Math.max(1, Math.round(arc.elapsedSec || ((performance.now() - arc.startTimeMs) / 1000)));
+        const mm = Math.floor(sec / 60);
+        const ss = String(sec % 60).padStart(2, '0');
+        if (champPortrait) champPortrait.src = pProf.portrait;
+        if (champSummary) champSummary.textContent = `${pProf.name} 制霸 4 大戰場！總通關時間 ${mm}:${ss} ｜ 剩餘血量 ${pf ? Math.ceil(pf.hp) : pProf.hp} / ${pf ? pf.maxHp : pProf.hp}`;
+        if (champRecord) {
+          champRecord.innerHTML = arc.stages.map((stg) =>
+            `STAGE ${stg.stageNum}：擊敗 <b>${stg.oppName}</b>（${stg.mapName}）`
+          ).join('<br/>');
+        }
+        showArcadeView('champion');
+      };
+
+      selectArcadeRoster('godzilla');
+      document.querySelectorAll('#arcadeSelectView .roster-card').forEach((card) => {
+        card.onclick = () => selectArcadeRoster(card.dataset.role);
+      });
+      const btnMenuArcade = document.getElementById('btnMenuArcade');
+      if (btnMenuArcade) btnMenuArcade.onclick = () => openArcadeSelect();
+      const btnArcadeCancel = document.getElementById('btnArcadeCancel');
+      if (btnArcadeCancel) btnArcadeCancel.onclick = () => showArcadeView('none');
+      const btnArcadeStart = document.getElementById('btnArcadeStart');
+      if (btnArcadeStart) {
+        btnArcadeStart.onclick = () => {
+          arena.audio.unlock();
+          arena.startArcade(selectedArcadeRole);
+          openArcadeLadder(0, null, 0);
+        };
+      }
+      const btnLadderQuit = document.getElementById('btnLadderQuit');
+      if (btnLadderQuit) {
+        btnLadderQuit.onclick = () => {
+          showArcadeView('none');
+          goTitle();
+        };
+      }
+      if (btnLadderFight) {
+        btnLadderFight.onclick = () => {
+          arena.audio.unlock();
+          if (arena.state.isTouchDevice) tryLockMobileLandscape();
+          showArcadeView('none');
+          winBanner.style.display = 'none';
+          arena.launchArcadeStage(pendingArcadeStageIdx, pendingArcadeCarryHp === null ? undefined : pendingArcadeCarryHp);
+          syncScreens(arena.state.gameMode);
+          requestBattlePointerLock();
+        };
+      }
+      const btnChampAgain = document.getElementById('btnChampAgain');
+      if (btnChampAgain) {
+        btnChampAgain.onclick = () => {
+          arena.returnToTitle();
+          syncScreens('title');
+          openArcadeSelect();
+        };
+      }
+      const btnChampTitle = document.getElementById('btnChampTitle');
+      if (btnChampTitle) {
+        btnChampTitle.onclick = () => {
+          showArcadeView('none');
+          goTitle();
+        };
+      }
 
       document.getElementById('btnMenuBattle').onclick = () => openCharPicker('battle');
       document.getElementById('btnMenuTraining').onclick = () => openCharPicker('training');
@@ -1386,16 +2000,25 @@
       document.getElementById('btnPickKg').onclick = () => startSelected('ghidorah');
       const btnPickMl = document.getElementById('btnPickMl');
       if (btnPickMl) btnPickMl.onclick = () => startSelected('mothra');
+      const btnPickLeo = document.getElementById('btnPickLeo');
+      if (btnPickLeo) btnPickLeo.onclick = () => startSelected('leo');
       if (btnPickOppAuto) btnPickOppAuto.onclick = () => { pendingOpp = 'auto'; syncPickOppBtns(); };
       if (btnPickOppGz) btnPickOppGz.onclick = () => { pendingOpp = 'godzilla'; syncPickOppBtns(); };
       if (btnPickOppKg) btnPickOppKg.onclick = () => { pendingOpp = 'ghidorah'; syncPickOppBtns(); };
       if (btnPickOppMl) btnPickOppMl.onclick = () => { pendingOpp = 'mothra'; syncPickOppBtns(); };
+      if (btnPickOppLeo) btnPickOppLeo.onclick = () => { pendingOpp = 'leo'; syncPickOppBtns(); };
+      if (btnPickMapGinza) btnPickMapGinza.onclick = () => { pendingMap = 'ginza'; syncPickMapBtns(); };
+      if (btnPickMapForest) btnPickMapForest.onclick = () => { pendingMap = 'forest'; syncPickMapBtns(); };
+      if (btnPickMapHimeji) btnPickMapHimeji.onclick = () => { pendingMap = 'himeji'; syncPickMapBtns(); };
+      if (btnPickMapMetro) btnPickMapMetro.onclick = () => { pendingMap = 'metropolis'; syncPickMapBtns(); };
       document.getElementById('btnPickBack').onclick = () => {
         menuCharPick.classList.add('hidden-el');
         menuMain.classList.remove('hidden-el');
       };
 
       const goTitle = () => {
+        showArcadeView('none');
+        winBanner.style.display = 'none';
         arena.returnToTitle();
         menuCharPick.classList.add('hidden-el');
         menuMain.classList.remove('hidden-el');
@@ -1408,13 +2031,27 @@
       };
 
       document.getElementById('btnOpenPause').onclick = () => arena.setPaused(!arena.state.paused);
-      document.getElementById('btnPauseResume').onclick = () => { arena.setPaused(false); canvas.focus(); };
-      btnPauseGz.onclick = () => { arena.setPlayerRole('godzilla'); arena.setPaused(false); canvas.focus(); };
-      btnPauseKg.onclick = () => { arena.setPlayerRole('ghidorah'); arena.setPaused(false); canvas.focus(); };
-      if (btnPauseMl) btnPauseMl.onclick = () => { arena.setPlayerRole('mothra'); arena.setPaused(false); canvas.focus(); };
-      if (btnOppGz) btnOppGz.onclick = () => { arena.setOpponentRole('godzilla'); arena.setPaused(false); canvas.focus(); };
-      if (btnOppKg) btnOppKg.onclick = () => { arena.setOpponentRole('ghidorah'); arena.setPaused(false); canvas.focus(); };
-      if (btnOppMl) btnOppMl.onclick = () => { arena.setOpponentRole('mothra'); arena.setPaused(false); canvas.focus(); };
+      document.getElementById('btnPauseResume').onclick = () => { arena.setPaused(false); canvas.focus(); requestBattlePointerLock(); };
+      btnPauseGz.onclick = () => { if (arena.state.arcade && arena.state.arcade.active) return; arena.setPlayerRole('godzilla'); arena.setPaused(false); canvas.focus(); requestBattlePointerLock(); };
+      btnPauseKg.onclick = () => { if (arena.state.arcade && arena.state.arcade.active) return; arena.setPlayerRole('ghidorah'); arena.setPaused(false); canvas.focus(); requestBattlePointerLock(); };
+      if (btnPauseMl) btnPauseMl.onclick = () => { if (arena.state.arcade && arena.state.arcade.active) return; arena.setPlayerRole('mothra'); arena.setPaused(false); canvas.focus(); requestBattlePointerLock(); };
+      if (btnPauseLeo) btnPauseLeo.onclick = () => { if (arena.state.arcade && arena.state.arcade.active) return; arena.setPlayerRole('leo'); arena.setPaused(false); canvas.focus(); requestBattlePointerLock(); };
+      if (btnOppGz) btnOppGz.onclick = () => { if (arena.state.arcade && arena.state.arcade.active) return; arena.setOpponentRole('godzilla'); arena.setPaused(false); canvas.focus(); requestBattlePointerLock(); };
+      if (btnOppKg) btnOppKg.onclick = () => { if (arena.state.arcade && arena.state.arcade.active) return; arena.setOpponentRole('ghidorah'); arena.setPaused(false); canvas.focus(); requestBattlePointerLock(); };
+      if (btnOppMl) btnOppMl.onclick = () => { if (arena.state.arcade && arena.state.arcade.active) return; arena.setOpponentRole('mothra'); arena.setPaused(false); canvas.focus(); requestBattlePointerLock(); };
+      if (btnOppLeo) btnOppLeo.onclick = () => { if (arena.state.arcade && arena.state.arcade.active) return; arena.setOpponentRole('leo'); arena.setPaused(false); canvas.focus(); requestBattlePointerLock(); };
+      const switchPauseMap = (mapId) => {
+        if ((arena.state.arcade && arena.state.arcade.active) || arena.state.gameMode === 'showcase') return;
+        pendingMap = mapId;
+        arena.setMap(mapId, true);
+        arena.setPaused(false);
+        canvas.focus();
+        requestBattlePointerLock();
+      };
+      if (btnMapGinza) btnMapGinza.onclick = () => switchPauseMap('ginza');
+      if (btnMapForest) btnMapForest.onclick = () => switchPauseMap('forest');
+      if (btnMapHimeji) btnMapHimeji.onclick = () => switchPauseMap('himeji');
+      if (btnMapMetro) btnMapMetro.onclick = () => switchPauseMap('metropolis');
       btnPauseTrainAI.onclick = () => {
         arena.setAIEnabled(!arena.state.aiEnabled);
         syncPauseOverlay(arena.state.paused, arena.state);
@@ -1561,13 +2198,40 @@
       tbtnBreath.addEventListener('click', (e) => {
         if (e.detail === 0 || !('ontouchstart' in window)) { arena.audio.unlock(); arena.triggerPlayerBreath(); }
       });
-      btnPauseRestart.onclick = () => { arena.resetMatch(); arena.setPaused(false); canvas.focus(); };
+      btnPauseRestart.onclick = () => {
+        if (arena.state.arcade && arena.state.arcade.active) arena.retryArcadeStage();
+        else arena.resetMatch();
+        arena.setPaused(false);
+        canvas.focus();
+      };
       btnPauseModeBattle.onclick = () => switchGameMode('battle');
       btnPauseModeTraining.onclick = () => switchGameMode('training');
       btnPauseModeShowcase.onclick = () => switchGameMode('showcase');
       document.getElementById('btnPauseToTitle').onclick = goTitle;
       document.getElementById('btnWinTitle').onclick = goTitle;
-      document.getElementById('btnRematch').onclick = () => { arena.resetMatch(); canvas.focus(); };
+      if (btnRematch) btnRematch.onclick = () => { arena.resetMatch(); canvas.focus(); requestBattlePointerLock(); };
+      if (btnArcadeNext) {
+        btnArcadeNext.onclick = () => {
+          const arc = arena.state.arcade;
+          if (!arc || !arc.active) return;
+          const nextIdx = arc.stageIndex + 1;
+          if (nextIdx >= arc.stages.length) return;
+          const pf = arena.state.fighters[arc.playerRole];
+          const curHp = Math.ceil(pf.hp);
+          const nextHp = Math.min(pf.maxHp, Math.round(pf.hp + pf.maxHp * 0.50));
+          const healDelta = Math.max(0, nextHp - curHp);
+          winBanner.style.display = 'none';
+          openArcadeLadder(nextIdx, nextHp, healDelta);
+        };
+      }
+      if (btnArcadeRetry) {
+        btnArcadeRetry.onclick = () => {
+          winBanner.style.display = 'none';
+          arena.retryArcadeStage();
+          canvas.focus();
+          requestBattlePointerLock();
+        };
+      }
       const btnMute = document.getElementById('btnMute');
       const btnTitleMute = document.getElementById('btnTitleMute');
       const syncMuteButtons = () => {
@@ -1614,6 +2278,7 @@
       btnShowGz.onclick = () => { arena.setPlayerRole('godzilla'); canvas.focus(); };
       btnShowKg.onclick = () => { arena.setPlayerRole('ghidorah'); canvas.focus(); };
       if (btnShowMl) btnShowMl.onclick = () => { arena.setPlayerRole('mothra'); canvas.focus(); };
+      if (btnShowLeo) btnShowLeo.onclick = () => { arena.setPlayerRole('leo'); canvas.focus(); };
       btnShowEnv.onclick = () => { arena.toggleShowcaseEnv(); canvas.focus(); };
       btnCamHero.onclick = () => { arena.setShowcasePreset('hero'); canvas.focus(); };
       btnCamHead.onclick = () => { arena.setShowcasePreset('head'); canvas.focus(); };
@@ -1640,7 +2305,7 @@
       const mShowRot = document.getElementById('mShowRot');
       if (mShowRole) bindTouchTap(mShowRole, () => {
         const cur = arena.state.playerRole;
-        arena.setPlayerRole(cur === 'godzilla' ? 'ghidorah' : (cur === 'ghidorah' ? 'mothra' : 'godzilla'));
+        arena.setPlayerRole(cur === 'godzilla' ? 'ghidorah' : (cur === 'ghidorah' ? 'mothra' : (cur === 'mothra' ? 'leo' : 'godzilla')));
       });
       if (mShowEnv) bindTouchTap(mShowEnv, () => arena.toggleShowcaseEnv());
       if (mShowRoar) bindTouchTap(mShowRoar, () => arena.triggerPlayerRoar());

@@ -388,7 +388,7 @@
       }
     }
     playRoar(role) {
-      if (role === 'mothra') {
+      if (role === 'mothra' || role === 'leo') {
         this.playMothraRoar();
         return;
       }
@@ -558,15 +558,16 @@
       }
     }
     playWingFlap() {
-      // wing_flap.mp3 is 3.27s raw vs 0.86s flap cycle -> speed up 1.38x + trim to 0.92s on exclusive channel so rapid flapping stays 100% synced!
-      if (this.playClip('wing_flap', 0.76, 1.36 + Math.random() * 0.10, {
+      // Lowered volume & throttled so colossal dragon flaps sound cinematic rather than noisy!
+      if (this.playClip('wing_flap', 0.40, 1.36 + Math.random() * 0.10, {
         channel: 'kg_flap',
-        maxDur: 0.92,
-        fadeOut: 0.18
+        maxDur: 0.85,
+        fadeOut: 0.18,
+        minInterval: 0.24
       })) return;
       if (!this.ensure()) return;
       const ctx = this.ctx, now = ctx.currentTime;
-      const bLen = Math.floor(ctx.sampleRate * 0.36);
+      const bLen = Math.floor(ctx.sampleRate * 0.34);
       const buf = ctx.createBuffer(1, bLen, ctx.sampleRate);
       const ch = buf.getChannelData(0);
       for (let i = 0; i < bLen; i++) {
@@ -576,13 +577,43 @@
       const ns = ctx.createBufferSource(); ns.buffer = buf;
       const lp = ctx.createBiquadFilter();
       lp.type = 'bandpass';
-      lp.frequency.setValueAtTime(240, now);
-      lp.frequency.exponentialRampToValueAtTime(95, now + 0.34);
+      lp.frequency.setValueAtTime(220, now);
+      lp.frequency.exponentialRampToValueAtTime(90, now + 0.32);
       lp.Q.setValueAtTime(1.1, now);
       const g = ctx.createGain();
-      g.gain.setValueAtTime(0.36, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+      g.gain.setValueAtTime(0.18, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
       ns.connect(lp); lp.connect(g); g.connect(this.sfxOut || ctx.destination);
+      ns.start(now);
+    }
+    playMothraWingFlap() {
+      // Soft, airy silky moth-wing whoosh (gentle low volume so 5 rapid flaps feel light & pleasant!)
+      if (!this.ensure()) return;
+      const nowMs = performance.now();
+      if (this._lastMothFlapMs && nowMs - this._lastMothFlapMs < 150) return;
+      this._lastMothFlapMs = nowMs;
+      const ctx = this.ctx, now = ctx.currentTime;
+      if (!this._mothFlapBuf) {
+        const bLen = Math.floor(ctx.sampleRate * 0.24);
+        const buf = ctx.createBuffer(1, bLen, ctx.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < bLen; i++) {
+          const u = i / bLen;
+          ch[i] = (Math.random() * 2 - 1) * Math.pow(Math.sin(u * Math.PI), 1.5);
+        }
+        this._mothFlapBuf = buf;
+      }
+      const ns = ctx.createBufferSource(); ns.buffer = this._mothFlapBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.setValueAtTime(1.4, now);
+      bp.frequency.setValueAtTime(520 + Math.random() * 80, now);
+      bp.frequency.exponentialRampToValueAtTime(240, now + 0.22);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.15, now + 0.045);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+      ns.connect(bp); bp.connect(g); g.connect(this.sfxOut || ctx.destination);
       ns.start(now);
     }
     playBiteSnap(heavy = false) {
@@ -782,6 +813,25 @@
       o1.connect(g); g.connect(this.sfxOut || ctx.destination);
       lfo.start(now); o1.start(now); lfo.stop(now + 1.8); o1.stop(now + 1.8);
     }
+    playCrossLaser() {
+      if (!this.ensure()) return;
+      const ctx = this.ctx, now = ctx.currentTime;
+      const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain();
+      o1.type = 'triangle'; o2.type = 'sine';
+      o1.frequency.setValueAtTime(1480, now);
+      o1.frequency.exponentialRampToValueAtTime(620, now + 0.30);
+      o2.frequency.setValueAtTime(2220, now);
+      o2.frequency.exponentialRampToValueAtTime(980, now + 0.26);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.24, now + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+      o1.connect(g); o2.connect(g); g.connect(this.sfxOut || ctx.destination);
+      o1.start(now); o2.start(now);
+      o1.stop(now + 0.36); o2.stop(now + 0.36);
+    }
+    playExplosion(scale = 0.8) {
+      this.playOilExplosion((scale || 0.8) >= 0.72);
+    }
     playOilExplosion(large = true) {
       // explosion.mp3 is 8.41s raw -> trim to 2.85s (2.1s small) with smooth fadeOut & throttle so chain blasts don't stall mobile audio!
       if (this.playClip('explosion', large ? 0.96 : 0.78, large ? 1.12 : 1.24, {
@@ -846,6 +896,25 @@
       osc.connect(og); og.connect(this.sfxOut || ctx.destination);
       osc.start(now); osc.stop(now + 0.42);
     }
+    playElectricShock() {
+      if (!this.ensure()) return;
+      const ctx = this.ctx, now = ctx.currentTime;
+      // High-voltage 60Hz transformer hum + crackling sharp arc discharges!
+      const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain();
+      o1.type = 'sawtooth'; o2.type = 'square';
+      o1.frequency.setValueAtTime(120, now);
+      o1.frequency.linearRampToValueAtTime(60, now + 0.65);
+      o2.frequency.setValueAtTime(980, now);
+      o2.frequency.exponentialRampToValueAtTime(240, now + 0.22);
+      o2.frequency.setValueAtTime(1420, now + 0.24);
+      o2.frequency.exponentialRampToValueAtTime(320, now + 0.58);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.28, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.68);
+      o1.connect(g); o2.connect(g); g.connect(this.sfxOut || ctx.destination);
+      o1.start(now); o2.start(now);
+      o1.stop(now + 0.70); o2.stop(now + 0.70);
+    }
   }
 
   // ======================== GLSL ES 3.00 Shaders ========================
@@ -867,6 +936,7 @@
   uniform vec3 uCamPos;
   uniform float uTime;
   uniform int uStudioMode;
+  uniform int uMapTheme;
   out vec4 outColor;
 
   float hash21(vec2 p) {
@@ -907,6 +977,88 @@
       col = mix(col, zenithGrey, smoothstep(0.24, 0.85, max(0.0, h)));
       float vig = clamp(dot(vNDC, vNDC) * 0.14, 0.0, 0.20);
       col *= (1.0 - vig);
+      col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+      outColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+      return;
+    }
+
+    if (uMapTheme == 1 || uMapTheme == 2) {
+      // Physical Rayleigh + Mie Atmospheric Daylight Scattering & Volumetric 3D-Lit Cumulus Clouds!
+      vec3 sunD = normalize(vec3(-0.52, 0.52, 0.68));
+      float cosT = max(dot(dir, sunD), 0.0);
+      float elev = max(0.0, dir.y);
+      // Kasten-Young optical air-mass approximation for true cobalt zenith -> azure mid -> luminous horizon!
+      float airMass = 1.0 / (elev + 0.15 * pow(elev * 90.0 + 3.885, -1.253));
+      vec3 betaR = vec3(0.055, 0.132, 0.315);
+      vec3 trans = exp(-betaR * airMass * 1.12);
+      // Rayleigh phase (3/16pi)*(1+cos^2) + bright atmospheric sky inscatter
+      float rayPhase = 0.75 * (1.0 + cosT * cosT);
+      vec3 skyCol = (vec3(1.0) - trans) * vec3(0.56, 0.82, 1.18) * (0.68 + 0.32 * rayPhase);
+      // Warm sunlit horizon haze band (aerosol scattering near 0° elevation)
+      float horBand = exp(-elev * 7.5);
+      vec3 horWarm = uMapTheme == 1 ? vec3(0.90, 0.94, 0.96) : vec3(0.95, 0.93, 0.90);
+      skyCol = mix(skyCol, horWarm, horBand * 0.62);
+
+      // Henyey-Greenstein Mie forward-scattering solar aureole + crisp solar disc!
+      float g = 0.78;
+      float mie = (1.0 - g * g) / pow(max(0.02, 1.0 + g * g - 2.0 * g * cosT), 1.5);
+      skyCol += vec3(1.15, 0.96, 0.74) * mie * 0.042;
+      skyCol += vec3(3.2, 2.8, 2.1) * smoothstep(0.9985, 0.9996, cosT);
+
+      // Multi-Layer Volumetric-Lit Cumulus Clouds with Directional Sun Shadow Marching!
+      if (dir.y > 0.015) {
+        vec2 wind = vec2(uTime * 0.008, -uTime * 0.004);
+        vec2 cp = dir.xz / (dir.y + 0.16) * 0.34 + wind;
+        // Billowing cumulus density (domain-warped FBM for puffy cauliflower cloud silhouettes)
+        float w1 = fbmCloud(cp * 0.75 + vec2(3.1, -1.7));
+        float baseC = fbmCloud(cp + vec2(w1 * 0.38, -w1 * 0.28));
+        #ifdef MOBILE_GPU
+        float dens = smoothstep(0.46, 0.76, baseC);
+        #else
+        float detailC = fbmCloud(cp * 2.4 - wind * 1.6);
+        float dens = smoothstep(0.46, 0.76, baseC * 0.78 + detailC * 0.22);
+        #endif
+
+        if (dens > 0.005) {
+          // Beer-Lambert shadow march toward sunD for realistic bright tops & blue-grey shadowed bottoms!
+          vec2 sunStep = sunD.xz / max(0.25, sunD.y) * 0.045;
+          float occ = 0.0;
+          #ifdef MOBILE_GPU
+          occ = smoothstep(0.44, 0.78, fbmCloud(cp + sunStep * 2.2)) * 1.25;
+          #else
+          occ += smoothstep(0.44, 0.78, fbmCloud(cp + sunStep * 1.0)) * 0.55;
+          occ += smoothstep(0.44, 0.78, fbmCloud(cp + sunStep * 2.2)) * 0.50;
+          occ += smoothstep(0.44, 0.78, fbmCloud(cp + sunStep * 3.8)) * 0.45;
+          #endif
+          float sunLit = exp(-occ * 1.35);
+          float silverLining = pow(cosT, 6.0) * (1.0 - dens * 0.65) * 0.85;
+          vec3 cloudShadow = mix(vec3(0.36, 0.46, 0.60), vec3(0.52, 0.60, 0.70), elev);
+          vec3 cloudBright = vec3(1.16, 1.12, 1.04) + vec3(0.45, 0.40, 0.30) * silverLining;
+          vec3 cloudCol = mix(cloudShadow, cloudBright, clamp(sunLit * 0.88 + 0.14, 0.0, 1.0));
+          // Fade clouds smoothly into Rayleigh atmospheric horizon perspective
+          float horizonFade = smoothstep(0.015, 0.22, dir.y);
+          skyCol = mix(skyCol, cloudCol, dens * horizonFade * 0.90);
+        }
+      }
+      skyCol = (skyCol * (2.51 * skyCol + 0.03)) / (skyCol * (2.43 * skyCol + 0.59) + 0.14);
+      outColor = vec4(pow(clamp(skyCol, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+      return;
+    } else if (uMapTheme == 3) {
+      // Map 4: Nighttime Neon Metropolis Sky (深夜暗黑夜空、點點星光與低空霓虹都市光暈!)
+      vec3 hor = vec3(0.055, 0.036, 0.095);
+      vec3 mid = vec3(0.016, 0.020, 0.044);
+      vec3 zen = vec3(0.006, 0.008, 0.020);
+      vec3 col = mix(hor, mid, smoothstep(0.0, 0.28, max(0.0, h)));
+      col = mix(col, zen, smoothstep(0.22, 0.85, max(0.0, h)));
+      vec2 cp = dir.xz / (max(0.10, dir.y) + 0.18) * 0.42 + vec2(uTime * 0.005, 0.0);
+      float cld = fbmCloud(cp);
+      // Faint dark night clouds underlit slightly by city neon
+      col = mix(col, vec3(0.08, 0.055, 0.13), smoothstep(0.48, 0.80, cld) * smoothstep(0.01, 0.22, h) * 0.42);
+      // Crisp twinkling night stars high overhead
+      vec2 starUV = floor(dir.xz / max(0.18, dir.y) * 95.0);
+      float starH = hash21(starUV);
+      float star = step(0.994, starH) * smoothstep(0.16, 0.42, h) * (0.65 + 0.35 * sin(uTime * 3.0 + starH * 50.0));
+      col += vec3(0.75, 0.86, 1.0) * star * 0.85;
       col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
       outColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
       return;
@@ -1015,6 +1167,7 @@
   uniform float uFreezeLevel;
   uniform float uGuardGlow;
   uniform int uStudioMode;
+  uniform int uAltSkin;
   uniform vec3 uMuzzlePos;
   uniform vec3 uChestPos;
   out vec4 outColor;
@@ -1195,6 +1348,13 @@
     float md = length(uMuzzlePos - vWorldPos);
     color += (albedo * 1.4 + 0.06) * vec3(0.15, 0.72, 1.45) * ((uMouthGlow * 1.2 + uBeamPower * 2.3) / (0.6 + md * md * 0.65));
     color += emissive + vec3(0.95, 0.58, 0.20) * uHitFlash * 0.28;
+    if (uAltSkin == 1) {
+      // Alternate Skin: Burning Crimson-Obsidian & Violet-Core Godzilla (紅蓮異色哥吉拉!)
+      float luma = dot(color, vec3(0.299, 0.587, 0.114));
+      vec3 crim = vec3(luma * 1.18 + 0.04, luma * 0.62, luma * 0.74);
+      float vein = smoothstep(0.62, 0.92, sin(vWorldPos.y * 5.2 + vWorldPos.x * 3.8) * cos(vWorldPos.z * 4.2));
+      color = mix(color * vec3(1.12, 0.72, 0.80), crim, 0.55) + vec3(0.55, 0.12, 0.22) * vein * 0.42;
+    }
 
     // Unified Dark War-Smoke Fog (disabled in Clean Studio Showcase Mode!)
     if (uStudioMode == 0) {
@@ -1276,6 +1436,7 @@
   uniform float uEvadeGlow;
   uniform float uBlueGravGlow;
   uniform int uStudioMode;
+  uniform int uAltSkin;
   uniform vec3 uMuzzle0;
   uniform vec3 uMuzzle1;
   uniform vec3 uMuzzle2;
@@ -1468,6 +1629,11 @@
       }
     }
     color += emissive + vec3(0.25, 0.70, 1.3) * uHitFlash * 0.26;
+    if (uAltSkin == 1) {
+      // Alternate Skin: Silver-Obsidian Cosmic Ghidorah (黑銀異色王者基多拉!)
+      float luma = dot(color, vec3(0.32, 0.56, 0.12));
+      color = mix(vec3(luma * 0.88, luma * 0.92, luma * 1.14), vec3(luma * 1.08, luma * 0.82, luma * 1.24), 0.35);
+    }
 
     // Unified Dark War-Smoke Fog (disabled in Clean Studio Showcase Mode!)
     if (uStudioMode == 0) {
@@ -1537,6 +1703,7 @@
   uniform float uHitFlash;
   uniform float uFreezeLevel;
   uniform int uStudioMode;
+  uniform int uAltSkin;
   out vec4 outColor;
 
   float hash31(vec3 p) {
@@ -1691,6 +1858,10 @@
       col = mix(col, iceCol, uFreezeLevel * 0.65) + vec3(0.14, 0.35, 0.52) * fres * uFreezeLevel;
     }
     col = mix(col, vec3(1.35, 1.28, 1.22), clamp(uHitFlash * 0.42, 0.0, 0.55));
+    if (uAltSkin == 1) {
+      // Alternate Skin: Deep Crimson-Copper / Royal-Violet-Gold Variant (異色摩斯拉!)
+      col = vec3(col.r * 1.12 + col.g * 0.22, col.g * 0.58 + col.b * 0.20, col.b * 1.18 + col.g * 0.36);
+    }
     if (uStudioMode == 0) {
       float dCam = length(uCamPos - vWorldPos);
       float fog = clamp(1.0 - exp(-dCam * 0.0085), 0.0, 0.55);
@@ -1698,6 +1869,375 @@
     }
     col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
     outColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+  }`;
+
+
+  // 3c. Mothra Leo (摩斯拉 LEO / 綠の守護神) 16-Bone Skinned Volumetric Shell-Fur + UV Wing Shader
+  const LEO_VS = `#version 300 es
+  precision highp float;
+  precision highp int;
+  layout(location = 0) in vec3 aPosition;
+  layout(location = 1) in vec3 aNormal;
+  layout(location = 2) in vec3 aMatData;
+  layout(location = 3) in vec2 aUV;
+  layout(location = 4) in vec4 aFurData;
+  layout(location = 5) in vec4 aJoints;
+  layout(location = 6) in vec4 aWeights;
+  uniform mat4 uViewProj;
+  uniform mat4 uBones[16];
+  uniform int uShadowPass;
+  uniform float uShadowY;
+  uniform vec3 uSunDir;
+  uniform float uShellH;
+  uniform float uFurLenScale;
+  uniform float uTime;
+  out vec3 vWorldPos;
+  out vec3 vWorldNormal;
+  out vec3 vRestPos;
+  out vec3 vMatData;
+  out vec2 vUV;
+  out vec3 vCombRest;
+  out float vFurLen;
+  out mat3 vSkinRot;
+  void main() {
+    int j0 = int(aJoints.x + 0.5), j1 = int(aJoints.y + 0.5);
+    mat4 sm = uBones[j0] * aWeights.x + uBones[j1] * aWeights.y;
+    vec3 rPos = aPosition;
+    vec3 rNrm = normalize(aNormal);
+    float fLen = aFurData.x * uFurLenScale;
+    vec3 combR = normalize(aFurData.yzw + vec3(1e-5));
+    if (uShadowPass == 0 && uShellH > 0.001 && fLen > 0.0005) {
+      vec3 extrudeDir = normalize(mix(rNrm, combR, 0.36 * uShellH * uShellH));
+      float wind = sin(uTime * 5.2 + rPos.z * 9.0 + rPos.x * 6.0) * 0.004 * uShellH * uShellH;
+      rPos += extrudeDir * (fLen * uShellH) + vec3(0.0, wind, -abs(wind) * 0.5);
+    }
+    vec4 wp = sm * vec4(rPos, 1.0);
+    if (uShadowPass == 1) {
+      float t = max(0.0, wp.y - uShadowY) / max(0.28, uSunDir.y);
+      vec3 sp = wp.xyz - uSunDir * t;
+      sp.y = uShadowY;
+      gl_Position = uViewProj * vec4(sp, 1.0);
+      vWorldPos = sp; vWorldNormal = vec3(0.0, 1.0, 0.0); vRestPos = aPosition; vMatData = aMatData;
+      vUV = aUV; vCombRest = combR; vFurLen = 0.0; vSkinRot = mat3(1.0);
+      return;
+    }
+    vSkinRot = mat3(sm);
+    vWorldPos = wp.xyz;
+    vWorldNormal = normalize(vSkinRot * rNrm);
+    vRestPos = aPosition;
+    vMatData = aMatData;
+    vUV = aUV;
+    vCombRest = combR;
+    vFurLen = fLen;
+    gl_Position = uViewProj * wp;
+  }`;
+
+  const LEO_FS = `#version 300 es
+  precision highp float;
+  precision highp int;
+  in vec3 vWorldPos;
+  in vec3 vWorldNormal;
+  in vec3 vRestPos;
+  in vec3 vMatData;
+  in vec2 vUV;
+  in vec3 vCombRest;
+  in float vFurLen;
+  in mat3 vSkinRot;
+  uniform int uShadowPass;
+  uniform vec3 uCamPos;
+  uniform vec3 uSunDir;
+  uniform float uTime;
+  uniform float uShellH;
+  uniform float uScalePower;
+  uniform float uMirrorGlow;
+  uniform float uHitFlash;
+  uniform float uFreezeLevel;
+  uniform int uStudioMode;
+  uniform int uAltSkin;
+  out vec4 outColor;
+
+  float hash31(vec3 p) { p = fract(p * 0.3183099 + 0.13); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float noise3(vec3 p) {
+    vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    float n000 = hash31(i), n100 = hash31(i + vec3(1,0,0)), n010 = hash31(i + vec3(0,1,0)), n110 = hash31(i + vec3(1,1,0));
+    float n001 = hash31(i + vec3(0,0,1)), n101 = hash31(i + vec3(1,0,1)), n011 = hash31(i + vec3(0,1,1)), n111 = hash31(i + vec3(1,1,1));
+    return mix(mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y), mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y), f.z);
+  }
+  float noise2(vec2 p) {
+    vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash21(i), hash21(i + vec2(1,0)), f.x), mix(hash21(i + vec2(0,1)), hash21(i + vec2(1,1)), f.x), f.y);
+  }
+  float fbm2(vec2 p) {
+    float v = 0.0, a = 0.5;
+    for (int i = 0; i < 3; i++) { v += a * noise2(p); p = p * 2.06 + vec2(3.7, 1.9); a *= 0.5; }
+    return v;
+  }
+  float evalFurStrand(vec3 restPos, vec3 combDir) {
+    vec3 c = normalize(combDir + vec3(1e-5));
+    float along = dot(restPos, c);
+    vec3 perp = restPos - c * along;
+  #ifdef MOBILE_GPU
+    return clamp(noise3(perp * 52.0 + c * along * 20.0) * 0.72 + noise3(perp * 18.0 + c * along * 8.0) * 0.42 - 0.06, 0.0, 1.0);
+  #else
+    float fineH  = noise3(perp * 66.0 + c * along * 24.0);
+    float microH = noise3((perp * 66.0 + c * along * 24.0) * 2.15 + vec3(4.1, 2.7, 8.3));
+    float clumpH = noise3(perp * 22.0 + c * along * 9.0);
+    return clamp((fineH * 0.50 + microH * 0.30 + clumpH * 0.34) * 1.16 - 0.10, 0.0, 1.0);
+  #endif
+  }
+  float sdSeg(vec2 p, vec2 a, vec2 b) {
+    vec2 pa = p - a, ba = b - a;
+    return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0));
+  }
+  vec3 paintForewing(vec2 uv, float isDorsal) {
+    float u = uv.x, v = uv.y;
+    vec2 warp = vec2(fbm2(uv * vec2(7.0, 9.0) + 1.3), fbm2(uv * vec2(8.0, 7.0) + 5.7)) - 0.5;
+    vec2 wuv = uv + warp * vec2(0.085, 0.095);
+    vec3 limeGreen = vec3(0.14, 0.46, 0.012), brightLime = vec3(0.26, 0.64, 0.024);
+    vec3 fieryOrange = vec3(0.76, 0.14, 0.008), deepOrange = vec3(0.52, 0.06, 0.004);
+    vec3 jetBlack = vec3(0.004, 0.005, 0.004), crimsonRed = vec3(0.54, 0.014, 0.010);
+    vec3 pureWhite = vec3(0.92, 0.91, 0.86), goldenCore = vec3(0.96, 0.60, 0.012);
+    float lv = fbm2(uv * 15.0);
+    vec3 baseCol = mix(limeGreen, brightLime, lv * 0.65 + (1.0 - v) * 0.25);
+    float orangeZone = smoothstep(0.14, 0.26, wuv.x) * (1.0 - smoothstep(0.62, 0.76, wuv.x)) * (1.0 - smoothstep(0.24, 0.43, wuv.y));
+    baseCol = mix(baseCol, mix(deepOrange, fieryOrange, lv), orangeZone);
+    float stripeCoord = wuv.x * 13.0 - wuv.y * 5.0 + warp.x * 2.2;
+    float jag = fbm2(uv * vec2(18.0, 26.0) + vec2(2.1, 4.7));
+    float blackBlotch = smoothstep(0.47, 0.59, (sin(stripeCoord * 3.14159) * 0.5 + 0.5) * 0.60 + jag * 0.56);
+    float outerMargin = smoothstep(0.84, 0.94, v + warp.y * 0.07);
+    float apexMask = smoothstep(0.64, 0.76, u - v * 0.24 + warp.x * 0.04);
+    float leadBlack = (1.0 - smoothstep(0.02, 0.08, v)) * smoothstep(0.20, 0.34, u);
+    float blackMask = max(max(blackBlotch * smoothstep(0.14, 0.25, u), outerMargin), max(apexMask, leadBlack));
+    float limeRim = smoothstep(0.955, 0.992, v) * (1.0 - smoothstep(0.75, 0.88, u));
+    vec3 col = mix(baseCol, jetBlack, blackMask * (1.0 - limeRim * 0.80));
+    vec2 ep = vec2((u - 0.825) / 0.132, (v - 0.29) / 0.235);
+    ep.y /= mix(1.08, 0.68, clamp(ep.x * 0.5 + 0.5, 0.0, 1.0));
+    float ed = length(ep);
+    col = mix(col, crimsonRed, 1.0 - smoothstep(0.88, 0.98, ed));
+    col = mix(col, pureWhite, 1.0 - smoothstep(0.56, 0.63, ed));
+    vec2 gp = (ep - vec2(0.05, -0.02)) * vec2(1.42, 1.38);
+    col = mix(col, goldenCore, 1.0 - smoothstep(0.44, 0.53, length(gp)));
+    float rootBlue = (1.0 - smoothstep(0.12, 0.28, u)) * (1.0 - smoothstep(0.65, 0.95, v));
+    col = mix(col, vec3(0.14, 0.48, 0.72), rootBlue * 0.50);
+    return col * mix(0.96, 1.05, isDorsal);
+  }
+  vec3 paintHindwing(vec2 uv, float isDorsal) {
+    float u = uv.x, v = uv.y;
+    vec3 limeBase = vec3(0.17, 0.50, 0.015), brightLime = vec3(0.30, 0.68, 0.028);
+    vec3 vermilion = vec3(0.68, 0.075, 0.008), flameOrange = vec3(0.86, 0.19, 0.012);
+    vec2 warp = vec2(fbm2(uv * 11.0 + 2.3), fbm2(uv * 12.0 + 7.1)) - 0.5;
+    vec2 p = uv + warp * 0.042;
+    float grad = fbm2(uv * 15.0);
+    vec3 col = mix(limeBase, brightLime, grad * 0.55 + u * 0.35);
+    float d = 1.0;
+    d = min(d, sdSeg(p, vec2(0.28, 0.19), vec2(0.84, 0.21)));
+    d = min(d, sdSeg(p, vec2(0.84, 0.21), vec2(0.82, 0.43)));
+    d = min(d, sdSeg(p, vec2(0.82, 0.43), vec2(0.45, 0.43)));
+    d = min(d, sdSeg(p, vec2(0.45, 0.43), vec2(0.55, 0.31)));
+    d = min(d, sdSeg(p, vec2(0.30, 0.56), vec2(0.86, 0.58)));
+    d = min(d, sdSeg(p, vec2(0.86, 0.58), vec2(0.84, 0.80)));
+    d = min(d, sdSeg(p, vec2(0.84, 0.80), vec2(0.47, 0.78)));
+    d = min(d, sdSeg(p, vec2(0.47, 0.78), vec2(0.57, 0.67)));
+    float scrollMask = 1.0 - smoothstep(0.044, 0.060, d);
+    float scrollCore = 1.0 - smoothstep(0.012, 0.040, d);
+    col = mix(col, mix(vermilion, flameOrange, scrollCore * 0.60 + grad * 0.35), scrollMask * smoothstep(0.18, 0.28, u) * (1.0 - smoothstep(0.90, 0.96, u)));
+    col = mix(col, vec3(0.14, 0.46, 0.68), (1.0 - smoothstep(0.05, 0.25, u)) * 0.42);
+    return col * mix(0.96, 1.05, isDorsal);
+  }
+
+  void main() {
+    if (uShadowPass == 1) {
+      outColor = vec4(0.03, 0.03, 0.04, uStudioMode == 1 ? 0.32 : 0.48);
+      return;
+    }
+    float matId = vMatData.x, p1 = vMatData.y, ao = vMatData.z;
+    float strand = evalFurStrand(vRestPos, vCombRest);
+    if (uShellH > 0.001) {
+      if (vFurLen < 0.001) discard;
+      if (strand < mix(0.10, 0.94, pow(uShellH, 0.86))) discard;
+    }
+    vec3 geomN = normalize(gl_FrontFacing ? vWorldNormal : -vWorldNormal);
+    vec3 N = geomN;
+    vec3 V = normalize(uCamPos - vWorldPos);
+    float ndv = clamp(dot(N, V), 0.0, 1.0);
+    bool isFurryMat = ((matId < 2.5) || (matId > 4.5 && matId < 6.5)) && (vFurLen > 0.002);
+
+    vec3 albedo = vec3(0.82, 0.80, 0.72);
+    float specPower = 18.0, specScale = 0.08, fuzzStrength = 0.42;
+    vec3 fuzzTint = vec3(0.96, 0.94, 0.88);
+    vec3 emissive = vec3(0.0);
+
+    if (matId < 0.5) {
+      if (vFurLen < 0.002) {
+        albedo = vec3(0.88, 0.86, 0.78); specPower = 44.0; specScale = 0.34; fuzzStrength = 0.0;
+      } else {
+        albedo = mix(vec3(0.46, 0.44, 0.36), vec3(0.92, 0.90, 0.82), smoothstep(0.0, 0.95, 0.38 + 0.62 * uShellH));
+        fuzzStrength = 0.72; specScale = 0.04;
+      }
+    } else if (matId < 1.5) {
+      if (vFurLen < 0.002 && p1 > 0.5) {
+        float rib = sin(vRestPos.y * 165.0) * 0.5 + 0.5;
+        albedo = mix(vec3(0.005, 0.006, 0.007), vec3(0.032, 0.034, 0.038), rib * 0.65);
+        specPower = 110.0; specScale = 1.25; fuzzStrength = 0.0;
+      } else {
+        albedo = mix(vec3(0.006, 0.007, 0.009), vec3(0.024, 0.026, 0.032), smoothstep(0.20, 1.0, uShellH * 0.72));
+        fuzzStrength = 0.14; fuzzTint = vec3(0.14, 0.16, 0.20); specScale = 0.04;
+      }
+    } else if (matId < 2.5) {
+      float tAb = vUV.x, upness = p1 * 2.0 - 1.0, ax = abs(vRestPos.x);
+      float chev = tAb * 3.85 - ax * 2.30 - (1.0 - smoothstep(-0.2, 0.85, upness)) * 0.32;
+      float isLight = smoothstep(-0.15, 0.20, sin(chev * 6.28318));
+      isLight *= (1.0 - (1.0 - smoothstep(-0.36, 0.04, upness))) * (1.0 - smoothstep(0.85, 0.96, tAb));
+      vec3 iceBlue = mix(vec3(0.76, 0.84, 0.86), vec3(0.42, 0.68, 0.80), (sin(chev * 3.14159) * 0.5 + 0.5) * 0.72);
+      albedo = mix(vec3(0.007, 0.009, 0.012), iceBlue, isLight) * mix(0.68, 1.08, uShellH * 0.65 + 0.35);
+      fuzzStrength = mix(0.14, 0.68, isLight); fuzzTint = mix(vec3(0.14, 0.17, 0.22), vec3(0.76, 0.90, 0.98), isLight);
+    } else if (matId < 3.5) {
+      vec2 cellUV = vUV * vec2(54.0, 28.0);
+      cellUV.x += mod(floor(cellUV.y), 2.0) * 0.5;
+      float cellDot = 1.0 - smoothstep(0.22, 0.44, length(fract(cellUV) - 0.5));
+      float dome = smoothstep(0.12, 0.88, ndv);
+      albedo = mix(vec3(0.002, 0.008, 0.003), mix(vec3(0.006, 0.048, 0.012), vec3(0.075, 0.34, 0.11), cellDot * (0.45 + 0.55 * dome)), smoothstep(0.08, 0.38, ndv));
+      emissive = vec3(0.012, 0.085, 0.025) * cellDot * smoothstep(0.22, 0.90, ndv);
+      specPower = 240.0; specScale = 2.25; fuzzStrength = 0.0;
+    } else if (matId < 4.5) {
+      albedo = mix(vec3(0.42, 0.11, 0.004), vec3(0.92, 0.36, 0.016), p1);
+      specPower = 80.0; specScale = 0.85; fuzzStrength = 0.0;
+    } else if (matId < 5.5) {
+      float diag = sin(vUV.x * 92.0 + vUV.y * 14.0) * 0.5 + 0.5;
+      albedo = mix(vec3(0.46, 0.42, 0.11), vec3(0.86, 0.82, 0.34), mix(0.32, 0.96, diag * 0.45 + uShellH * 0.55));
+      fuzzStrength = 0.64; fuzzTint = vec3(0.96, 0.92, 0.56);
+    } else if (matId < 6.5) {
+      float grad = smoothstep(0.06, 0.68, p1);
+      albedo = mix(vec3(0.80, 0.86, 0.85), mix(vec3(0.09, 0.38, 0.66), vec3(0.24, 0.66, 0.88), 0.45 + uShellH * 0.55), grad);
+      fuzzStrength = 0.72; fuzzTint = mix(vec3(0.92, 0.96, 0.98), vec3(0.42, 0.80, 0.98), grad);
+    } else if (matId < 7.5) {
+      albedo = paintForewing(vUV, p1);
+      specPower = 30.0; specScale = 0.10; fuzzStrength = 0.08;
+      if (uScalePower > 0.01) emissive += vec3(0.85, 1.0, 0.45) * uScalePower * 0.22;
+    } else {
+      albedo = paintHindwing(vUV, p1);
+      specPower = 30.0; specScale = 0.10; fuzzStrength = 0.08;
+      if (uScalePower > 0.01) emissive += vec3(1.0, 0.84, 0.32) * uScalePower * 0.22;
+    }
+
+    float shellAO = (uShellH > 0.001) ? mix(0.38, 1.08, pow(uShellH, 0.62)) : mix(0.68, 1.0, ao);
+    float totalAO = ao * shellAO;
+    vec3 L = normalize(uSunDir);
+    float wrap = isFurryMat ? 0.38 : 0.20;
+    float diffKey = clamp((dot(N, L) + wrap) / (1.0 + wrap), 0.0, 1.0);
+    vec3 H = normalize(L + V);
+    float spec = pow(max(0.0, dot(N, H)), specPower) * specScale;
+    float fuzzHalo = pow(1.0 - ndv, 2.4) * fuzzStrength * (0.55 + 0.55 * uShellH);
+    vec3 amb = uStudioMode == 1 ? vec3(0.44, 0.46, 0.48) : vec3(0.28, 0.30, 0.33);
+    vec3 sunCol = uStudioMode == 1 ? vec3(1.06, 1.04, 1.00) : vec3(1.18, 0.98, 0.78);
+    vec3 col = albedo * (amb + sunCol * diffKey * 1.05) * totalAO;
+    col += fuzzTint * fuzzHalo * (0.28 + 0.36 * diffKey) * totalAO + sunCol * spec * totalAO + emissive;
+    if (uMirrorGlow > 0.01) {
+      float fres = pow(1.0 - ndv, 2.0);
+      col += mix(vec3(0.35, 1.0, 0.85), vec3(1.0, 0.96, 0.62), fres) * (0.20 + 1.10 * fres) * uMirrorGlow;
+    }
+    if (uFreezeLevel > 0.01) {
+      float fres = pow(1.0 - ndv, 2.2);
+      col = mix(col, mix(vec3(0.42, 0.78, 0.98), vec3(0.84, 0.96, 1.0), fres), uFreezeLevel * 0.65);
+    }
+    col = mix(col, vec3(1.35, 1.28, 1.22), clamp(uHitFlash * 0.42, 0.0, 0.55));
+    if (uAltSkin == 1) {
+      // Alternate Skin: Deep Crimson-Copper / Royal-Violet-Gold Variant (異色摩斯拉!)
+      col = vec3(col.r * 1.12 + col.g * 0.22, col.g * 0.58 + col.b * 0.20, col.b * 1.18 + col.g * 0.36);
+    }
+    if (uStudioMode == 0) {
+      float dCam = length(uCamPos - vWorldPos);
+      col = mix(col, vec3(0.34, 0.36, 0.38), clamp(1.0 - exp(-dCam * 0.0085), 0.0, 0.55));
+    }
+    col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+    outColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+  }`;
+
+  // 3d. Mothra Leo Soft Volumetric 3D VFX Shader (Heavenly Solar Cross, Mach Cone, Mirror Prisms, Explosions!)
+  const LEO_VFX_VS = `#version 300 es
+  precision highp float;
+  layout(location = 0) in vec3 aPos;
+  layout(location = 1) in vec3 aNrm;
+  layout(location = 2) in vec4 aCol;
+  uniform mat4 uViewProj;
+  out vec3 vWPos;
+  out vec3 vWNrm;
+  out vec4 vCol;
+  void main() {
+    gl_Position = uViewProj * vec4(aPos, 1.0);
+    vWPos = aPos; vWNrm = aNrm; vCol = aCol;
+  }`;
+
+  const LEO_VFX_FS = `#version 300 es
+  precision highp float;
+  in vec3 vWPos;
+  in vec3 vWNrm;
+  in vec4 vCol;
+  uniform vec3 uCamPos;
+  out vec4 outColor;
+  void main() {
+    float nl = length(vWNrm);
+    float soft = 1.0;
+    if (nl > 0.05) {
+      vec3 N = vWNrm / nl;
+      vec3 V = normalize(uCamPos - vWPos);
+      soft = pow(abs(dot(N, V)), 1.65);
+    }
+    outColor = vec4(vCol.rgb, vCol.a * soft);
+  }`;
+
+  // 3e. Mothra Leo GPU-Instanced Flapping Holographic Mini-Moth Clone Shader (56+ Tiny Swarming Moths in 1 Draw Call!)
+  const LEO_MIRAGE_VS = `#version 300 es
+  precision highp float;
+  layout(location = 0) in vec3 aPosition;
+  layout(location = 1) in vec3 aNormal;
+  layout(location = 2) in float aWingSide;
+  layout(location = 3) in vec4 aInstPosScale; // xyz = worldPos, w = scale
+  layout(location = 4) in vec4 aInstRotFlap;  // x = cosYaw, y = sinYaw, z = flapAngle, w = alpha
+  layout(location = 5) in vec4 aInstTint;     // rgb = tint
+  uniform mat4 uViewProj;
+  out vec3 vWPos;
+  out vec3 vWNrm;
+  out vec3 vTint;
+  out float vAlpha;
+  void main() {
+    vec3 p = aPosition;
+    vec3 n = aNormal;
+    if (abs(aWingSide) > 0.5) {
+      float ang = aInstRotFlap.z * aWingSide;
+      float c = cos(ang), s = sin(ang);
+      p = vec3(p.x * c - p.y * s, p.x * s + p.y * c, p.z);
+      n = vec3(n.x * c - n.y * s, n.x * s + n.y * c, n.z);
+    }
+    float cY = aInstRotFlap.x, sY = aInstRotFlap.y, sc = aInstPosScale.w;
+    vec3 wp = vec3(
+      (p.x * cY + p.z * sY) * sc + aInstPosScale.x,
+      p.y * sc + aInstPosScale.y,
+      (-p.x * sY + p.z * cY) * sc + aInstPosScale.z
+    );
+    vec3 wn = normalize(vec3(n.x * cY + n.z * sY, n.y, -n.x * sY + n.z * cY));
+    vWPos = wp;
+    vWNrm = wn;
+    vTint = aInstTint.rgb;
+    vAlpha = aInstRotFlap.w;
+    gl_Position = uViewProj * vec4(wp, 1.0);
+  }`;
+
+  const LEO_MIRAGE_FS = `#version 300 es
+  precision highp float;
+  in vec3 vWPos;
+  in vec3 vWNrm;
+  in vec3 vTint;
+  in float vAlpha;
+  uniform vec3 uCamPos;
+  out vec4 outColor;
+  void main() {
+    vec3 N = normalize(gl_FrontFacing ? vWNrm : -vWNrm);
+    vec3 V = normalize(uCamPos - vWPos);
+    float rim = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 1.45);
+    vec3 col = mix(vTint * 0.72, vec3(0.96, 1.0, 0.90), rim * 0.85);
+    outColor = vec4(col, (0.34 + 0.66 * rim) * vAlpha);
   }`;
 
   // 4. 1949 War-Torn Ginza High-Detail Procedural Architecture & Seawall Shader
@@ -1725,6 +2265,7 @@
   uniform vec3 uCamPos;
   uniform vec3 uSunDir;
   uniform float uTime;
+  uniform int uMapTheme;
   uniform float uGzBeamPwr;
   uniform vec3 uGzMuzzle;
   uniform vec3 uGzHit;
@@ -1739,6 +2280,16 @@
     p3 += dot(p3, p3.yzx + 33.33);
     return fract((p3.x + p3.y) * p3.z);
   }
+  float vnoise2(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+      mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
   vec3 closestSeg(vec3 p, vec3 a, vec3 b) {
     vec3 ab = b - a;
     float t = clamp(dot(p - a, ab) / max(1e-4, dot(ab, ab)), 0.0, 1.0);
@@ -1752,26 +2303,81 @@
     float specAmt = 0.08;
 
     if (tag < 0.15) {
-      // 1949 Ginza Scorched Damp Asphalt, Soot-Stained Stone Paving & Sloped Seabed!
-      if (vWorldPos.y < -0.25) {
+      // Ground / Terrain / Roads / Seabed (theme-aware: Ginza wet asphalt vs Forest grass/mud vs Himeji lawn vs Metropolis roads!)
+      if ((uMapTheme == 0 || uMapTheme == 2) && vWorldPos.y < -0.25) {
         float sand = 0.85 + 0.30 * sin(vWorldPos.x * 3.5 + sin(vWorldPos.z * 2.0)) * cos(vWorldPos.z * 3.1);
         base = mix(vec3(0.065, 0.072, 0.068), vec3(0.025, 0.035, 0.042), smoothstep(-0.6, -2.0, vWorldPos.y)) * sand;
+      } else if (uMapTheme == 1) {
+        // Clear Sunny Mountain Forest: Smooth organic wild grass/weeds + earthy dirt trail + glossy damp mud patches!
+        float mudW = smoothstep(0.058, 0.102, tag);
+        float macroN = vnoise2(vWorldPos.xz * 0.48);
+        #ifdef MOBILE_GPU
+        float detailN = vnoise2(vWorldPos.xz * 3.2);
+        float grassBlade = 0.5 + 0.5 * sin(vWorldPos.x * 16.0 + vWorldPos.z * 11.0 + detailN * 4.5);
+        #else
+        float midN = vnoise2(vWorldPos.xz * 1.9);
+        float fineN = vnoise2(vWorldPos.xz * 7.5);
+        float detailN = midN * 0.60 + fineN * 0.40;
+        // Directional shallow grass blades & tiny wild weed clumps (zero blocky squares!)
+        float bladeA = 0.5 + 0.5 * sin(vWorldPos.x * 24.0 + vWorldPos.z * 14.0 + midN * 6.0);
+        float bladeB = 0.5 + 0.5 * cos(vWorldPos.z * 26.0 - vWorldPos.x * 12.0 + fineN * 5.0);
+        float grassBlade = bladeA * 0.55 + bladeB * 0.45;
+        #endif
+        float isGrass = smoothstep(-0.02, 0.08, base.g - base.r);
+        // Meadow grass variation: sunlit chartreuse tips + shallow wild weed patches + dark soil underlayer
+        vec3 grassCol = base * (0.84 + 0.24 * macroN + 0.16 * detailN);
+        grassCol = mix(grassCol * 0.82, grassCol * vec3(1.12, 1.18, 0.88), grassBlade * 0.62);
+        // Dry dirt / pebble trail
+        vec3 dirtCol = base * (0.82 + 0.30 * detailN) + vec3(0.03, 0.02, 0.01) * (macroN - 0.5);
+        vec3 dryCol = mix(dirtCol, grassCol, isGrass);
+        // Rich dark wet muddy soil (mudW > 0): organic wet clods, subtle sheen & damp earth tone!
+        vec3 mudCol = mix(vec3(0.18, 0.125, 0.08), vec3(0.30, 0.215, 0.14), detailN * 0.72 + macroN * 0.28);
+        float puddleGloss = smoothstep(0.45, 0.82, macroN * 0.65 + detailN * 0.35);
+        mudCol *= mix(1.0, 0.72, puddleGloss);
+        base = mix(dryCol, mudCol, mudW);
+        specAmt = mix(mix(0.06, 0.04, isGrass), mix(0.24, 0.52, puddleGloss), mudW);
+      } else if (uMapTheme == 2 && (base.g > base.r + 0.03 || base.r > 0.52)) {
+        // Himeji Castle Sannomaru Smooth Grass Lawn & White Gravel Courtyard (zero checkerboard!)
+        float n1 = vnoise2(vWorldPos.xz * 1.4);
+        float n2 = vnoise2(vWorldPos.xz * 5.8);
+        base = base * (0.88 + 0.18 * n1 + 0.10 * n2);
+        specAmt = 0.06;
       } else {
-        base = base * 0.72;
+        base = base * (uMapTheme == 0 ? 0.72 : 0.88);
         float fineTile = step(0.06, fract(vWorldPos.x * 1.5)) * step(0.06, fract(vWorldPos.z * 1.5));
         vec2 g2 = abs(fract(vWorldPos.xz * 0.25 - 0.5) - 0.5) / max(vec2(1e-4), fwidth(vWorldPos.xz * 0.25));
         float blockLine = 1.0 - min(min(g2.x, g2.y), 1.0);
         float grit = 0.78 + 0.34 * hash21(floor(vWorldPos.xz * 4.5));
         float crack = smoothstep(0.92, 0.99, sin(vWorldPos.x * 2.7 + sin(vWorldPos.z * 3.3) * 1.8) * cos(vWorldPos.z * 2.3));
         float dampPatch = smoothstep(0.35, 0.82, sin(vWorldPos.x * 0.42 + cos(vWorldPos.z * 0.37)) * cos(vWorldPos.z * 0.48));
-        base *= grit * mix(0.84, 1.02, fineTile) * (1.0 - crack * 0.42) * mix(1.0, 0.68, dampPatch);
-        base = mix(base, vec3(0.045, 0.046, 0.048), blockLine * 0.42 * exp(-length(vWorldPos.xz) * 0.025));
+        base *= grit * mix(0.84, 1.02, fineTile) * (1.0 - crack * (uMapTheme == 0 ? 0.42 : 0.14)) * mix(1.0, uMapTheme == 0 ? 0.68 : 0.90, dampPatch);
+        base = mix(base, vec3(0.045, 0.046, 0.048), blockLine * (uMapTheme == 0 ? 0.42 : 0.16) * exp(-length(vWorldPos.xz) * 0.025));
         specAmt = mix(0.10, 0.42, dampPatch);
       }
     } else if (tag < 0.35) {
       // Bomb Crater Smoldering Charcoal Embers!
       float pulse = 0.72 + 0.28 * sin(uTime * 5.2 + vWorldPos.x * 4.0 + vWorldPos.z * 4.0);
       emi += vec3(1.45, 0.32, 0.04) * pulse;
+    } else if (tag >= 0.35 && tag < 0.40) {
+      // Rich Botanical Tree Canopy Foliage (crisp multi-scale leaf clusters + deep core shade + sunlit rim translucency!)
+      #ifdef MOBILE_GPU
+      float leafN = vnoise2(vWorldPos.xz * 6.0 + vWorldPos.y * 4.5);
+      float leafMicro = 0.5;
+      #else
+      float l1 = vnoise2(vWorldPos.xz * 4.2 + vWorldPos.y * 3.1);
+      float l2 = vnoise2(vWorldPos.xz * 13.5 - vWorldPos.y * 9.5);
+      float leafMicro = vnoise2(vWorldPos.xz * 29.0 + vWorldPos.y * 21.0);
+      float leafN = l1 * 0.46 + l2 * 0.36 + leafMicro * 0.18;
+      #endif
+      // Deepen pastel mint into authentic rich mountain forest emerald/olive with crisp leaf pockets!
+      float leafCluster = smoothstep(0.24, 0.78, leafN);
+      base = base * mix(vec3(0.46, 0.56, 0.44), vec3(1.12, 1.08, 0.88), leafCluster);
+      base *= (0.86 + 0.28 * leafMicro);
+      vec3 Vleaf = normalize(uCamPos - vWorldPos);
+      vec3 Lleaf = normalize(uSunDir);
+      float sss = pow(clamp(dot(-Vleaf, Lleaf) * 0.5 + 0.5, 0.0, 1.0), 3.2) * leafCluster;
+      emi += base * vec3(0.36, 0.52, 0.14) * sss * 0.40;
+      specAmt = 0.04;
     } else if (tag >= 0.40 && tag < 0.65) {
       // Soot-Weathered Concrete Seawall Cliff, Architectural Stone Trim, Piers & Industrial Oil Tanks
       base = base * 0.82;
@@ -1782,8 +2388,14 @@
       base = mix(base, base * vec3(0.38, 0.44, 0.40), tideWet * 0.72);
       specAmt = mix(0.14, 0.45, tideWet);
     } else if (tag >= 0.65 && tag < 0.80) {
-      // Wako Clock Faces, Streetlamps & Warning Beacons
-      emi += base * 0.95;
+      // Wako Clock Faces, Streetlamps, Warning Beacons & Nighttime Metropolis Neon Signage / Rim Strips!
+      if (uMapTheme == 3) {
+        float pulse = 0.88 + 0.12 * sin(uTime * 3.2 + vWorldPos.x * 0.4 + vWorldPos.z * 0.4);
+        emi += base * 2.15 * pulse;
+        base *= 0.25;
+      } else {
+        emi += base * 0.95;
+      }
     } else if (tag >= 0.80 && tag < 0.92) {
       // Weathered Industrial Frosted-Steel Liquid Nitrogen Cryo Towers (tag = 0.85)
       float frost = 0.84 + 0.20 * sin(vWorldPos.y * 16.0 + vWorldPos.x * 9.0);
@@ -1796,7 +2408,7 @@
       float isRedBrick = step(0.10, base.r - base.b);
       vec2 wallCoord = vec2(dot(vWorldPos.xz, vec2(N.z, -N.x)), vWorldPos.y);
 
-      if (abs(N.y) < 0.5) {
+      if (uMapTheme != 3 && abs(N.y) < 0.5) {
         float rowScale = mix(6.5, 14.0, isRedBrick);
         float colScale = mix(2.2, 5.5, isRedBrick);
         float rowId = floor(wallCoord.y * rowScale);
@@ -1831,6 +2443,21 @@
         }
         float soot = smoothstep(0.95, 2.65, vWorldPos.y) * (0.65 + 0.35 * sin(wallCoord.x * 3.1));
         base *= mix(1.0, 0.40, soot);
+      } else if (uMapTheme == 3 && abs(N.y) < 0.5) {
+        // Nighttime Neon Metropolis Glass Skyscrapers (dark obsidian facade + glowing neon/amber office windows!)
+        vec2 gUV = vec2(wallCoord.x * 3.4, vWorldPos.y * 2.6);
+        vec2 gc = floor(gUV), gf = fract(gUV);
+        float frame = step(0.11, gf.x) * step(gf.x, 0.89) * step(0.15, gf.y) * step(gf.y, 0.85);
+        float rnd = hash21(gc);
+        vec3 darkGlass = mix(vec3(0.025, 0.032, 0.055), base * 0.14, 0.45) * (0.85 + 0.30 * gf.y);
+        base = mix(vec3(0.015, 0.018, 0.026), darkGlass, frame);
+        specAmt = mix(0.12, 0.85, frame);
+        if (frame > 0.5 && rnd > 0.72) {
+          vec3 winGlow = rnd > 0.92
+            ? vec3(0.16, 0.88, 1.0)
+            : (rnd > 0.84 ? vec3(1.0, 0.26, 0.74) : vec3(1.0, 0.80, 0.46));
+          emi += winGlow * (rnd > 0.84 ? 0.68 : 0.46);
+        }
       } else {
         float roofGrit = 0.75 + 0.34 * hash21(floor(vWorldPos.xz * 6.0));
         base *= roofGrit * 0.78;
@@ -1843,18 +2470,34 @@
       }
     }
 
-    // Godzilla -1.0 Desaturated 1949 War-Film Color Grade!
-    float baseLuma = dot(base, vec3(0.299, 0.587, 0.114));
-    base = mix(base, vec3(baseLuma * 0.96, baseLuma * 0.99, baseLuma * 1.03), 0.52);
+    // Desaturated 1949 War-Film Grade ONLY for Ginza; Natural Vivid Palette for Forest, Himeji & Metropolis!
+    if (uMapTheme == 0) {
+      float baseLuma = dot(base, vec3(0.299, 0.587, 0.114));
+      base = mix(base, vec3(baseLuma * 0.96, baseLuma * 0.99, baseLuma * 1.03), 0.52);
+    }
 
     vec3 L = normalize(uSunDir);
     vec3 V = normalize(uCamPos - vWorldPos);
     vec3 H = normalize(L + V);
     float ndl = max(dot(N, L), 0.0);
     float spec = pow(max(dot(N, H), 0.0), 28.0) * specAmt;
-    // High-Contrast Moody Storm Hemisphere + Cool Silver Cloud-Break Light
-    vec3 hemi = mix(vec3(0.052, 0.055, 0.060), vec3(0.22, 0.235, 0.255), N.y * 0.5 + 0.5);
-    vec3 col = base * (hemi + vec3(0.76, 0.79, 0.82) * ndl) + vec3(0.38, 0.41, 0.45) * spec + emi;
+    vec3 hemi = uMapTheme == 0
+      ? mix(vec3(0.052, 0.055, 0.060), vec3(0.22, 0.235, 0.255), N.y * 0.5 + 0.5)
+      : (uMapTheme == 1
+        ? mix(vec3(0.20, 0.24, 0.14), vec3(0.46, 0.58, 0.72), N.y * 0.5 + 0.5)
+        : (uMapTheme == 3
+          ? mix(vec3(0.022, 0.020, 0.042), vec3(0.068, 0.062, 0.115), N.y * 0.5 + 0.5)
+          : mix(vec3(0.16, 0.20, 0.16), vec3(0.42, 0.52, 0.64), N.y * 0.5 + 0.5)));
+    vec3 sunTint = uMapTheme == 1
+      ? vec3(1.14, 1.09, 0.96)
+      : (uMapTheme == 3 ? vec3(0.18, 0.22, 0.36) : (uMapTheme == 0 ? vec3(0.76, 0.79, 0.82) : vec3(1.04, 1.02, 0.96)));
+    vec3 col = base * (hemi + sunTint * ndl) + (uMapTheme == 3 ? vec3(0.26, 0.42, 0.62) : vec3(0.38, 0.41, 0.45)) * spec + emi;
+    // Subtle cyan/magenta wet-asphalt street neon bounce glow on Nighttime Metropolis avenues!
+    if (uMapTheme == 3 && tag < 0.15) {
+      float neonPoolA = smoothstep(0.25, 0.85, sin(vWorldPos.x * 0.28 + cos(vWorldPos.z * 0.24)));
+      float neonPoolB = smoothstep(0.25, 0.85, cos(vWorldPos.z * 0.26 - sin(vWorldPos.x * 0.22)));
+      col += (vec3(0.04, 0.22, 0.28) * neonPoolA + vec3(0.24, 0.04, 0.18) * neonPoolB) * 0.32;
+    }
 
     if (uGzBeamPwr > 0.01) {
       vec3 cp = closestSeg(vWorldPos, uGzMuzzle, uGzHit);
@@ -1869,18 +2512,183 @@
       }
     }
 
-    // Thick Drifting Storm Smoke & Low-Lying Ginza Dust Mist (matches Reference Image 2!)
+    // Theme-Aware Atmospheric Fog:
+    //  - uMapTheme == 0 (Ginza): Thick 1949 war-smoke mist
+    //  - uMapTheme == 1 (Sunny Mountain Forest): ZERO FOG (crystal-clear bright sunshine!)
+    //  - uMapTheme == 2 (Himeji Castle): Ultra-light crisp daylight sky depth beyond 42m
+    //  - uMapTheme == 3 (Metropolis): Warm golden-hour sunset haze beyond 32m
     float camDist = length(uCamPos - vWorldPos);
-    vec2 mistUV = vWorldPos.xz * 0.085 + vec2(uTime * 0.055, -uTime * 0.038);
-    float mistBillow = 0.55 + 0.45 * sin(mistUV.x * 3.1 + cos(mistUV.y * 2.7)) * cos(mistUV.y * 2.3 - sin(mistUV.x * 2.1));
-    float sootPlume = smoothstep(0.28, 0.90, sin(vWorldPos.x * 0.18 - uTime * 0.15) * cos(vWorldPos.z * 0.16 + uTime * 0.11));
-    float distFog = 1.0 - exp(-max(0.0, camDist - 7.0) * 0.034);
-    float groundHaze = exp(-max(0.0, vWorldPos.y) * 0.42) * smoothstep(5.0, 22.0, camDist) * (0.28 + 0.26 * mistBillow);
-    float fogAmt = clamp(distFog * (0.80 + 0.22 * mistBillow) + groundHaze, 0.0, 0.90);
-    // Moody charcoal-to-silver-slate war smoke mist (keeps city silhouettes dark & dramatic, not washed-out white!)
-    vec3 fogCol = mix(vec3(0.18, 0.195, 0.205), vec3(0.055, 0.060, 0.066), sootPlume * 0.58);
-    fogCol = mix(fogCol, vec3(0.28, 0.30, 0.31), smoothstep(22.0, 48.0, camDist) * 0.45);
-    col = mix(col, fogCol, fogAmt);
+    if (uMapTheme == 0) {
+      vec2 mistUV = vWorldPos.xz * 0.085 + vec2(uTime * 0.055, -uTime * 0.038);
+      float mistBillow = 0.55 + 0.45 * sin(mistUV.x * 3.1 + cos(mistUV.y * 2.7)) * cos(mistUV.y * 2.3 - sin(mistUV.x * 2.1));
+      float sootPlume = smoothstep(0.28, 0.90, sin(vWorldPos.x * 0.18 - uTime * 0.15) * cos(vWorldPos.z * 0.16 + uTime * 0.11));
+      float distFog = 1.0 - exp(-max(0.0, camDist - 7.0) * 0.034);
+      float groundHaze = exp(-max(0.0, vWorldPos.y) * 0.42) * smoothstep(5.0, 22.0, camDist) * (0.28 + 0.26 * mistBillow);
+      float fogAmt = clamp(distFog * (0.80 + 0.22 * mistBillow) + groundHaze, 0.0, 0.90);
+      vec3 fogCol = mix(vec3(0.18, 0.195, 0.205), vec3(0.055, 0.060, 0.066), sootPlume * 0.58);
+      fogCol = mix(fogCol, vec3(0.28, 0.30, 0.31), smoothstep(22.0, 48.0, camDist) * 0.45);
+      col = mix(col, fogCol, fogAmt);
+    } else if (uMapTheme == 1) {
+      // Subtle clear-day Rayleigh aerial perspective on distant mountain ridges beyond 36m (zero murky fog!)
+      float aerial = smoothstep(36.0, 115.0, camDist) * 0.20;
+      col = mix(col, vec3(0.58, 0.74, 0.90), aerial);
+    } else if (uMapTheme == 2) {
+      float clearHaze = smoothstep(42.0, 105.0, camDist) * 0.22;
+      col = mix(col, vec3(0.68, 0.80, 0.92), clearHaze);
+    } else if (uMapTheme == 3) {
+      float nightHaze = smoothstep(32.0, 96.0, camDist) * 0.52;
+      col = mix(col, vec3(0.032, 0.022, 0.058), nightHaze);
+    }
+    col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+    outColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+  }`;
+
+  // 5b. GPU-Instanced Wind-Animated Meadow Grass Field Shader (inspired by ThreeHub grassShader: 1 single draw call, curved tapered blades, rolling wind waves & kaiju footstep trample deflection!)
+  const GRASS_VS = `#version 300 es
+  precision highp float;
+  layout(location = 0) in vec3 aBladePos;    // local blade (x, y, curveZ)
+  layout(location = 1) in float aHeightU;    // 0 at root .. 1 at tip
+  layout(location = 2) in vec4 aInstPosYaw;  // world (x, groundY, z, yaw)
+  layout(location = 3) in vec4 aInstScale;   // (width, height, archBend, colorTint)
+  uniform mat4 uViewProj;
+  uniform float uTime;
+  uniform vec4 uKaiju0; // (x, y, z, radius)
+  uniform vec4 uKaiju1; // (x, y, z, radius)
+  out float vH;
+  out float vTint;
+  out float vWindShade;
+  out vec3 vWPos;
+  void main() {
+    float hU = aHeightU;
+    float yaw = aInstPosYaw.w;
+    float cy = cos(yaw), sy = sin(yaw);
+    float bw = aInstScale.x;
+    float bh = aInstScale.y;
+    float arch = aInstScale.z;
+
+    // Local curved blade profile (anchored at root y=0, arches gently forward toward tip)
+    float lx = aBladePos.x * bw;
+    float ly = aBladePos.y * bh;
+    float lz = aBladePos.z * arch * bh;
+
+    vec3 wRoot = aInstPosYaw.xyz;
+    vec3 wPos = wRoot + vec3(lx * cy + lz * sy, ly, -lx * sy + lz * cy);
+
+    // Coherent rolling mountain wind wave + crisp high-frequency flutter (quadratic bend = anchored roots!)
+    float waveA = sin(wRoot.x * 0.20 + wRoot.z * 0.16 + uTime * 2.25);
+    float waveB = cos(wRoot.x * 0.48 - wRoot.z * 0.36 + uTime * 3.80) * 0.32;
+    float wind = waveA * 0.72 + waveB;
+    float bendAmt = hU * hU * bh * 0.48;
+    wPos.x += wind * bendAmt;
+    wPos.z += (wind * 0.55 + 0.15) * bendAmt;
+    wPos.y -= abs(wind) * bendAmt * 0.22;
+
+    // Real-time Kaiju Footstep & Body Trample Deflection!
+    for (int k = 0; k < 2; k++) {
+      vec4 kj = (k == 0) ? uKaiju0 : uKaiju1;
+      if (kj.w > 0.1) {
+        vec2 d = wRoot.xz - kj.xz;
+        float dist = length(d);
+        float vertProx = 1.0 - smoothstep(0.6, 2.8, kj.y - wRoot.y);
+        float push = (1.0 - smoothstep(0.35, kj.w, dist)) * vertProx;
+        if (push > 0.001) {
+          vec2 dir = dist > 0.01 ? (d / dist) : vec2(1.0, 0.0);
+          wPos.x += dir.x * push * hU * bh * 0.85;
+          wPos.z += dir.y * push * hU * bh * 0.85;
+          wPos.y -= push * hU * bh * 0.58;
+        }
+      }
+    }
+
+    vH = hU;
+    vTint = aInstScale.w;
+    vWindShade = waveA * 0.5 + 0.5;
+    vWPos = wPos;
+    gl_Position = uViewProj * vec4(wPos, 1.0);
+  }`;
+
+  const GRASS_FS = `#version 300 es
+  precision highp float;
+  in float vH;
+  in float vTint;
+  in float vWindShade;
+  in vec3 vWPos;
+  uniform vec3 uCamPos;
+  uniform vec3 uSunDir;
+  out vec4 outColor;
+  void main() {
+    // Rich sunlit meadow grass blade gradient: cool shadowed root -> lush mid green -> sun-kissed warm tip!
+    vec3 rootCol = mix(vec3(0.08, 0.19, 0.05), vec3(0.11, 0.22, 0.06), vTint);
+    vec3 midCol  = mix(vec3(0.18, 0.42, 0.11), vec3(0.26, 0.48, 0.14), vTint);
+    vec3 tipCol  = mix(vec3(0.42, 0.64, 0.17), vec3(0.56, 0.68, 0.22), vTint);
+    vec3 col = vH < 0.5 ? mix(rootCol, midCol, vH * 2.0) : mix(midCol, tipCol, (vH - 0.5) * 2.0);
+    // Rolling wind-wave sunlit shimmer across the meadow!
+    col *= (0.86 + 0.24 * vWindShade * vH);
+    #ifdef MOBILE_GPU
+    col += vec3(0.14, 0.20, 0.05) * (vH * vWindShade);
+    #else
+    vec3 V = normalize(uCamPos - vWPos);
+    vec3 L = normalize(uSunDir);
+    float sss = pow(clamp(dot(-V, L) * 0.5 + 0.5, 0.0, 1.0), 3.0) * vH;
+    col += vec3(0.24, 0.34, 0.08) * sss;
+    #endif
+    col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+    outColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+  }`;
+
+  // 5c. Alpha-Cutout Realistic Pine Needle & Sakura Branch-Card Foliage Shader (with subtle breeze sway & sunlit translucency!)
+  const FOLIAGE_VS = `#version 300 es
+  precision highp float;
+  layout(location = 0) in vec3 aPosition;
+  layout(location = 1) in vec3 aNormal;
+  layout(location = 2) in vec2 aUV;
+  layout(location = 3) in vec4 aColor; // rgb = branch tint, a = 0.0 pine / 1.0 sakura
+  uniform mat4 uViewProj;
+  uniform float uTime;
+  out vec3 vWPos;
+  out vec3 vNrm;
+  out vec2 vUV;
+  out vec4 vCol;
+  void main() {
+    vec3 wPos = aPosition;
+    // Gentle breeze sway on outer branch tips (vUV.y = 0 at trunk root, 1 at outer needle tip)
+    float flutter = aUV.y * aUV.y * 0.045;
+    wPos.x += sin(wPos.x * 0.65 + wPos.z * 0.45 + uTime * 2.1) * flutter;
+    wPos.z += cos(wPos.z * 0.55 - wPos.x * 0.40 + uTime * 1.8) * flutter * 0.7;
+    vWPos = wPos;
+    vNrm = aNormal;
+    vUV = aUV;
+    vCol = aColor;
+    gl_Position = uViewProj * vec4(wPos, 1.0);
+  }`;
+
+  const FOLIAGE_FS = `#version 300 es
+  precision highp float;
+  in vec3 vWPos;
+  in vec3 vNrm;
+  in vec2 vUV;
+  in vec4 vCol;
+  uniform sampler2D uTex;
+  uniform vec3 uCamPos;
+  uniform vec3 uSunDir;
+  out vec4 outColor;
+  void main() {
+    vec2 atlasUV = vec2(vUV.x * 0.5 + (vCol.a > 0.5 ? 0.5 : 0.0), vUV.y);
+    vec4 tex = texture(uTex, atlasUV);
+    if (tex.a < 0.34) discard;
+    vec3 N = normalize(vNrm);
+    vec3 L = normalize(uSunDir);
+    // Double-sided soft botanical lighting + sunlit needle translucency!
+    float ndl = max(dot(N, L) * 0.65 + 0.35, 0.0);
+    vec3 base = tex.rgb * vCol.rgb * 1.18;
+    vec3 hemi = mix(vec3(0.11, 0.16, 0.08), vec3(0.40, 0.48, 0.50), N.y * 0.5 + 0.5);
+    #ifdef MOBILE_GPU
+    vec3 col = base * (hemi + vec3(1.06, 1.00, 0.86) * ndl + vec3(0.12, 0.16, 0.05) * vUV.y);
+    #else
+    vec3 V = normalize(uCamPos - vWPos);
+    float sss = pow(clamp(dot(-V, L) * 0.5 + 0.5, 0.0, 1.0), 2.8) * (0.4 + 0.6 * vUV.y);
+    vec3 col = base * (hemi + vec3(1.06, 1.00, 0.86) * ndl) + base * vec3(0.28, 0.36, 0.10) * sss * 0.52;
+    #endif
     col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
     outColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
   }`;
@@ -2258,13 +3066,21 @@
       float env = sin(clamp(z, 0.0, 1.0) * 3.14159);
       pos.x += sin(z * 16.0 - uTime * 28.0 + uSeed) * 0.055 * env;
       pos.y += cos(z * 14.0 - uTime * 24.0 + uSeed * 1.4) * 0.045 * env;
-    } else if (mode > 16.5) {
+    } else if (mode > 16.5 && mode < 17.5) {
       // Organic struggling tension bulges on the 3D woven silk cocoon shell!
       float h = aUVMode.y;
       float ang = aUVMode.x * 6.28318;
       float throb = sin(uTime * 22.0 + h * 9.0 + ang * 2.0) * 0.045 + cos(uTime * 15.0 - ang * 3.0) * 0.032;
       float env = sin(clamp(h, 0.0, 1.0) * 3.14159);
       pos.xz *= (1.0 + throb * env);
+    } else if (mode > 21.5) {
+      // Ultra-Fine High-Voltage Electric Shock Filament (razor-crisp micro-jag without bulky wobble!)
+      float z = aUVMode.y;
+      float env = sin(clamp(z, 0.0, 1.0) * 3.14159);
+      float jagX = sin(z * 19.0 + uSeed * 3.7) * 0.022 + cos(z * 43.0 - uTime * 90.0 + uSeed * 7.1) * 0.011;
+      float jagY = cos(z * 21.0 - uSeed * 2.9) * 0.022 + sin(z * 39.0 + uTime * 86.0 - uSeed * 5.3) * 0.011;
+      pos.x += jagX * env;
+      pos.y += jagY * env;
     }
     vUVMode = aUVMode;
     vLocalPos = aPosition;
@@ -2283,14 +3099,19 @@
   void main() {
     float u = vUVMode.x, v = vUVMode.y, mode = vUVMode.z;
     if (mode < 0.5) {
-      float taper = smoothstep(0.0, 0.04, v) * smoothstep(1.0, 0.92, v);
-      float wave = 0.90 + 0.10 * sin(v * 38.0 - uTime * 48.0);
-      outColor = vec4(vec3(0.82, 0.97, 1.0) * uPower * taper * wave * 1.5, 1.0);
+      float taper = smoothstep(0.0, 0.035, v) * smoothstep(1.0, 0.90, v);
+      float wave = 0.88 + 0.14 * sin(v * 44.0 - uTime * 56.0);
+      outColor = vec4(vec3(0.84, 0.98, 1.0) * uPower * taper * wave * 1.65, 1.0);
     } else if (mode < 1.5) {
-      float plasma = 0.55 + 0.45 * sin(u * 18.85 + v * 28.0 - uTime * 38.0) * cos(u * 12.56 - v * 19.0 + uTime * 26.0);
-      float taper = smoothstep(0.0, 0.06, v) * smoothstep(1.0, 0.85, v);
-      vec3 col = mix(vec3(0.02, 0.44, 1.0), vec3(0.34, 0.86, 1.0), plasma);
-      outColor = vec4(col * uPower * taper * (0.45 + 0.55 * plasma), 1.0);
+      // Normal Godzilla Plasma & Crackling Micro-Lightning Sheath!
+      float plasma = 0.52 + 0.48 * sin(u * 18.85 + v * 30.0 - uTime * 42.0) * cos(u * 12.56 - v * 22.0 + uTime * 30.0);
+      float arc1 = pow(0.5 + 0.5 * sin(u * 25.13 + v * 48.0 - uTime * 68.0 + sin(v * 14.0 + uTime * 19.0) * 1.8), 9.0);
+      float arc2 = pow(0.5 + 0.5 * cos(u * 18.85 - v * 54.0 - uTime * 74.0 + cos(v * 18.0 - uTime * 23.0) * 1.6), 10.0);
+      float bolts = max(arc1, arc2);
+      float taper = smoothstep(0.0, 0.05, v) * smoothstep(1.0, 0.84, v);
+      vec3 col = mix(vec3(0.02, 0.44, 1.0), vec3(0.36, 0.88, 1.0), plasma);
+      col = mix(col, vec3(0.90, 0.98, 1.0) * 1.75, bolts * 0.92);
+      outColor = vec4(col * uPower * taper * (0.42 + 0.58 * plasma + bolts * 0.85), 1.0);
     } else if (mode < 2.5) {
       vec2 d = vec2(u, v) * 2.0 - 1.0;
       float r2 = dot(d, d);
@@ -2397,7 +3218,7 @@
       float sheen = 0.78 + 0.22 * sin(p.x * 9.0 + p.y * 7.0 - uTime * 3.0);
       vec3 col = mix(vec3(0.76, 0.83, 0.92), vec3(1.0, 0.995, 0.98), clamp(web * sheen + knots * 0.45, 0.0, 1.0));
       outColor = vec4(col, a);
-    } else {
+    } else if (mode < 17.5) {
       // 17: High-Detail Tight-Hugging Multi-Layer Woven 3D Silk Cocoon (MOBILE_GPU streamlined path!)
       vec3 fn = normalize(cross(dFdx(vLocalPos), dFdy(vLocalPos)));
       float ang = u * 6.283185;
@@ -2427,6 +3248,44 @@
       vec3 col = mix(shadowSilk, litSilk, diff * 0.68 + ridgeSpec * 0.32);
       col = mix(col, pearlHigh, pow(ridgeSpec, 1.8) * 0.58);
       outColor = vec4(col, alpha);
+    } else if (mode < 18.5) {
+      // 18: Godzilla Overdrive Focused Magenta-Violet Core (Shin Godzilla Razor-Concentrated Laser!)
+      float taper = smoothstep(0.0, 0.02, v) * smoothstep(1.0, 0.94, v);
+      float pulse = 0.92 + 0.12 * sin(v * 68.0 - uTime * 84.0);
+      vec3 coreCol = mix(vec3(1.0, 0.78, 0.98), vec3(1.0, 0.97, 1.0), 0.72);
+      outColor = vec4(coreCol * uPower * taper * pulse * 2.15, 1.0);
+    } else if (mode < 19.5) {
+      // 19: Godzilla Overdrive Focused Magenta-Purple Sheath (桃紅→亮紫紅極致收束光線!)
+      float streak = 0.52 + 0.48 * sin(u * 25.13 + v * 58.0 - uTime * 72.0);
+      float helix = pow(0.5 + 0.5 * cos(u * 12.566 - v * 46.0 - uTime * 64.0), 4.0);
+      float taper = smoothstep(0.0, 0.03, v) * smoothstep(1.0, 0.88, v);
+      vec3 col = mix(vec3(0.56, 0.04, 0.88), vec3(1.0, 0.18, 0.68), streak * 0.65 + helix * 0.35);
+      col = mix(col, vec3(1.0, 0.82, 0.98), helix * 0.55);
+      outColor = vec4(col * uPower * taper * (0.48 + 0.55 * streak + 0.50 * helix) * 1.45, 1.0);
+    } else if (mode < 20.5) {
+      // 20: Mothra Leo Cross Heat Laser Core (Blinding Emerald-White Beam!)
+      float taper = smoothstep(0.0, 0.03, v) * smoothstep(1.0, 0.92, v);
+      float pulse = 0.90 + 0.14 * sin(v * 52.0 - uTime * 68.0);
+      outColor = vec4(vec3(0.92, 1.0, 0.88) * uPower * taper * pulse * 1.95, 1.0);
+    } else if (mode < 21.5) {
+      // 21: Mothra Leo Cross Heat Laser Emerald-Gold Plasma Sheath!
+      float wave = 0.55 + 0.45 * sin(u * 18.85 + v * 40.0 - uTime * 54.0);
+      float ring = pow(0.5 + 0.5 * sin(v * 34.0 - uTime * 46.0), 5.0);
+      float taper = smoothstep(0.0, 0.04, v) * smoothstep(1.0, 0.88, v);
+      vec3 col = mix(vec3(0.08, 0.82, 0.36), vec3(0.56, 1.0, 0.68), wave);
+      col = mix(col, vec3(1.0, 0.96, 0.62), ring * 0.55);
+      outColor = vec4(col * uPower * taper * (0.45 + 0.55 * wave + ring * 0.45) * 1.35, 1.0);
+    } else if (mode < 22.5) {
+      // 22: Razor-Fine High-Voltage Lightning Core (incandescent pure white-ice filament!)
+      float flk = 0.78 + 0.28 * sin(uTime * 115.0 + v * 28.0 + uSeed * 13.0);
+      float tip = smoothstep(0.0, 0.06, v) * smoothstep(1.0, 0.92, v);
+      outColor = vec4(vec3(0.95, 0.99, 1.0) * uPower * flk * (0.45 + 0.55 * tip) * 2.25, 1.0);
+    } else {
+      // 23: Razor-Fine High-Voltage Lightning Corona Halo (crisp electric blue-violet plasma!)
+      float flk = 0.70 + 0.30 * cos(uTime * 102.0 - v * 22.0 + uSeed * 9.7);
+      float tip = smoothstep(0.0, 0.08, v) * smoothstep(1.0, 0.88, v);
+      vec3 col = mix(vec3(0.18, 0.58, 1.0), vec3(0.55, 0.88, 1.0), 0.5 + 0.5 * sin(v * 18.0 + uSeed));
+      outColor = vec4(col * uPower * flk * tip * 0.88, 1.0);
     }
   }`;
 
@@ -2791,6 +3650,7 @@
     const GzEngine = opts.GodzillaEngine || window.GodzillaEngine;
     const KgEngine = opts.GhidorahEngine || window.GhidorahEngine;
     const MlEngine = opts.MothraLarvaModel || window.MothraLarvaModel;
+    const LeoEngine = opts.MothraImagoModel || window.MothraImagoModel;
     const EnvEngine = opts.Ginza1949Env || window.Ginza1949Env;
 
     const isTouchDevice = (typeof window !== 'undefined') && (
@@ -2817,7 +3677,12 @@
     const progGz = createProg(gl, GZ_VS, mobFS(GZ_FS));
     const progKg = createProg(gl, KG_VS, mobFS(KG_FS));
     const progMl = MlEngine ? createProg(gl, ML_VS, mobFS(ML_FS)) : null;
-    const progEnv = createProg(gl, ENV_VS, ENV_FS);
+    const progLeo = LeoEngine ? createProg(gl, LEO_VS, mobFS(LEO_FS)) : null;
+    const progLeoVfx = LeoEngine ? createProg(gl, LEO_VFX_VS, LEO_VFX_FS) : null;
+    const progLeoMirage = LeoEngine ? createProg(gl, LEO_MIRAGE_VS, LEO_MIRAGE_FS) : null;
+    const progEnv = createProg(gl, ENV_VS, mobFS(ENV_FS));
+    const progGrass = createProg(gl, GRASS_VS, mobFS(GRASS_FS));
+    const progFoliage = createProg(gl, FOLIAGE_VS, mobFS(FOLIAGE_FS));
     const progWater = createProg(gl, WATER_VS, mobFS(WATER_FS));
     const progVfx = createProg(gl, VFX_VS, mobFS(VFX_FS));
     const progInstPart = createProg(gl, INST_PART_VS, INST_PART_FS);
@@ -2831,11 +3696,16 @@
       for (const n of names) out[n] = gl.getUniformLocation(prog, n);
       return out;
     };
-    const uSky = cacheUniforms(progSky, ['uInvViewProj', 'uCamPos', 'uTime', 'uStudioMode']);
-    const uEnv = cacheUniforms(progEnv, ['uViewProj', 'uCamPos', 'uSunDir', 'uTime', 'uGzBeamPwr', 'uGzMuzzle', 'uGzHit', 'uKgBeamPwr', 'uKgHit0', 'uKgHit1', 'uKgHit2']);
-    const uGz  = cacheUniforms(progGz,  ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uCamPos', 'uSunDir', 'uTime', 'uDorsalProgress', 'uDorsalIntensity', 'uMouthGlow', 'uBeamPower', 'uChestEmber', 'uHitFlash', 'uFreezeLevel', 'uGuardGlow', 'uStudioMode', 'uMuzzlePos', 'uChestPos']);
-    const uKg  = cacheUniforms(progKg,  ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uCamPos', 'uSunDir', 'uTime', 'uNeckProgress', 'uNeckIntensity', 'uMouthGlow', 'uBeamPower', 'uResidualSpark', 'uHitFlash', 'uFreezeLevel', 'uEvadeGlow', 'uBlueGravGlow', 'uStudioMode', 'uMuzzle0', 'uMuzzle1', 'uMuzzle2']);
-    const uMl  = progMl ? cacheUniforms(progMl, ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uCamPos', 'uSunDir', 'uTime', 'uSilkPower', 'uSilkArmorGlow', 'uHitFlash', 'uFreezeLevel', 'uStudioMode']) : null;
+    const uSky = cacheUniforms(progSky, ['uInvViewProj', 'uCamPos', 'uTime', 'uStudioMode', 'uMapTheme']);
+    const uEnv = cacheUniforms(progEnv, ['uViewProj', 'uCamPos', 'uSunDir', 'uTime', 'uMapTheme', 'uGzBeamPwr', 'uGzMuzzle', 'uGzHit', 'uKgBeamPwr', 'uKgHit0', 'uKgHit1', 'uKgHit2']);
+    const uGrass = cacheUniforms(progGrass, ['uViewProj', 'uTime', 'uCamPos', 'uSunDir', 'uKaiju0', 'uKaiju1']);
+    const uFoliage = cacheUniforms(progFoliage, ['uViewProj', 'uTime', 'uTex', 'uCamPos', 'uSunDir']);
+    const uGz  = cacheUniforms(progGz,  ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uCamPos', 'uSunDir', 'uTime', 'uDorsalProgress', 'uDorsalIntensity', 'uMouthGlow', 'uBeamPower', 'uChestEmber', 'uHitFlash', 'uFreezeLevel', 'uGuardGlow', 'uStudioMode', 'uAltSkin', 'uMuzzlePos', 'uChestPos']);
+    const uKg  = cacheUniforms(progKg,  ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uCamPos', 'uSunDir', 'uTime', 'uNeckProgress', 'uNeckIntensity', 'uMouthGlow', 'uBeamPower', 'uResidualSpark', 'uHitFlash', 'uFreezeLevel', 'uEvadeGlow', 'uBlueGravGlow', 'uStudioMode', 'uAltSkin', 'uMuzzle0', 'uMuzzle1', 'uMuzzle2']);
+    const uMl  = progMl ? cacheUniforms(progMl, ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uCamPos', 'uSunDir', 'uTime', 'uSilkPower', 'uSilkArmorGlow', 'uHitFlash', 'uFreezeLevel', 'uStudioMode', 'uAltSkin']) : null;
+    const uLeo = progLeo ? cacheUniforms(progLeo, ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uCamPos', 'uSunDir', 'uTime', 'uShellH', 'uFurLenScale', 'uScalePower', 'uMirrorGlow', 'uHitFlash', 'uFreezeLevel', 'uStudioMode', 'uAltSkin']) : null;
+    const uLeoVfx = progLeoVfx ? cacheUniforms(progLeoVfx, ['uViewProj', 'uCamPos']) : null;
+    const uLeoMirage = progLeoMirage ? cacheUniforms(progLeoMirage, ['uViewProj', 'uCamPos']) : null;
     const uWat = cacheUniforms(progWater, ['uViewProj', 'uCamPos', 'uSunDir', 'uTime', 'uGzPos', 'uGzVel', 'uKgPos', 'uKgVel', 'uRipples[0]', 'uGzBeamPwr', 'uGzHit', 'uKgBeamPwr', 'uKgHit0']);
     const uVfx = cacheUniforms(progVfx, ['uViewProj', 'uModel', 'uTime', 'uSeed', 'uPower', 'uTint']);
     const uIP  = cacheUniforms(progInstPart, ['uViewProj', 'uCamRight', 'uCamUp', 'uTime']);
@@ -2869,6 +3739,18 @@
     const mlAnim = mlData ? new MlEngine.MothraLarvaAnimator(mlData.skeleton) : null;
     if (mlAnim) mlAnim.worldScale = 1.25;
 
+    const leoData = LeoEngine ? LeoEngine.buildMothraImagoGeometry({ lowPoly: true }) : null;
+    const leoAnim = leoData ? new LeoEngine.MothraImagoAnimator(leoData.skeleton) : null;
+    if (leoAnim) leoAnim.worldScale = 0.88;
+
+    // Independent Second Animator Pool for Alternate-Color Mirror Matches (zero extra GPU mesh memory!)
+    const mirrorAnims = {
+      godzilla: new GzEngine.GodzillaAnimator(gzData.skeleton),
+      ghidorah: new KgEngine.GhidorahAnimator(kgData.skeleton),
+      mothra: mlData ? new MlEngine.MothraLarvaAnimator(mlData.skeleton) : null,
+      leo: leoData ? (() => { const a = new LeoEngine.MothraImagoAnimator(leoData.skeleton); a.worldScale = 0.88; return a; })() : null
+    };
+
     const uploadSkinnedMesh = (mesh) => {
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
@@ -2898,9 +3780,168 @@
     const gzGL = uploadSkinnedMesh(gzData.mesh);
     const kgGL = uploadSkinnedMesh(kgData.mesh);
     const mlGL = mlData ? uploadSkinnedMesh(mlData.mesh) : null;
+    const leoGL = (() => {
+      if (!leoData) return null;
+      const m = leoData.mesh;
+      const mkBuf = (arr) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW); return b; };
+      const bPos = mkBuf(m.positions), bNrm = mkBuf(m.normals), bMat = mkBuf(m.matData), bUV = mkBuf(m.uvs), bFur = mkBuf(m.furData), bJnt = mkBuf(new Float32Array(m.joints)), bWgt = mkBuf(m.weights);
+      const mkVao = (idxArr) => {
+        const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+        const bind = (loc, buf, sz) => { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, sz, gl.FLOAT, false, 0, 0); };
+        bind(0, bPos, 3); bind(1, bNrm, 3); bind(2, bMat, 3); bind(3, bUV, 2); bind(4, bFur, 4); bind(5, bJnt, 4); bind(6, bWgt, 4);
+        const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idxArr, gl.STATIC_DRAW);
+        gl.bindVertexArray(null);
+        return { vao, count: idxArr.length, type: idxArr instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+      };
+      return { base: mkVao(m.indices), fur: mkVao(m.furIndices) };
+    })();
 
-    // Build 1949 Bombed-Out Ginza & Tokyo Bay Environment
-    const env = EnvEngine.buildGinza1949Environment();
+    // Ultra-lightweight 20-triangle GPU-Instanced Flapping Mini-Moth mesh (56+ tiny moths in 1 single draw call!)
+    const MAX_LEO_MIRAGE_INST = 140;
+    const leoMirageInstData = new Float32Array(MAX_LEO_MIRAGE_INST * 12);
+    const leoMirageGL = (() => {
+      const verts = [];
+      const addTri = (a, b, c, wingSide) => {
+        const ab = [b[0]-a[0], b[1]-a[1], b[2]-a[2]];
+        const ac = [c[0]-a[0], c[1]-a[1], c[2]-a[2]];
+        let nx = ab[1]*ac[2]-ab[2]*ac[1], ny = ab[2]*ac[0]-ab[0]*ac[2], nz = ab[0]*ac[1]-ab[1]*ac[0];
+        const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+        verts.push(a[0], a[1], a[2], nx, ny, nz, wingSide);
+        verts.push(b[0], b[1], b[2], nx, ny, nz, wingSide);
+        verts.push(c[0], c[1], c[2], nx, ny, nz, wingSide);
+      };
+      // Sleek moth body diamond (head -> thorax -> tail)
+      const nose = [0, 0.04, 1.05], tail = [0, -0.10, -1.25];
+      const top = [0, 0.34, 0.12], bot = [0, -0.26, 0.05], lft = [0.36, 0.04, 0.10], rgt = [-0.36, 0.04, 0.10];
+      addTri(nose, lft, top, 0); addTri(nose, top, rgt, 0); addTri(nose, bot, lft, 0); addTri(nose, rgt, bot, 0);
+      addTri(tail, top, lft, 0); addTri(tail, rgt, top, 0); addTri(tail, lft, bot, 0); addTri(tail, bot, rgt, 0);
+      // Sweeping forewings & hindwings (left s=+1, right s=-1)
+      for (const s of [1, -1]) {
+        const rF = [s * 0.22, 0.08, 0.42], rM = [s * 0.22, 0.04, -0.25], rB = [s * 0.18, -0.02, -0.78];
+        const fTip = [s * 2.55, 0.52, 0.92], fMid = [s * 2.35, 0.30, -0.18], fTr = [s * 1.45, 0.10, -0.52];
+        const hOut = [s * 1.65, -0.04, -0.82], hTip = [s * 0.92, -0.10, -1.45];
+        addTri(rF, fTip, fMid, s);
+        addTri(rF, fMid, rM, s);
+        addTri(rM, fMid, fTr, s);
+        addTri(rM, fTr, rB, s);
+        addTri(rM, hOut, hTip, s);
+        addTri(rM, hTip, rB, s);
+      }
+      const data = new Float32Array(verts);
+      const vao = gl.createVertexArray();
+      const buf = gl.createBuffer();
+      const instBuf = gl.createBuffer();
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 28, 12);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 28, 24);
+      gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, leoMirageInstData.byteLength, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 48, 0);  gl.vertexAttribDivisor(3, 1);
+      gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 48, 16); gl.vertexAttribDivisor(4, 1);
+      gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 48, 32); gl.vertexAttribDivisor(5, 1);
+      gl.bindVertexArray(null);
+      return { vao, instBuf, count: data.length / 7 };
+    })();
+
+    // Soft Volumetric 3D VFX Batch Buffer for Mothra Leo (Heavenly Solar Cross, Mach Cone, Mirror Prisms, Explosions!)
+    const MAX_LEO_VFX_VERTS = 20000;
+    const leoVfxData = new Float32Array(MAX_LEO_VFX_VERTS * 10);
+    let leoVfxVertCount = 0;
+    const leoVfxVAO = gl.createVertexArray();
+    const leoVfxBuf = gl.createBuffer();
+    gl.bindVertexArray(leoVfxVAO);
+    gl.bindBuffer(gl.ARRAY_BUFFER, leoVfxBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, leoVfxData.byteLength, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 40, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 40, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 40, 24);
+    gl.bindVertexArray(null);
+
+    const leoPushTriN = (a, na, b, nb, c, nc, r, g, bl, al) => {
+      if (leoVfxVertCount + 3 > MAX_LEO_VFX_VERTS) return;
+      let o = leoVfxVertCount * 10;
+      leoVfxData[o]=a[0]; leoVfxData[o+1]=a[1]; leoVfxData[o+2]=a[2]; leoVfxData[o+3]=na[0]; leoVfxData[o+4]=na[1]; leoVfxData[o+5]=na[2]; leoVfxData[o+6]=r; leoVfxData[o+7]=g; leoVfxData[o+8]=bl; leoVfxData[o+9]=al; o+=10;
+      leoVfxData[o]=b[0]; leoVfxData[o+1]=b[1]; leoVfxData[o+2]=b[2]; leoVfxData[o+3]=nb[0]; leoVfxData[o+4]=nb[1]; leoVfxData[o+5]=nb[2]; leoVfxData[o+6]=r; leoVfxData[o+7]=g; leoVfxData[o+8]=bl; leoVfxData[o+9]=al; o+=10;
+      leoVfxData[o]=c[0]; leoVfxData[o+1]=c[1]; leoVfxData[o+2]=c[2]; leoVfxData[o+3]=nc[0]; leoVfxData[o+4]=nc[1]; leoVfxData[o+5]=nc[2]; leoVfxData[o+6]=r; leoVfxData[o+7]=g; leoVfxData[o+8]=bl; leoVfxData[o+9]=al;
+      leoVfxVertCount += 3;
+    };
+    const leoPushTri = (a, b, c, r, g, bl, al) => leoPushTriN(a, [0,0,0], b, [0,0,0], c, [0,0,0], r, g, bl, al);
+    const leoBasis = (dir) => {
+      const l = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+      const d = [dir[0]/l, dir[1]/l, dir[2]/l];
+      const up = Math.abs(d[1]) > 0.9 ? [1,0,0] : [0,1,0];
+      let rx = up[1]*d[2]-up[2]*d[1], ry = up[2]*d[0]-up[0]*d[2], rz = up[0]*d[1]-up[1]*d[0];
+      const rl = Math.hypot(rx, ry, rz) || 1; rx/=rl; ry/=rl; rz/=rl;
+      return { d, r: [rx, ry, rz], u: [d[1]*rz-d[2]*ry, d[2]*rx-d[0]*rz, d[0]*ry-d[1]*rx] };
+    };
+    const leoVfxBeam = (p0, p1, r0, r1, segs, col, alpha) => {
+      const { r, u } = leoBasis([p1[0]-p0[0], p1[1]-p0[1], p1[2]-p0[2]]);
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i/segs)*6.283185, a1 = ((i+1)/segs)*6.283185;
+        const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+        const n0 = [r[0]*c0+u[0]*s0, r[1]*c0+u[1]*s0, r[2]*c0+u[2]*s0];
+        const n1 = [r[0]*c1+u[0]*s1, r[1]*c1+u[1]*s1, r[2]*c1+u[2]*s1];
+        const v00 = [p0[0]+n0[0]*r0, p0[1]+n0[1]*r0, p0[2]+n0[2]*r0];
+        const v01 = [p0[0]+n1[0]*r0, p0[1]+n1[1]*r0, p0[2]+n1[2]*r0];
+        const v10 = [p1[0]+n0[0]*r1, p1[1]+n0[1]*r1, p1[2]+n0[2]*r1];
+        const v11 = [p1[0]+n1[0]*r1, p1[1]+n1[1]*r1, p1[2]+n1[2]*r1];
+        leoPushTriN(v00, n0, v01, n1, v10, n0, col[0], col[1], col[2], alpha);
+        leoPushTriN(v01, n1, v11, n1, v10, n0, col[0], col[1], col[2], alpha);
+      }
+    };
+    const leoVfxRing = (ctr, axis, radIn, radOut, segs, col, alpha) => {
+      const { r, u } = leoBasis(axis);
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i/segs)*6.283185, a1 = ((i+1)/segs)*6.283185;
+        const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+        const p00 = [ctr[0]+(r[0]*c0+u[0]*s0)*radIn, ctr[1]+(r[1]*c0+u[1]*s0)*radIn, ctr[2]+(r[2]*c0+u[2]*s0)*radIn];
+        const p01 = [ctr[0]+(r[0]*c1+u[0]*s1)*radIn, ctr[1]+(r[1]*c1+u[1]*s1)*radIn, ctr[2]+(r[2]*c1+u[2]*s1)*radIn];
+        const p10 = [ctr[0]+(r[0]*c0+u[0]*s0)*radOut, ctr[1]+(r[1]*c0+u[1]*s0)*radOut, ctr[2]+(r[2]*c0+u[2]*s0)*radOut];
+        const p11 = [ctr[0]+(r[0]*c1+u[0]*s1)*radOut, ctr[1]+(r[1]*c1+u[1]*s1)*radOut, ctr[2]+(r[2]*c1+u[2]*s1)*radOut];
+        leoPushTri(p00, p01, p10, col[0], col[1], col[2], alpha);
+        leoPushTri(p01, p11, p10, col[0], col[1], col[2], alpha);
+      }
+    };
+    const leoVfxDiamond = (ctr, normal, size, col, alpha) => {
+      const { r, u } = leoBasis(normal);
+      const top = [ctr[0]+u[0]*size, ctr[1]+u[1]*size, ctr[2]+u[2]*size];
+      const bot = [ctr[0]-u[0]*size, ctr[1]-u[1]*size, ctr[2]-u[2]*size];
+      const lft = [ctr[0]-r[0]*size*0.72, ctr[1]-r[1]*size*0.72, ctr[2]-r[2]*size*0.72];
+      const rgt = [ctr[0]+r[0]*size*0.72, ctr[1]+r[1]*size*0.72, ctr[2]+r[2]*size*0.72];
+      leoPushTri(top, rgt, bot, col[0], col[1], col[2], alpha);
+      leoPushTri(top, bot, lft, col[0], col[1], col[2], alpha);
+    };
+    const leoVfxSphere = (ctr, rad, col, alpha) => {
+      const rings = 9, segs = 14;
+      for (let r = 0; r < rings; r++) {
+        const p0 = (r/rings)*Math.PI, p1 = ((r+1)/rings)*Math.PI;
+        const sp0 = Math.sin(p0), cp0 = Math.cos(p0), sp1 = Math.sin(p1), cp1 = Math.cos(p1);
+        for (let s = 0; s < segs; s++) {
+          const t0 = (s/segs)*6.283185, t1 = ((s+1)/segs)*6.283185;
+          const n00 = [sp0*Math.cos(t0), cp0, sp0*Math.sin(t0)], n01 = [sp0*Math.cos(t1), cp0, sp0*Math.sin(t1)];
+          const n10 = [sp1*Math.cos(t0), cp1, sp1*Math.sin(t0)], n11 = [sp1*Math.cos(t1), cp1, sp1*Math.sin(t1)];
+          const pt = (n) => [ctr[0]+n[0]*rad, ctr[1]+n[1]*rad, ctr[2]+n[2]*rad];
+          leoPushTriN(pt(n00), n00, pt(n01), n01, pt(n10), n10, col[0], col[1], col[2], alpha);
+          leoPushTriN(pt(n01), n01, pt(n11), n11, pt(n10), n10, col[0], col[1], col[2], alpha);
+        }
+      }
+    };
+
+    // Build Multi-Arena Procedural Environment (1949 Ginza / Mountain Forest Pylons / Himeji Castle / NY Metropolis)
+    const MapsEngine = opts.ArenaMaps || window.ArenaMaps;
+    const buildMapEnv = (mapId) => {
+      if (MapsEngine && typeof MapsEngine.buildEnvironment === 'function') {
+        return MapsEngine.buildEnvironment(mapId || 'ginza', { lowPoly: isTouchDevice });
+      }
+      const e = EnvEngine.buildGinza1949Environment();
+      e.mapId = 'ginza'; e.theme = 0; e.hasWater = true;
+      e.spawnA = [-3.2, 0, -2.5]; e.spawnB = [3.4, 0, 8.2];
+      return e;
+    };
+    let env = buildMapEnv(opts.initialMap || 'ginza');
     const vaoEnv = gl.createVertexArray();
     gl.bindVertexArray(vaoEnv);
     const envPosBuf = gl.createBuffer();
@@ -2924,45 +3965,366 @@
     const envIdxBuf = gl.createBuffer();
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, envIdxBuf);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, env.indices, gl.STATIC_DRAW);
-    const envIdxType = env.indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
+    let envIdxType = env.indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
     gl.bindVertexArray(null);
 
-    // Build Pre-Culled Subdivided Tokyo Bay Ocean Mesh (skips inland city quads to save ~45% vertices & eliminate HSR-stalling discards!)
-    const waterSurfaceY = typeof env.WATER_LEVEL === 'number' ? env.WATER_LEVEL : -0.58;
-    const wPos = [], wIdx = [];
-    const wN = isTouchDevice ? 56 : 100, wMin = -46, wMax = 68;
-    const baySignedDist = (wx, wz) => {
-      const cX = 13.5 - Math.sin(wz * 0.09) * 1.8;
-      const cZ = -14.5 + Math.cos(wx * 0.08) * 1.6;
-      return Math.max(wx - cX, cZ - wz);
-    };
-    for (let j = 0; j <= wN; j++) {
-      for (let i = 0; i <= wN; i++) {
-        wPos.push(lerp(wMin, wMax, i / wN), waterSurfaceY, lerp(wMin, wMax, j / wN));
-      }
-    }
-    for (let j = 0; j < wN; j++) {
-      const z0 = lerp(wMin, wMax, j / wN), z1 = lerp(wMin, wMax, (j + 1) / wN);
-      for (let i = 0; i < wN; i++) {
-        const x0 = lerp(wMin, wMax, i / wN), x1 = lerp(wMin, wMax, (i + 1) / wN);
-        if (baySignedDist(x0, z0) < -1.1 && baySignedDist(x1, z0) < -1.1 && baySignedDist(x0, z1) < -1.1 && baySignedDist(x1, z1) < -1.1) {
-          continue;
-        }
-        const a = j * (wN + 1) + i, b = a + 1, c = a + wN + 2, d = a + wN + 1;
-        wIdx.push(a, d, c, a, c, b);
-      }
-    }
+    // Build Pre-Culled Subdivided Water Mesh (Tokyo Bay or Himeji Castle Moat; dynamically rebuilt on map switch!)
+    let waterSurfaceY = typeof env.WATER_LEVEL === 'number' ? env.WATER_LEVEL : -0.58;
     const vaoWater = gl.createVertexArray();
     gl.bindVertexArray(vaoWater);
     const wb = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, wb);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(wPos), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
     const wib = gl.createBuffer();
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, wib);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(wIdx), gl.STATIC_DRAW);
     gl.bindVertexArray(null);
+    let wIdxCount = 0;
+
+    function rebuildWaterMeshForEnv(curEnv) {
+      waterSurfaceY = typeof curEnv.WATER_LEVEL === 'number' ? curEnv.WATER_LEVEL : -0.58;
+      if (!curEnv.hasWater) {
+        wIdxCount = 0;
+        return;
+      }
+      const wPos = [], wIdx = [];
+      const wN = isTouchDevice ? 56 : 100, wMin = -46, wMax = 68;
+      const sdFn = curEnv.shoreSignedDist || (() => -99);
+      for (let j = 0; j <= wN; j++) {
+        for (let i = 0; i <= wN; i++) {
+          wPos.push(lerp(wMin, wMax, i / wN), waterSurfaceY, lerp(wMin, wMax, j / wN));
+        }
+      }
+      for (let j = 0; j < wN; j++) {
+        const z0 = lerp(wMin, wMax, j / wN), z1 = lerp(wMin, wMax, (j + 1) / wN);
+        for (let i = 0; i < wN; i++) {
+          const x0 = lerp(wMin, wMax, i / wN), x1 = lerp(wMin, wMax, (i + 1) / wN);
+          if (sdFn(x0, z0) < -1.3 && sdFn(x1, z0) < -1.3 && sdFn(x0, z1) < -1.3 && sdFn(x1, z1) < -1.3) {
+            continue;
+          }
+          const a = j * (wN + 1) + i, b = a + 1, c = a + wN + 2, d = a + wN + 1;
+          wIdx.push(a, d, c, a, c, b);
+        }
+      }
+      gl.bindVertexArray(vaoWater);
+      gl.bindBuffer(gl.ARRAY_BUFFER, wb);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(wPos), gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, wib);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(wIdx), gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      wIdxCount = wIdx.length;
+    }
+    rebuildWaterMeshForEnv(env);
+
+    // Build GPU-Instanced Wind-Animated Grass Field VAO (Desktop: 3-blade 15-tri wild cluster; Mobile: lean 2-blade 6-tri crossed tuft = -78% mobile grass tris!)
+    const vaoGrass = gl.createVertexArray();
+    gl.bindVertexArray(vaoGrass);
+    const grassBladeVerts = [];
+    const grassBladeH = [];
+    const grassBladeIdx = [];
+    const bladeDefs = isTouchDevice
+      ? [
+          { ox:  0.00, oz:  0.00, rot:  0.00, hs: 1.00, ws: 1.15, curve: 1.00 },
+          { ox:  0.65, oz:  0.55, rot:  1.65, hs: 0.84, ws: 1.05, curve: 1.18 }
+        ]
+      : [
+          { ox:  0.00, oz:  0.00, rot:  0.00, hs: 1.00, ws: 1.00, curve: 1.00 },
+          { ox: -0.95, oz:  0.65, rot:  2.05, hs: 0.82, ws: 0.90, curve: 1.25 },
+          { ox:  0.90, oz: -0.60, rot: -2.15, hs: 0.76, ws: 0.85, curve: 1.15 }
+        ];
+    for (let bi = 0; bi < bladeDefs.length; bi++) {
+      const bd = bladeDefs[bi];
+      const cr = Math.cos(bd.rot), sr = Math.sin(bd.rot);
+      if (isTouchDevice) {
+        const baseV = bi * 5;
+        const pts = [
+          [-0.50 * bd.ws, 0.00, 0.00, 0.0],
+          [ 0.50 * bd.ws, 0.00, 0.00, 0.0],
+          [-0.28 * bd.ws, 0.52 * bd.hs, 0.14 * bd.curve, 0.52],
+          [ 0.28 * bd.ws, 0.52 * bd.hs, 0.14 * bd.curve, 0.52],
+          [ 0.00,         1.00 * bd.hs, 0.46 * bd.curve, 1.00]
+        ];
+        for (const p of pts) {
+          const rx = p[0] * cr + p[2] * sr + bd.ox;
+          const rz = -p[0] * sr + p[2] * cr + bd.oz;
+          grassBladeVerts.push(rx, p[1], rz);
+          grassBladeH.push(p[3]);
+        }
+        grassBladeIdx.push(
+          baseV + 0, baseV + 1, baseV + 2,  baseV + 1, baseV + 3, baseV + 2,
+          baseV + 2, baseV + 3, baseV + 4
+        );
+      } else {
+        const baseV = bi * 7;
+        const pts = [
+          [-0.50 * bd.ws, 0.00, 0.00, 0.0],
+          [ 0.50 * bd.ws, 0.00, 0.00, 0.0],
+          [-0.38 * bd.ws, 0.34 * bd.hs, 0.07 * bd.curve, 0.34],
+          [ 0.38 * bd.ws, 0.34 * bd.hs, 0.07 * bd.curve, 0.34],
+          [-0.21 * bd.ws, 0.68 * bd.hs, 0.24 * bd.curve, 0.68],
+          [ 0.21 * bd.ws, 0.68 * bd.hs, 0.24 * bd.curve, 0.68],
+          [ 0.00,         1.00 * bd.hs, 0.50 * bd.curve, 1.00]
+        ];
+        for (const p of pts) {
+          const rx = p[0] * cr + p[2] * sr + bd.ox;
+          const rz = -p[0] * sr + p[2] * cr + bd.oz;
+          grassBladeVerts.push(rx, p[1], rz);
+          grassBladeH.push(p[3]);
+        }
+        grassBladeIdx.push(
+          baseV + 0, baseV + 1, baseV + 2,  baseV + 1, baseV + 3, baseV + 2,
+          baseV + 2, baseV + 3, baseV + 4,  baseV + 3, baseV + 5, baseV + 4,
+          baseV + 4, baseV + 5, baseV + 6
+        );
+      }
+    }
+    const grassBladeIdxCount = grassBladeIdx.length;
+    const gbPosBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, gbPosBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(grassBladeVerts), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+    const gbHBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, gbHBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(grassBladeH), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 0, 0);
+
+    const grassInstPosBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, grassInstPosBuf);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
+    gl.vertexAttribDivisor(2, 1);
+
+    const grassInstScaleBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, grassInstScaleBuf);
+    gl.enableVertexAttribArray(3);
+    gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0);
+    gl.vertexAttribDivisor(3, 1);
+
+    const gbIdxBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gbIdxBuf);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(grassBladeIdx), gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    let grassInstCount = 0;
+
+    function rebuildGrassMeshForEnv(curEnv) {
+      const cfg = curEnv && curEnv.grassConfig;
+      if (!cfg || !cfg.count) {
+        grassInstCount = 0;
+        return;
+      }
+      const want = cfg.count;
+      const span = cfg.span || 40.0;
+      const minH = cfg.minH || 0.24;
+      const maxH = cfg.maxH || 0.56;
+      const minW = cfg.minW || 0.035;
+      const maxW = cfg.maxW || 0.068;
+      const canGrow = cfg.canGrowAt || (() => true);
+      const getH = curEnv.getGroundHeight || (() => 0.0);
+      const posArr = new Float32Array(want * 4);
+      const sclArr = new Float32Array(want * 4);
+      let placed = 0;
+      // Deterministic fast LCG so grass field looks organic, evenly lush & reproducible!
+      let rng = 133791;
+      const rand = () => { rng = (rng * 1664525 + 1013904223) >>> 0; return rng / 4294967296; };
+      const maxTries = want * 4;
+      for (let t = 0; t < maxTries && placed < want; t++) {
+        // Cluster slightly into natural meadow tufts while blanketing the full span!
+        const x = (rand() * 2 - 1) * span;
+        const z = (rand() * 2 - 1) * span;
+        if (x * x + z * z > span * span * 1.06) continue;
+        if (!canGrow(x, z)) continue;
+        const y = getH(x, z);
+        const yaw = rand() * Math.PI * 2;
+        const w = minW + rand() * (maxW - minW);
+        const h = minH + rand() * (maxH - minH);
+        const bend = 0.25 + rand() * 0.45;
+        const tint = rand();
+        const o = placed * 4;
+        posArr[o] = x; posArr[o + 1] = y - 0.02; posArr[o + 2] = z; posArr[o + 3] = yaw;
+        sclArr[o] = w; sclArr[o + 1] = h; sclArr[o + 2] = bend; sclArr[o + 3] = tint;
+        placed++;
+      }
+      gl.bindVertexArray(vaoGrass);
+      gl.bindBuffer(gl.ARRAY_BUFFER, grassInstPosBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, posArr.subarray(0, placed * 4), gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, grassInstScaleBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, sclArr.subarray(0, placed * 4), gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      grassInstCount = placed;
+    }
+    rebuildGrassMeshForEnv(env);
+
+    // Procedural High-Res 512x256 Foliage Branch-Card Texture Atlas (Left 256x256 = Crisp Pine/Spruce Needles; Right 256x256 = Sakura Blossoms!)
+    const foliageTex = (() => {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 512, 256);
+
+      // --- LEFT TILE (0..256): Realistic Radiating Japanese Spruce / Pine Needle Branch Frond ---
+      // Woody central twig stem from (128, 252) up to (128, 16)
+      ctx.strokeStyle = '#4a331e';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(128, 254); ctx.lineTo(128, 28); ctx.stroke();
+
+      let rng = 48271;
+      const rr = () => { rng = (rng * 1664525 + 1013904223) >>> 0; return rng / 4294967296; };
+      // Sub-twigs branching outward & forward from the main stem, each densely feathered with crisp pine needles!
+      const drawNeedleCluster = (sx, sy, ang, len, shade) => {
+        ctx.strokeStyle = shade > 0.5 ? '#5c4125' : '#402c18';
+        ctx.lineWidth = 2.6;
+        const ex = sx + Math.cos(ang) * len;
+        const ey = sy + Math.sin(ang) * len;
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+        const steps = Math.max(8, Math.floor(len * 0.42));
+        for (let i = 0; i <= steps; i++) {
+          const u = i / steps;
+          const bx = sx + (ex - sx) * u;
+          const by = sy + (ey - sy) * u;
+          for (const side of [-1, 1]) {
+            const na = ang + side * (0.58 + rr() * 0.48);
+            const nLen = (10 + rr() * 14) * (1.0 - u * 0.35);
+            const gVal = Math.floor(148 + shade * 55 + u * 35 + rr() * 24);
+            const rVal = Math.floor(gVal * (0.54 + rr() * 0.14));
+            const bVal = Math.floor(gVal * (0.24 + rr() * 0.08));
+            ctx.strokeStyle = `rgb(${rVal},${Math.min(245, gVal)},${bVal})`;
+            ctx.lineWidth = 2.2 + rr() * 1.4;
+            ctx.beginPath();
+            ctx.moveTo(bx, by);
+            ctx.lineTo(bx + Math.cos(na) * nLen, by + Math.sin(na) * nLen);
+            ctx.stroke();
+          }
+        }
+      };
+
+      // Build 14 pairs of layered sub-twigs narrowing gracefully toward the branch tip (y=240 -> y=22)
+      for (let k = 0; k < 15; k++) {
+        const u = k / 14;
+        const sy = 238 - u * 204;
+        const span = (1.0 - Math.pow(u, 1.15)) * 92 + 18;
+        const spread = 0.45 + (1.0 - u) * 0.38;
+        drawNeedleCluster(128, sy, -Math.PI * 0.5 - spread + (rr() - 0.5) * 0.16, span * (0.82 + rr() * 0.28), u * 0.7 + rr() * 0.3);
+        drawNeedleCluster(128, sy, -Math.PI * 0.5 + spread + (rr() - 0.5) * 0.16, span * (0.82 + rr() * 0.28), u * 0.7 + rr() * 0.3);
+      }
+      // Dense forward-pointing pine shoot tip!
+      drawNeedleCluster(128, 68, -Math.PI * 0.5, 56, 0.92);
+
+      // --- RIGHT TILE (256..512): Delicate Sakura Cherry Blossom Branch Cluster ---
+      ctx.strokeStyle = '#4c322b';
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(384, 250); ctx.lineTo(384, 48); ctx.stroke();
+      for (let b = 0; b < 6; b++) {
+        const u = b / 5;
+        const sy = 220 - u * 150;
+        const dx = (b % 2 === 0 ? 1 : -1) * (45 + (1 - u) * 45);
+        ctx.beginPath(); ctx.moveTo(384, sy); ctx.lineTo(384 + dx, sy - 32); ctx.stroke();
+      }
+      for (let p = 0; p < 160; p++) {
+        const u = rr();
+        const py = 226 - u * 196;
+        const maxR = (1.0 - Math.abs(u - 0.45) * 1.15) * 95 + 16;
+        const px = 384 + (rr() * 2 - 1) * maxR;
+        const rad = 7 + rr() * 11;
+        const pk = Math.floor(215 + rr() * 40);
+        const gn = Math.floor(158 + rr() * 68);
+        const bl = Math.floor(182 + rr() * 62);
+        ctx.fillStyle = `rgba(${pk},${gn},${bl},0.94)`;
+        ctx.beginPath(); ctx.arc(px, py, rad, 0, Math.PI * 2); ctx.fill();
+      }
+
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, isTouchDevice ? gl.LINEAR_MIPMAP_NEAREST : gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      return tex;
+    })();
+
+    // Alpha-Cutout Foliage Branch-Card VAO & Dynamic Position Buffer (so trees collapse cleanly when stomped!)
+    const vaoFoliage = gl.createVertexArray();
+    gl.bindVertexArray(vaoFoliage);
+    const foliagePosBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, foliagePosBuf);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+    const foliageNrmBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, foliageNrmBuf);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+
+    const foliageUVBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, foliageUVBuf);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);
+
+    const foliageColBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, foliageColBuf);
+    gl.enableVertexAttribArray(3);
+    gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0);
+
+    const foliageIdxBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, foliageIdxBuf);
+    gl.bindVertexArray(null);
+    let foliageIdxCount = 0;
+    let foliageIdxType = gl.UNSIGNED_SHORT;
+
+    function rebuildFoliageForEnv(curEnv) {
+      const f = curEnv && curEnv.foliage;
+      if (!f || !f.indices || !f.indices.length) {
+        foliageIdxCount = 0;
+        return;
+      }
+      gl.bindVertexArray(vaoFoliage);
+      gl.bindBuffer(gl.ARRAY_BUFFER, foliagePosBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, f.positions, gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, foliageNrmBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, f.normals, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, foliageUVBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, f.uvs, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, foliageColBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, f.colors, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, foliageIdxBuf);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, f.indices, gl.STATIC_DRAW);
+      foliageIdxCount = f.indices.length;
+      foliageIdxType = f.indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
+      gl.bindVertexArray(null);
+    }
+    rebuildFoliageForEnv(env);
+
+    function loadMap(mapId) {
+      const targetId = (MapsEngine && MapsEngine.MAP_META && MapsEngine.MAP_META[mapId]) ? mapId : 'ginza';
+      env = buildMapEnv(targetId);
+      gl.bindVertexArray(vaoEnv);
+      gl.bindBuffer(gl.ARRAY_BUFFER, envPosBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, env.positions, gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, envNrmBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, env.normals, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, envColBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, env.colors, gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, envIdxBuf);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, env.indices, gl.STATIC_DRAW);
+      envIdxType = env.indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
+      gl.bindVertexArray(null);
+      rebuildWaterMeshForEnv(env);
+      rebuildGrassMeshForEnv(env);
+      rebuildFoliageForEnv(env);
+      if (state) {
+        state.mapId = env.mapId || targetId;
+        state.mapTheme = env.theme || 0;
+      }
+      return env;
+    }
 
     // Build Beam Cylinders & Billboard Quad VAOs
     const buildBeamCyl = (r0, r1, radSegs, lenSegs, modeVal) => {
@@ -2993,8 +4355,17 @@
       return { vao, count: idx.length };
     };
 
-    const gzCoreCyl = buildBeamCyl(0.09, 0.17, 14, 8, 0.0);
-    const gzAuraCyl = buildBeamCyl(0.22, 0.44, 16, 8, 1.0);
+    const gzCoreCyl = buildBeamCyl(0.09, 0.17, 14, 10, 0.0);
+    const gzAuraCyl = buildBeamCyl(0.24, 0.50, 16, 12, 1.0);
+    const gzOverCoreCyl = buildBeamCyl(0.024, 0.064, 14, 12, 18.0);
+    const gzOverAuraCyl = buildBeamCyl(0.068, 0.185, 16, 12, 19.0);
+    const gzArcCore = buildBeamCyl(0.015, 0.026, 6, 22, 12.0);
+    const gzArcAura = buildBeamCyl(0.036, 0.068, 8, 22, 13.0);
+    // Ultra-fine razor high-voltage lightning filament for Electric Pylon shock CC!
+    const elecFineCore = buildBeamCyl(0.0065, 0.009, 5, 6, 22.0);
+    const elecFineHalo = buildBeamCyl(0.017, 0.023, 6, 6, 23.0);
+    const leoBeamCore = buildBeamCyl(0.048, 0.095, 12, 10, 20.0);
+    const leoBeamAura = buildBeamCyl(0.118, 0.240, 14, 10, 21.0);
     const kgBoltCore = buildBeamCyl(0.055, 0.095, 10, 26, 10.0);
     const kgBoltAura = buildBeamCyl(0.14, 0.25, 12, 26, 11.0);
     const kgBlueBoltCore = buildBeamCyl(0.068, 0.115, 10, 26, 12.0);
@@ -3138,6 +4509,18 @@
       cameraMode: opts.cameraMode || 'follow', // 'follow' | 'free' | 'cinematic'
       winner: null,
       shake: 0,
+      mapId: env.mapId || 'ginza',
+      mapTheme: env.theme || 0,
+      arcade: {
+        active: false,
+        playerRole: 'godzilla',
+        stageIndex: 0,
+        stages: [],
+        startTimeMs: 0,
+        elapsedSec: 0,
+        stageEntryHp: 1150,
+        cleared: false
+      },
       battleIntro: { active: false, phase: 'none', timer: 0, titleDur: 2.35, fightDur: 1.0, fightSfxPlayed: false },
       showcase: {
         demoWalk: false,
@@ -3149,25 +4532,27 @@
       fighters: {
         godzilla: {
           name: '哥吉拉 (1949 / -1.0)',
-          hp: 1000,
-          maxHp: 1000,
+          hp: 1150,
+          maxHp: 1150,
           stagger: 0,
           hitFlash: 0,
           timeSinceHit: 99,
           silkTrapMeter: 0,
           cocoon: { active: false, timer: 0, duration: 0 },
+          shock: { active: false, timer: 0, duration: 2.0 },
           webSlow: { timer: 0, duration: 5.0 },
           anim: gzAnim
         },
         ghidorah: {
           name: '王者基多拉',
-          hp: 1000,
-          maxHp: 1000,
+          hp: 1100,
+          maxHp: 1100,
           stagger: 0,
           hitFlash: 0,
           timeSinceHit: 99,
           silkTrapMeter: 0,
           cocoon: { active: false, timer: 0, duration: 0 },
+          shock: { active: false, timer: 0, duration: 2.0 },
           webSlow: { timer: 0, duration: 5.0 },
           anim: kgAnim
         },
@@ -3180,8 +4565,37 @@
           timeSinceHit: 99,
           silkTrapMeter: 0,
           cocoon: { active: false, timer: 0, duration: 0 },
+          shock: { active: false, timer: 0, duration: 2.0 },
           webSlow: { timer: 0, duration: 5.0 },
           anim: mlAnim
+        },
+        leo: {
+          name: '摩斯拉 LEO',
+          hp: 550,
+          maxHp: 550,
+          stagger: 0,
+          hitFlash: 0,
+          timeSinceHit: 99,
+          silkTrapMeter: 0,
+          cocoon: { active: false, timer: 0, duration: 0 },
+          shock: { active: false, timer: 0, duration: 2.0 },
+          webSlow: { timer: 0, duration: 5.0 },
+          anim: leoAnim
+        },
+        mirror: {
+          name: '紅蓮異色・哥吉拉',
+          species: 'godzilla',
+          altSkin: 1,
+          hp: 1150,
+          maxHp: 1150,
+          stagger: 0,
+          hitFlash: 0,
+          timeSinceHit: 99,
+          silkTrapMeter: 0,
+          cocoon: { active: false, timer: 0, duration: 0 },
+          shock: { active: false, timer: 0, duration: 2.0 },
+          webSlow: { timer: 0, duration: 5.0 },
+          anim: mirrorAnims.godzilla
         }
       },
       ai: {
@@ -3209,42 +4623,93 @@
     const scorchMarks = [];
     const steamZones = [];
     const activeWebs = [];
-    const ALL_ROLES = ['godzilla', 'ghidorah', 'mothra'];
-    const isValidRole = (r) => r === 'godzilla' || r === 'ghidorah' || (r === 'mothra' && !!mlAnim);
+    const activeLeoMirages = [];
+    const activeLeoCounters = [];
+    const activeLeoLasers = [];
+    const ALL_ROLES = ['godzilla', 'ghidorah', 'mothra', 'leo'];
+    const ALT_ROLE_NAME = {
+      godzilla: '紅蓮異色・哥吉拉',
+      ghidorah: '黑銀異色・王者基多拉',
+      mothra: '赤紋異色・摩斯拉幼蟲',
+      leo: '紫金異色・摩斯拉 LEO'
+    };
+    const getSpecies = (r) => (r === 'mirror' ? state.fighters.mirror.species : r);
+    const configureMirrorSpecies = (sp) => {
+      const baseSp = (sp === 'ghidorah' || sp === 'mothra' || sp === 'leo') && mirrorAnims[sp] ? sp : 'godzilla';
+      const mf = state.fighters.mirror;
+      const baseF = state.fighters[baseSp];
+      mf.species = baseSp;
+      mf.anim = mirrorAnims[baseSp];
+      mf.name = ALT_ROLE_NAME[baseSp] || ('異色・' + baseF.name);
+      mf.maxHp = baseF.maxHp;
+      mf.hp = baseF.maxHp;
+      return mf;
+    };
+    const isValidRole = (r) => r === 'godzilla' || r === 'ghidorah' || (r === 'mothra' && !!mlAnim) || (r === 'leo' && !!leoAnim);
+    const isValidOppRole = (r) => isValidRole(r) || (r === 'mirror' && !!state.fighters.mirror.anim);
+    let lastAutoOpponent = null;
     const randomOpponentFor = (r) => {
       const pool = ALL_ROLES.filter((k) => k !== r && isValidRole(k));
       if (!pool.length) return r === 'godzilla' ? 'ghidorah' : 'godzilla';
-      return pool[Math.floor(Math.random() * pool.length)];
+      // Prefer not repeating the exact same auto-matched opponent twice in a row!
+      const fresh = pool.length > 1 && lastAutoOpponent ? pool.filter((k) => k !== lastAutoOpponent) : pool;
+      const pick = fresh[Math.floor(Math.random() * fresh.length)];
+      lastAutoOpponent = pick;
+      return pick;
     };
     const defaultOpponentFor = randomOpponentFor;
     const getActiveRoles = () => (state.gameMode === 'showcase' ? [state.playerRole] : [state.playerRole, state.opponentRole]);
     const isRoleActive = (r) => r === state.playerRole || (state.gameMode !== 'showcase' && r === state.opponentRole);
     const getFoeKey = (r) => (r === state.playerRole ? state.opponentRole : state.playerRole);
     const getTargetCenter = (roleKey) => {
+      const sp = getSpecies(roleKey);
       const a = state.fighters[roleKey].anim;
-      const h = roleKey === 'mothra' ? 0.65 : (roleKey === 'ghidorah' ? 1.90 : 1.85);
+      const h = sp === 'mothra' ? 0.65 : (sp === 'leo' ? 0.15 : (sp === 'ghidorah' ? 1.90 : 1.85));
       return [a.pos[0], a.pos[1] + h, a.pos[2]];
     };
-    const getTargetRadius = (roleKey) => (roleKey === 'mothra' ? 1.55 : (roleKey === 'ghidorah' ? 1.90 : 1.85));
+    const getTargetRadius = (roleKey) => {
+      const sp = getSpecies(roleKey);
+      return sp === 'mothra' ? 1.55 : (sp === 'leo' ? 1.80 : (sp === 'ghidorah' ? 1.90 : 1.85));
+    };
 
     const cancelActiveAttacks = (roleKey) => {
+      const sp = getSpecies(roleKey);
       const a = state.fighters[roleKey].anim;
       if (!a) return;
-      if (roleKey === 'godzilla') {
+      if (sp === 'leo') {
+        a.crossLaser.state = 'idle'; a.crossLaser.beamPower = 0;
+        a.excelDash.active = false; a.mirage.active = false; a.mirror.active = false;
+        return;
+      }
+      if (sp === 'godzilla') {
         a.breath.state = 'idle'; a.breath.beamPower = 0;
         a.bite.active = false; a.guard.active = false; a.tailWhip.active = false;
-      } else if (roleKey === 'ghidorah') {
+      } else if (sp === 'ghidorah') {
         a.beam.state = 'idle'; a.beam.beamPower = 0;
         a.bite.active = false; a.evade.active = false; a.gravWave.active = false;
-      } else if (roleKey === 'mothra') {
+      } else if (sp === 'mothra') {
         a.silk.state = 'idle'; a.silk.beamPower = 0;
         a.ram.active = false; a.webShot.active = false; a.silkArmor.active = false;
       }
     };
 
+    const isRoleInvulnerable = (rk) => {
+      const f = state.fighters[rk];
+      return !!(f && f.anim && getSpecies(rk) === 'ghidorah' && typeof f.anim.isInvulnerable === 'function' && f.anim.isInvulnerable());
+    };
+    const isRoleGuarding = (rk) => {
+      const f = state.fighters[rk];
+      return !!(f && f.anim && getSpecies(rk) === 'godzilla' && typeof f.anim.isGuarding === 'function' && f.anim.isGuarding());
+    };
+
     const triggerCocoon = (targetKey, durSec) => {
       const f = state.fighters[targetKey];
       if (!f || !f.anim || (f.anim.down && f.anim.down.active && f.anim.down.fatal)) return;
+      if (isRoleInvulnerable(targetKey)) return;
+      if (isRoleGuarding(targetKey)) {
+        audio.playGuardClang(true);
+        return;
+      }
       cancelActiveAttacks(targetKey);
       f.cocoon.active = true;
       f.cocoon.duration = durSec;
@@ -3259,11 +4724,34 @@
       });
     };
 
+    const triggerShock = (targetKey, durSec) => {
+      const f = state.fighters[targetKey];
+      if (!f || !f.anim || (f.anim.down && f.anim.down.active && f.anim.down.fatal)) return false;
+      if (targetKey === 'ghidorah' && typeof kgAnim.isInvulnerable === 'function' && kgAnim.isInvulnerable()) return false;
+      if (targetKey === 'godzilla' && typeof gzAnim.isGuarding === 'function' && gzAnim.isGuarding()) {
+        audio.playGuardClang(true);
+        return false;
+      }
+      cancelActiveAttacks(targetKey);
+      f.shock.active = true;
+      f.shock.duration = durSec || 2.0;
+      f.shock.timer = durSec || 2.0;
+      const ctr = getTargetCenter(targetKey);
+      spawnShockRing(ctr, [0.42, 0.92, 1.0], 3.8, 0.34);
+      spawnPuff(ctr, 20, {
+        kind: 'spark', speed: 8.5, upSpeed: 5.5, spread: 1.1, gravity: 8.0, bounce: 0.35,
+        size0: 0.22, size1: 0.06, color: [0.55, 0.95, 1.5, 1.0], life: 0.55
+      });
+      return true;
+    };
+
     const applySilkHit = (targetKey, hitPos, dir) => {
       const f = state.fighters[targetKey];
       if (!f || !f.anim) return;
       // Low damage (20), accumulates +20% 受困值 per hit, and rolls random trigger check against total 受困值!
       applyDamage(targetKey, 20, 8, hitPos, dir, [0.92, 0.95, 1.0]);
+      if (targetKey === 'ghidorah' && typeof kgAnim.isInvulnerable === 'function' && kgAnim.isInvulnerable()) return;
+      if (targetKey === 'godzilla' && typeof gzAnim.isGuarding === 'function' && gzAnim.isGuarding()) return;
       if (f.cocoon.active || (f.anim.down && f.anim.down.active && f.anim.down.fatal)) return;
       f.silkTrapMeter = Math.min(100, (f.silkTrapMeter || 0) + 20);
       if (Math.random() * 100 < f.silkTrapMeter) {
@@ -3275,8 +4763,13 @@
     const applyWebSlow = (targetKey, hitPos, dir) => {
       const f = state.fighters[targetKey];
       if (!f || !f.anim) return;
-      // Q Skill: Low damage (15) + 50% Movement Slow for 5.0 seconds!
+      // Q Skill: Low damage (15) + 50% Movement Slow for 5.0 seconds (ignored by Godzilla E Guard Super-Armor!)
       applyDamage(targetKey, 15, 10, hitPos, dir, [0.94, 0.97, 1.0]);
+      if (targetKey === 'ghidorah' && typeof kgAnim.isInvulnerable === 'function' && kgAnim.isInvulnerable()) return;
+      if (targetKey === 'godzilla' && typeof gzAnim.isGuarding === 'function' && gzAnim.isGuarding()) {
+        audio.playGuardClang(true);
+        return;
+      }
       f.webSlow.duration = 5.0;
       f.webSlow.timer = 5.0;
       audio.playCocoonWrap();
@@ -3604,7 +5097,7 @@
             d.vel[1] *= -0.38;
             d.vel[0] *= 0.66;
             d.vel[2] *= 0.66;
-            if (!EnvEngine.isWaterAt(d.pos[0], d.pos[2]) && Math.random() < 0.45) {
+            if (!env.isWaterAt(d.pos[0], d.pos[2]) && Math.random() < 0.45) {
               spawnPuff([d.pos[0], 0.06, d.pos[2]], 1, {
                 speed: 1.2, upSpeed: 0.9, spread: 0.15, gravity: 1.8,
                 size0: 0.18, size1: 0.65, color: [0.38, 0.35, 0.32, 0.36], life: 0.48
@@ -3636,6 +5129,11 @@
           env.colors[(b.startVert + v) * 4 + 2] = b.origCol[v * 4 + 2];
           env.colors[(b.startVert + v) * 4 + 3] = b.origCol[v * 4 + 3];
         }
+        if (env.foliage && b.fVertCount && b.fOrigY) {
+          for (let v = 0; v < b.fVertCount; v++) {
+            env.foliage.positions[(b.fStartVert + v) * 3 + 1] = b.fOrigY[v];
+          }
+        }
       }
       if (env.traps) {
         for (const tr of env.traps) {
@@ -3662,6 +5160,10 @@
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, env.positions);
       gl.bindBuffer(gl.ARRAY_BUFFER, envColBuf);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, env.colors);
+      if (env.foliage && foliageIdxCount > 0) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, foliagePosBuf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, env.foliage.positions);
+      }
     }
 
     function raySurfaceHit(ro, rd, maxDist) {
@@ -3670,7 +5172,7 @@
       if (tLand > 0.2 && tLand < maxDist) {
         const lx = ro[0] + rd[0] * tLand;
         const lz = ro[2] + rd[2] * tLand;
-        if (!EnvEngine.isWaterAt(lx, lz)) {
+        if (!env.isWaterAt(lx, lz)) {
           return { t: tLand, kind: 'ground', normal: [0, 1, 0] };
         }
       }
@@ -3678,7 +5180,7 @@
       if (tSea > 0.2 && tSea < maxDist) {
         const sx = ro[0] + rd[0] * tSea;
         const sz = ro[2] + rd[2] * tSea;
-        if (EnvEngine.isWaterAt(sx, sz)) {
+        if (env.isWaterAt(sx, sz)) {
           return { t: tSea, kind: 'water', normal: [0, 1, 0] };
         }
       }
@@ -3858,6 +5360,7 @@
       f.hp = f.maxHp; f.stagger = 0; f.hitFlash = 0; f.timeSinceHit = 99;
       f.silkTrapMeter = 0;
       f.cocoon.active = false; f.cocoon.timer = 0; f.cocoon.duration = 0;
+      if (f.shock) { f.shock.active = false; f.shock.timer = 0; f.shock.duration = 2.0; }
       f.webSlow.timer = 0;
       f.anim.revive();
       f.anim.groundY = 0;
@@ -3872,13 +5375,16 @@
       particles.length = 0;
       debrisShards.length = 0;
       activeWebs.length = 0;
+      activeLeoMirages.length = 0;
+      activeLeoCounters.length = 0;
+      activeLeoLasers.length = 0;
       state.showcase.demoWalk = false;
 
       for (const k of ALL_ROLES) {
         if (!state.fighters[k] || !state.fighters[k].anim) continue;
         resetFighterCommon(k);
         const a = state.fighters[k].anim;
-        a.pos = [SHOWCASE_ORIGIN[0], 0, SHOWCASE_ORIGIN[2]];
+        a.pos = [SHOWCASE_ORIGIN[0], k === 'leo' ? 1.75 : 0, SHOWCASE_ORIGIN[2]];
         a.yaw = a.targetYaw = 0.0;
       }
       gzAnim.overheatMode = false;
@@ -3897,10 +5403,14 @@
       if (newOpponent === 'auto') {
         state.autoOpponent = true;
         state.opponentRole = randomOpponentFor(state.playerRole);
-      } else if (newOpponent && isValidRole(newOpponent) && newOpponent !== state.playerRole) {
+      } else if (newOpponent === 'mirror') {
+        state.autoOpponent = false;
+        configureMirrorSpecies(state.playerRole);
+        state.opponentRole = 'mirror';
+      } else if (newOpponent && isValidOppRole(newOpponent) && newOpponent !== state.playerRole) {
         state.autoOpponent = false;
         state.opponentRole = newOpponent;
-      } else if (state.autoOpponent || state.opponentRole === state.playerRole || !isValidRole(state.opponentRole)) {
+      } else if (state.autoOpponent || state.opponentRole === state.playerRole || !isValidOppRole(state.opponentRole)) {
         state.opponentRole = randomOpponentFor(state.playerRole);
       }
       if (state.gameMode === 'showcase') {
@@ -3912,19 +5422,33 @@
       particles.length = 0;
       debrisShards.length = 0;
       activeWebs.length = 0;
+      activeLeoMirages.length = 0;
+      activeLeoCounters.length = 0;
+      activeLeoLasers.length = 0;
 
-      for (const k of ALL_ROLES) {
+      for (const k of [...ALL_ROLES, 'mirror']) {
         if (state.fighters[k] && state.fighters[k].anim) resetFighterCommon(k);
       }
 
-      // Spawn Player on Ginza Boulevard facing Tokyo Bay / Opponent near Seawall intersection!
+      // Spawn Player & Opponent on the active map's open spawn coordinates (resting cleanly on hilly terrain!)
       const pAnim = state.fighters[state.playerRole].anim;
       const oAnim = state.fighters[state.opponentRole].anim;
-      pAnim.pos = [-3.2, 0, -2.5];
-      pAnim.yaw = pAnim.targetYaw = 0.52;
-      oAnim.pos = [3.6, 0, 8.2];
-      oAnim.yaw = oAnim.targetYaw = -2.62;
+      const pSp = getSpecies(state.playerRole);
+      const oSp = getSpecies(state.opponentRole);
+      const spA = env.spawnA || [-3.2, 0, -2.5];
+      const spB = env.spawnB || [3.6, 0, 8.2];
+      const gA = env.getGroundHeight ? env.getGroundHeight(spA[0], spA[2]) : 0.0;
+      const gB = env.getGroundHeight ? env.getGroundHeight(spB[0], spB[2]) : 0.0;
+      pAnim.groundY = gA;
+      oAnim.groundY = gB;
+      pAnim.pos = [spA[0], gA + (pSp === 'leo' ? 1.75 : 0), spA[2]];
+      oAnim.pos = [spB[0], gB + (oSp === 'leo' ? 1.75 : 0), spB[2]];
+      const yawToOpp = Math.atan2(spB[0] - spA[0], spB[2] - spA[2]);
+      pAnim.yaw = pAnim.targetYaw = yawToOpp;
+      oAnim.yaw = oAnim.targetYaw = yawToOpp + Math.PI;
+      if (leoAnim && state.gameMode === 'training') leoAnim.shineStrike.ultEnergy = 100;
       kgAnim.wingsSpread = (state.playerRole === 'ghidorah');
+      if (mirrorAnims.ghidorah) mirrorAnims.ghidorah.wingsSpread = false;
 
       resetBuildings();
       snapFollowCamera();
@@ -3946,6 +5470,7 @@
       wantYaw: 3.65,
       wantPitch: 0.22,
       dist: 10.8,
+      curDist: 10.8,
       target: [0, 2.2, 2.5]
     };
 
@@ -3955,6 +5480,9 @@
         return s === 'firing' ? 'firing' : s === 'charging' ? 'charging' : 'normal';
       } else if (state.playerRole === 'ghidorah') {
         const s = kgAnim.beam.state;
+        return s === 'firing' ? 'firing' : s === 'charging' ? 'charging' : 'normal';
+      } else if (state.playerRole === 'leo' && leoAnim) {
+        const s = leoAnim.crossLaser.state;
         return s === 'firing' ? 'firing' : s === 'charging' ? 'charging' : 'normal';
       } else if (mlAnim) {
         const s = mlAnim.silk.state;
@@ -3968,6 +5496,7 @@
       cam.yaw = cam.wantYaw = pAnim.yaw + Math.PI;
       cam.pitch = cam.wantPitch = state.playerRole === 'mothra' ? 0.24 : 0.20;
       cam.dist = state.playerRole === 'ghidorah' ? 11.8 : (state.playerRole === 'mothra' ? 9.2 : 10.2);
+      cam.curDist = cam.dist;
       cam.target = [pAnim.pos[0], pAnim.pos[1] + (state.playerRole === 'mothra' ? 1.35 : 2.2), pAnim.pos[2]];
     }
 
@@ -4110,12 +5639,15 @@
           kgAnim.toggleWingsSpread();
         } else if (state.playerRole === 'godzilla') {
           gzAnim.toggleEmberPreview();
+        } else if (state.playerRole === 'leo') {
+          triggerPlayerSkillF();
         }
         // Mothra Larva has NO form transformation!
       } else if (e.code === 'Tab' && (state.gameMode === 'training' || state.gameMode === 'showcase')) {
         e.preventDefault();
-        const nextR = state.playerRole === 'godzilla' ? 'ghidorah' : (state.playerRole === 'ghidorah' && mlAnim ? 'mothra' : 'godzilla');
-        setPlayerRole(nextR);
+        const avail = ALL_ROLES.filter(isValidRole);
+        const curIdx = avail.indexOf(state.playerRole);
+        setPlayerRole(avail[(curIdx + 1) % avail.length]);
       } else if (e.code === 'KeyV') {
         triggerPlayerRoar();
       } else if (e.code === 'KeyX' && (state.gameMode === 'training' || state.gameMode === 'showcase')) {
@@ -4135,7 +5667,8 @@
       } else if (state.gameMode === 'showcase' && e.code === 'Digit5') {
         setShowcasePreset('tail');
       } else if (e.code === 'KeyR') {
-        resetMatch();
+        if (state.arcade && state.arcade.active) retryArcadeStage();
+        else resetMatch();
       }
     });
     window.addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -4286,12 +5819,20 @@
         mlAnim.webShot.cooldownLeft = 0;
         mlAnim.jump.cooldownLeft = 0;
       }
+      if (leoAnim) {
+        leoAnim.excelDash.cooldownLeft = 0;
+        leoAnim.crossLaser.cooldownLeft = 0;
+        leoAnim.mirage.cooldownLeft = 0;
+        leoAnim.mirror.cooldownLeft = 0;
+        leoAnim.flight.energy = leoAnim.flight.maxEnergy;
+        leoAnim.shineStrike.ultEnergy = leoAnim.shineStrike.maxUltEnergy;
+      }
     }
 
     // ======================== Player Actions ========================
     function isPlayerCocooned() {
       const f = state.fighters[state.playerRole];
-      return !!(f && f.cocoon && f.cocoon.active);
+      return !!(f && ((f.cocoon && f.cocoon.active) || (f.shock && f.shock.active)));
     }
 
     function triggerPlayerRoar() {
@@ -4318,6 +5859,13 @@
         }
       } else if (state.playerRole === 'ghidorah') {
         if (kgAnim.triggerSnakeBiteCombo()) {
+          return true;
+        }
+      } else if (state.playerRole === 'leo' && leoAnim) {
+        if (leoAnim.triggerExcelDash()) {
+          if (state.cameraMode === 'follow') leoAnim.yaw = cam.yaw + Math.PI;
+          audio.playEvadeWhoosh();
+          audio.playMothraWingFlap();
           return true;
         }
       } else if (mlAnim) {
@@ -4352,6 +5900,16 @@
           audio.playGravityBeams(kgAnim.beam.chargeDuration, kgAnim.beam.fireDuration);
           return true;
         }
+      } else if (state.playerRole === 'leo' && leoAnim) {
+        if (state.gameMode === 'showcase' && leoAnim.crossLaser.state === 'cooling') {
+          leoAnim.crossLaser.state = 'idle';
+          leoAnim.crossLaser.timer = 0;
+        }
+        if (leoAnim.triggerCrossLaser()) {
+          if (state.cameraMode === 'follow') leoAnim.yaw = cam.yaw + Math.PI;
+          audio.playCrossLaser();
+          return true;
+        }
       } else if (mlAnim) {
         if (state.gameMode === 'showcase' && mlAnim.silk.state === 'cooling') {
           mlAnim.silk.state = 'idle';
@@ -4373,7 +5931,7 @@
       enforceShowcaseZeroCooldowns();
       if (state.playerRole === 'godzilla') {
         if (gzAnim.triggerJump()) {
-          audio.playStomp(0.9, state.gameMode !== 'showcase' && EnvEngine.isWaterAt(gzAnim.pos[0], gzAnim.pos[2]));
+          audio.playStomp(0.9, state.gameMode !== 'showcase' && env.isWaterAt(gzAnim.pos[0], gzAnim.pos[2]));
           return true;
         }
       } else if (state.playerRole === 'ghidorah') {
@@ -4384,7 +5942,13 @@
         if (res) {
           if (state.gameMode === 'showcase') kgAnim.flight.energy = kgAnim.flight.maxEnergy;
           if (res.mode === 'flap') audio.playWingFlap();
-          else audio.playStomp(0.85, state.gameMode !== 'showcase' && EnvEngine.isWaterAt(kgAnim.pos[0], kgAnim.pos[2]));
+          else audio.playStomp(0.85, state.gameMode !== 'showcase' && env.isWaterAt(kgAnim.pos[0], kgAnim.pos[2]));
+          return true;
+        }
+      } else if (state.playerRole === 'leo' && leoAnim) {
+        if (leoAnim.triggerFlap()) {
+          if (state.gameMode === 'showcase') leoAnim.flight.energy = leoAnim.flight.maxEnergy;
+          audio.playMothraWingFlap();
           return true;
         }
       } else if (mlAnim) {
@@ -4403,7 +5967,7 @@
       enforceShowcaseZeroCooldowns();
       if (state.playerRole === 'godzilla') {
         if (gzAnim.triggerGuard()) {
-          audio.playStomp(1.05, EnvEngine.isWaterAt(gzAnim.pos[0], gzAnim.pos[2]));
+          audio.playStomp(1.05, env.isWaterAt(gzAnim.pos[0], gzAnim.pos[2]));
           state.shake = Math.max(state.shake, 0.26);
           spawnPuff([gzAnim.pos[0], (gzAnim.groundY || 0) + 0.10, gzAnim.pos[2]], 10, {
             speed: 2.6, upSpeed: 1.3, spread: 1.1, gravity: 1.6,
@@ -4426,6 +5990,13 @@
           });
           return true;
         }
+      } else if (state.playerRole === 'leo' && leoAnim) {
+        // Mothra Leo E: 反光鱗粉鏡壁 (-70% dmg + Beam Reflect Counter!)
+        if (leoAnim.triggerMirror()) {
+          audio.playGravityField();
+          spawnShockRing([leoAnim.pos[0], leoAnim.pos[1], leoAnim.pos[2]], [0.55, 1.0, 0.85], 3.4, 0.36);
+          return true;
+        }
       } else if (mlAnim) {
         // Mothra E: 白絲護甲 (+30% DEF for 10s!)
         if (mlAnim.triggerSilkArmor()) {
@@ -4444,7 +6015,7 @@
     function spawnGravityFieldRocks(center, radius) {
       debrisShards.length = 0;
       levitatingRocks.length = 0;
-      const baseY = EnvEngine.getGroundHeight ? EnvEngine.getGroundHeight(center[0], center[2]) : 0.0;
+      const baseY = env.getGroundHeight ? env.getGroundHeight(center[0], center[2]) : 0.0;
       for (let i = 0; i < 20; i++) {
         const ang = (i / 20) * Math.PI * 2 + Math.random() * 0.4;
         const rad = (0.20 + 0.78 * Math.random()) * radius;
@@ -4482,11 +6053,40 @@
           }
           return true;
         }
+      } else if (state.playerRole === 'leo' && leoAnim) {
+        // Mothra Leo Q: 蜃樓幻影 (56 tiny swarming exploding mini-moths!)
+        if (leoAnim.triggerMirage()) {
+          if (state.cameraMode === 'follow') leoAnim.yaw = cam.yaw + Math.PI;
+          audio.playEvadeWhoosh();
+          audio.playMothraWingFlap();
+          return true;
+        }
       } else if (mlAnim) {
         // Mothra Q: 蜘蛛網彈 (Launches spinning spiderweb -> 50% Slow for 5s!)
         if (mlAnim.triggerWebShot()) {
           if (state.cameraMode === 'follow') mlAnim.yaw = cam.yaw + Math.PI;
           audio.playWebShot();
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function triggerPlayerSkillF() {
+      if (state.winner || state.battleIntro.active || isPlayerCocooned()) return false;
+      audio.ensure();
+      enforceShowcaseZeroCooldowns();
+      if (state.playerRole === 'leo' && leoAnim) {
+        const foeKey = getFoeKey('leo');
+        const foeAnim = (state.gameMode !== 'showcase' && state.fighters[foeKey]) ? state.fighters[foeKey].anim : null;
+        const tx = foeAnim ? foeAnim.pos[0] : (leoAnim.pos[0] + Math.sin(leoAnim.yaw) * 8.5);
+        const tz = foeAnim ? foeAnim.pos[2] : (leoAnim.pos[2] + Math.cos(leoAnim.yaw) * 8.5);
+        const ty = env.getGroundHeight ? env.getGroundHeight(tx, tz) : 0.0;
+        const forceAllow = (state.gameMode !== 'battle');
+        if (leoAnim.triggerShineStrike([tx, ty, tz], forceAllow)) {
+          audio.playGravityField();
+          audio.playRoar('mothra');
+          state.shake = Math.max(state.shake, 0.35);
           return true;
         }
       }
@@ -4540,46 +6140,61 @@
       const target = state.fighters[targetKey];
       const anim = target.anim;
       const attackerKey = getFoeKey(targetKey);
+      const tSp = getSpecies(targetKey);
+      const aSp = getSpecies(attackerKey);
+      const atkAnim = state.fighters[attackerKey] ? state.fighters[attackerKey].anim : null;
 
-      // 1) Ghidorah E Invulnerability Window (0.10s..0.58s): 100% immune to damage & stagger!
-      if (targetKey === 'ghidorah' && typeof kgAnim.isInvulnerable === 'function' && kgAnim.isInvulnerable()) {
+      // 1) Ghidorah E Full-Duration Invulnerability Window: 100% immune to damage, stagger & CC!
+      if (isRoleInvulnerable(targetKey)) {
         if (hitWorldPos) spawnShockRing(hitWorldPos, [1.0, 0.94, 0.55], 2.2, 0.22);
         return;
       }
 
-      // 2) Ghidorah E Startup/Recovery Vulnerable Punish (+15% dmg & +55 bonus stagger -> high knockdown chance!)
-      const kgEvadeVuln = (targetKey === 'ghidorah' && typeof kgAnim.isEvadeVulnerable === 'function' && kgAnim.isEvadeVulnerable());
-      const vulnDmgMult = kgEvadeVuln ? 1.15 : 1.0;
-      const vulnBonusStagger = (kgEvadeVuln && dmg >= 15) ? 55 : 0;
-      if (kgEvadeVuln && knockDir && typeof kgAnim.applyLaunchImpulse === 'function') {
-        kgAnim.applyLaunchImpulse(knockDir[0] * 5.2, knockDir[2] * 5.2, 1.05);
-      }
+      const vulnDmgMult = 1.0;
+      const vulnBonusStagger = 0;
 
-      // 3) Godzilla E Dual-Arm Guard (-70% dmg, capped at -80% total with Normal Defense, 100% Super-Armor + Perfect Guard!)
-      const gzGuarding = (targetKey === 'godzilla' && typeof gzAnim.isGuarding === 'function' && gzAnim.isGuarding());
-      if (gzGuarding && typeof gzAnim.isPerfectGuardWindow === 'function' && gzAnim.isPerfectGuardWindow() && dmg >= 18) {
-        gzAnim.onPerfectGuard();
+      // 3) Godzilla E Dual-Arm Guard (-85% dmg, capped at -88% total with Normal Defense, 100% Super-Armor + Perfect Guard!)
+      const gzGuarding = isRoleGuarding(targetKey);
+      if (gzGuarding && typeof anim.isPerfectGuardWindow === 'function' && anim.isPerfectGuardWindow() && dmg >= 18) {
+        anim.onPerfectGuard();
         audio.playGuardClang(true);
-        spawnShockRing([gzAnim.pos[0], gzAnim.pos[1] + 1.9, gzAnim.pos[2]], [0.35, 0.95, 1.0], 3.8, 0.34);
+        spawnShockRing([anim.pos[0], anim.pos[1] + 1.9, anim.pos[2]], [0.35, 0.95, 1.0], 3.8, 0.34);
       }
 
-      const atkMult = (!optsDmg.isEnvTrap && attackerKey === 'godzilla' && gzAnim.overheatMode) ? 1.12 : 1.0;
-      const gzStanceDef = (targetKey === 'godzilla') ? (gzAnim.overheatMode ? 1.05 : 0.70) : 1.0;
-      const gzGuardDef = gzGuarding ? 0.30 : 1.0;
-      const combinedGzDef = Math.max(0.20, gzStanceDef * gzGuardDef);
-      const gzStagDef = (targetKey === 'godzilla' && !gzAnim.overheatMode) ? 0.75 : 1.0;
-      const kgAirStag = (targetKey === 'ghidorah' && kgAnim.flight.airborne) ? 1.20 : 1.0;
+      const atkMult = (!optsDmg.isEnvTrap && aSp === 'godzilla' && atkAnim && atkAnim.overheatMode) ? 1.12 : 1.0;
+      const gzStanceDef = (tSp === 'godzilla') ? (anim.overheatMode ? 1.05 : 0.70) : 1.0;
+      const gzGuardDef = gzGuarding ? 0.15 : 1.0;
+      const combinedGzDef = Math.max(0.12, gzStanceDef * gzGuardDef);
+      const gzStagDef = (tSp === 'godzilla' && !anim.overheatMode) ? 0.75 : 1.0;
+      const kgAirStag = ((tSp === 'ghidorah' && anim.flight && anim.flight.airborne) || (tSp === 'leo' && (anim.pos[1] - anim.groundY) > 2.2)) ? 1.20 : 1.0;
 
-      const superArmor = (targetKey === 'godzilla' && typeof anim.hasSuperArmor === 'function' && anim.hasSuperArmor());
+      const superArmor = (tSp === 'godzilla' && typeof anim.hasSuperArmor === 'function' && anim.hasSuperArmor());
       const downProt = (anim.down.active && !optsDmg.ignoreDownMult) ? 0.35 : 1.0;
       const biteArmorMult = (superArmor && !gzGuarding) ? 0.55 : 1.0;
       // Cryo Ice-Shell Protection (0.75x damage, shatters early at 140 accumulated damage!)
       const freezeMult = (anim.freeze && anim.freeze.active) ? 0.75 : 1.0;
       // Mothra Larva E Skill: 白絲護甲 (+30% Defense -> 0.70x damage taken for 10 seconds!)
-      const mlArmorDef = (targetKey === 'mothra' && mlAnim && mlAnim.silkArmor && mlAnim.silkArmor.buffTimer > 0) ? 0.70 : 1.0;
+      const mlArmorDef = (tSp === 'mothra' && anim.silkArmor && anim.silkArmor.buffTimer > 0) ? 0.70 : 1.0;
+      // Mothra Leo E Skill: 反光鱗粉鏡壁 (-70% dmg taken + instant Refracted Solar Counter-Beam vs enemy beams!)
+      const leoMirrorOn = (tSp === 'leo' && anim.mirror && anim.mirror.active);
+      const leoMirrorDef = leoMirrorOn ? 0.30 : 1.0;
+      if (leoMirrorOn && optsDmg.isBeam && !optsDmg.isCounter && anim.mirror.reflectCooldown <= 0 && attackerKey !== targetKey) {
+        anim.mirror.reflectCooldown = 0.48;
+        anim.addUltEnergy(18);
+        audio.playGuardClang(true);
+        const lCtr = getTargetCenter(targetKey);
+        const aCtr = getTargetCenter(attackerKey);
+        activeLeoCounters.push({ p0: lCtr.slice(), p1: aCtr.slice(), age: 0, life: 0.36 });
+        spawnShockRing(lCtr, [0.55, 1.0, 0.88], 4.2, 0.32);
+        applyDamage(attackerKey, 42, 22, aCtr, v3.norm(v3.sub(aCtr, lCtr)), [0.65, 1.0, 0.78], { isCounter: true });
+      }
 
-      const finalDmg = dmg * downProt * biteArmorMult * combinedGzDef * mlArmorDef * atkMult * vulnDmgMult * freezeMult;
+      const finalDmg = dmg * downProt * biteArmorMult * combinedGzDef * mlArmorDef * leoMirrorDef * atkMult * vulnDmgMult * freezeMult;
       target.hp = Math.max(0, target.hp - finalDmg);
+      // Mothra Leo builds Ultimate Energy (0..100%) via dealing damage (~1 full Shine Strike Buster per match!)
+      if (aSp === 'leo' && atkAnim && !optsDmg.isUlt && !optsDmg.isEnvTrap && finalDmg > 0) {
+        atkAnim.addUltEnergy(finalDmg * 0.165);
+      }
       target.hitFlash = superArmor ? 0.38 : 1.0;
       target.timeSinceHit = 0;
       if (targetKey !== state.playerRole && !optsDmg.isEnvTrap) {
@@ -4638,12 +6253,17 @@
         target.hp = 0;
         if (anim.freeze && anim.freeze.active) anim.breakFreeze();
         if (target.cocoon) { target.cocoon.active = false; target.cocoon.timer = 0; }
+        if (target.shock) { target.shock.active = false; target.shock.timer = 0; }
         anim.triggerKnockdown(true);
         audio.playCrashCollapse();
         state.winner = attackerKey;
+        if (state.arcade.active && state.winner === state.playerRole && state.arcade.stageIndex >= state.arcade.stages.length - 1) {
+          state.arcade.cleared = true;
+          state.arcade.elapsedSec = (performance.now() - state.arcade.startTimeMs) / 1000;
+        }
         const winnerAnim = state.fighters[state.winner] ? state.fighters[state.winner].anim : null;
         if (winnerAnim && winnerAnim.triggerRoar) winnerAnim.triggerRoar();
-        audio.playRoar(state.winner);
+        audio.playRoar(getSpecies(state.winner));
         state.shake = 1.0;
         return;
       }
@@ -4669,7 +6289,32 @@
       tr.respawnTimer = (state.gameMode === 'training') ? 20.0 : 0.0;
       const basePos = [tr.x, 0.2, tr.z];
 
-      if (tr.kind === 'cryoTower') {
+      if (tr.kind === 'electricPylon') {
+        // High-Voltage Transmission Pylon Rupture -> Blue-White Electric Arc Blast + 2.0s Shock Paralysis CC!
+        const gy = tr.baseY || (env.getGroundHeight ? env.getGroundHeight(tr.x, tr.z) : 0.0);
+        audio.playElectricShock();
+        audio.playCrashCollapse();
+        state.shake = Math.min(1.0, state.shake + 0.62);
+        spawnImpactFlare([tr.x, gy + 2.2, tr.z], [0.52, 0.96, 1.45], 2.4, 6.2, 0.34);
+        spawnShockRing([tr.x, gy + 0.35, tr.z], [0.35, 0.92, 1.45], tr.blastRadius * 1.25, 0.45);
+        spawnShockRing([tr.x, gy + 1.85, tr.z], [0.75, 0.96, 1.55], tr.blastRadius * 0.92, 0.36);
+        spawnPuff([tr.x, gy + 1.8, tr.z], 36, {
+          kind: 'streak', speed: 13.5, upSpeed: 9.0, spread: 1.6, gravity: 12.0, bounce: 0.4,
+          size0: 0.28, size1: 0.08, color: [0.48, 0.94, 1.6, 1.0], life: 0.72
+        });
+        spawnPuff([tr.x, gy + 1.2, tr.z], 14, {
+          speed: 3.4, upSpeed: 3.2, spread: 1.4, gravity: -0.5,
+          size0: 0.75, size1: 2.8, color: [0.22, 0.28, 0.36, 0.55], life: 1.35
+        });
+        for (const k of getActiveRoles()) {
+          const a = state.fighters[k].anim;
+          const d = Math.hypot(a.pos[0] - tr.x, a.pos[2] - tr.z);
+          if (d <= tr.blastRadius && (a.pos[1] - gy) < 6.4) {
+            applyDamage(k, tr.damage, tr.stagger, [a.pos[0], a.pos[1] + 1.6, a.pos[2]], null, [0.45, 0.94, 1.0], { isEnvTrap: true });
+            triggerShock(k, tr.shockSec || 2.0);
+          }
+        }
+      } else if (tr.kind === 'cryoTower') {
         // Liquid Nitrogen Cryo Tower Burst -> 5.5m Freezing Mist Cloud (2.0s freeze!)
         audio.playCryoBurst();
         state.shake = Math.min(1.0, state.shake + 0.48);
@@ -4775,10 +6420,10 @@
 
       // Scorch or frost the collapsed trap vertices in VBO
       for (let v = 0; v < tr.vertCount; v++) {
-        if (tr.kind === 'cryoTower') {
-          env.colors[(tr.startVert + v) * 4]     = 0.45;
-          env.colors[(tr.startVert + v) * 4 + 1] = 0.72;
-          env.colors[(tr.startVert + v) * 4 + 2] = 0.88;
+        if (tr.kind === 'cryoTower' || tr.kind === 'electricPylon') {
+          env.colors[(tr.startVert + v) * 4]     = tr.kind === 'electricPylon' ? 0.20 : 0.45;
+          env.colors[(tr.startVert + v) * 4 + 1] = tr.kind === 'electricPylon' ? 0.34 : 0.72;
+          env.colors[(tr.startVert + v) * 4 + 2] = tr.kind === 'electricPylon' ? 0.46 : 0.88;
           env.colors[(tr.startVert + v) * 4 + 3] = 0.85;
         } else {
           env.colors[(tr.startVert + v) * 4]     = 0.10;
@@ -4862,7 +6507,7 @@
     }
 
     function updateDestructibleBuildings(dt) {
-      let dirtyPos = false, dirtyCol = false;
+      let dirtyPos = false, dirtyCol = false, dirtyFoliage = false;
       for (const b of env.buildings) {
         if (b.crushHit > 0) {
           damageBuilding(b, b.crushHit, false, false);
@@ -4883,11 +6528,19 @@
               size: 0.19, color: [0.30, 0.28, 0.26], heat: 0.0, life: 1.25
             });
           }
+          const baseB = b.baseY || 0.0;
           for (let v = 0; v < b.vertCount; v++) {
             const oy = b.origY[v];
-            // Jagged rubble mound profile at collapsed height
+            // Jagged rubble mound profile relative to hillside baseY!
             const jag = 0.82 + 0.35 * Math.sin(v * 3.7 + b.id);
-            env.positions[(b.startVert + v) * 3 + 1] = oy * b.collapseScale * jag;
+            env.positions[(b.startVert + v) * 3 + 1] = baseB + (oy - baseB) * b.collapseScale * jag;
+          }
+          if (env.foliage && b.fVertCount && b.fOrigY) {
+            for (let v = 0; v < b.fVertCount; v++) {
+              const fy = b.fOrigY[v];
+              env.foliage.positions[(b.fStartVert + v) * 3 + 1] = baseB + (fy - baseB) * b.collapseScale;
+            }
+            dirtyFoliage = true;
           }
           dirtyPos = true;
         }
@@ -4910,10 +6563,11 @@
           if (tr.triggered && tr.collapseScale > 0.22) {
             tr.collapseScale = Math.max(0.22, tr.collapseScale - dt * 2.4);
             tr.h = tr.maxH * tr.collapseScale;
+            const baseT = tr.baseY || 0.0;
             for (let v = 0; v < tr.vertCount; v++) {
               const oy = tr.origY[v];
               const jag = 0.78 + 0.36 * Math.sin(v * 4.3 + tr.id);
-              env.positions[(tr.startVert + v) * 3 + 1] = oy * tr.collapseScale * jag;
+              env.positions[(tr.startVert + v) * 3 + 1] = baseT + (oy - baseT) * tr.collapseScale * jag;
             }
             dirtyPos = true;
           } else if (tr.triggered && state.gameMode === 'training' && tr.respawnTimer > 0) {
@@ -4931,8 +6585,14 @@
               }
               dirtyPos = true;
               dirtyCol = true;
-              spawnShockRing([tr.x, 0.12, tr.z], tr.kind === 'cryoTower' ? [0.45, 0.90, 1.0] : [1.0, 0.75, 0.25], 2.2, 0.32);
+              spawnShockRing([tr.x, (tr.baseY || 0) + 0.12, tr.z], tr.kind === 'cryoTower' || tr.kind === 'electricPylon' ? [0.45, 0.90, 1.0] : [1.0, 0.75, 0.25], 2.2, 0.32);
             }
+          } else if (!tr.triggered && tr.kind === 'electricPylon' && Math.random() < dt * 2.6) {
+            // Subtle crackling cyan-blue high-voltage insulator spark on intact electric pylons!
+            spawnPuff([tr.x + (Math.random() - 0.5) * 2.4, (tr.baseY || 0) + tr.h * 0.74, tr.z + (Math.random() - 0.5) * 1.4], 1, {
+              kind: 'spark', speed: 2.2, upSpeed: 1.0, spread: 0.25, gravity: 4.0,
+              size0: 0.16, size1: 0.04, color: [0.45, 0.94, 1.5, 1.0], life: 0.26
+            });
           } else if (!tr.triggered && tr.kind === 'cryoTower' && Math.random() < dt * 3.2) {
             // Subtle white liquid-nitrogen vapor mist venting from intact Cryo Towers!
             spawnPuff([tr.x, tr.h * 0.75, tr.z], 1, {
@@ -4950,6 +6610,10 @@
         gl.bindBuffer(gl.ARRAY_BUFFER, envColBuf);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, env.colors);
       }
+      if (dirtyFoliage && env.foliage && foliageIdxCount > 0) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, foliagePosBuf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, env.foliage.positions);
+      }
     }
 
     // ======================== Smart Kaiju Opponent AI ========================
@@ -4957,10 +6621,11 @@
       if (!state.aiEnabled || state.winner) return {};
       const myF = state.fighters[aiRole];
       if (!myF || !myF.anim) return {};
+      const aiSp = getSpecies(aiRole);
       const me = myF.anim;
       const foeKey = getFoeKey(aiRole);
       const foe = state.fighters[foeKey].anim;
-      if (me.down.active || (me.freeze && me.freeze.active) || (me.gravLift && me.gravLift.active) || (myF.cocoon && myF.cocoon.active)) return {};
+      if (me.down.active || (me.freeze && me.freeze.active) || (me.gravLift && me.gravLift.active) || (myF.cocoon && myF.cocoon.active) || (myF.shock && myF.shock.active)) return {};
 
       const dx = foe.pos[0] - me.pos[0];
       const dz = foe.pos[2] - me.pos[2];
@@ -4968,26 +6633,42 @@
       const desiredYaw = Math.atan2(dx, dz);
       const yawErr = Math.atan2(Math.sin(desiredYaw - me.yaw), Math.cos(desiredYaw - me.yaw));
 
-      // Reactive Defensive AI Reflexes
-      if (aiRole === 'godzilla') {
-        const incomingDanger = (foe.gravWave && foe.gravWave.active && foe.gravWave.phase === 'charging' && dist < 8.5)
+      // Reactive Defensive AI Reflexes (including dodging / guarding Mothra Leo's Shine Strike Buster telegraph!)
+      const leoUltWarning = !!(foe.shineStrike && foe.shineStrike.active && foe.shineStrike.timer < foe.shineStrike.telegraphDur);
+      if (aiSp === 'godzilla') {
+        const incomingDanger = leoUltWarning
+                            || (foe.gravWave && foe.gravWave.active && foe.gravWave.phase === 'charging' && dist < 8.5)
                             || (foe.beam && foe.beam.state === 'charging' && foe.beam.timer > 0.45)
+                            || (foe.crossLaser && foe.crossLaser.state === 'charging')
                             || (foe.bite && foe.bite.active && dist < 4.5)
                             || (foe.ram && foe.ram.active && dist < 5.2);
-        if (incomingDanger && me.guard.cooldownLeft <= 0 && Math.random() < dt * 3.4) {
+        if (incomingDanger && me.guard.cooldownLeft <= 0 && Math.random() < dt * 3.8) {
           if (me.triggerGuard()) audio.playGuardClang(false);
         }
-      } else if (aiRole === 'ghidorah') {
-        const incomingDanger = (foe.tailWhip && foe.tailWhip.active && dist < 6.0)
+      } else if (aiSp === 'ghidorah') {
+        const incomingDanger = leoUltWarning
+                            || (foe.tailWhip && foe.tailWhip.active && dist < 6.0)
                             || (foe.bite && foe.bite.active && dist < 5.0)
                             || (foe.breath && foe.breath.state === 'charging' && foe.breath.timer > 0.55)
+                            || (foe.crossLaser && foe.crossLaser.state === 'charging')
                             || (foe.ram && foe.ram.active && dist < 5.0);
-        if (incomingDanger && me.evade.cooldownLeft <= 0 && Math.random() < dt * 3.8) {
+        if (incomingDanger && me.evade.cooldownLeft <= 0 && Math.random() < dt * 4.2) {
           if (me.triggerEvade(state.ai.strafeDir)) audio.playEvadeWhoosh();
         }
-      } else if (aiRole === 'mothra') {
+      } else if (aiSp === 'mothra') {
+        if (leoUltWarning && me.jump && me.jump.cooldownLeft <= 0 && !me.jump.airborne && Math.random() < dt * 5.0) {
+          if (me.triggerJump()) audio.playMothraJump();
+        }
         if (me.silkArmor.cooldownLeft <= 0 && (myF.hp < myF.maxHp * 0.85 || dist < 6.5) && Math.random() < dt * 1.4) {
           if (me.triggerSilkArmor()) audio.playSilkSpray();
+        }
+      } else if (aiSp === 'leo') {
+        const incomingBeam = (foe.breath && (foe.breath.state === 'charging' || foe.breath.state === 'firing'))
+                          || (foe.beam && (foe.beam.state === 'charging' || foe.beam.state === 'firing'))
+                          || (foe.silk && foe.silk.state === 'firing')
+                          || (foe.crossLaser && foe.crossLaser.state === 'firing');
+        if (incomingBeam && me.mirror.cooldownLeft <= 0 && Math.random() < dt * 4.0) {
+          if (me.triggerMirror()) audio.playGravityField();
         }
       }
 
@@ -4996,16 +6677,34 @@
         state.ai.decisionTimer = 0.42 + Math.random() * 0.50;
         if (Math.random() < 0.3) state.ai.strafeDir *= -1;
 
-        if (aiRole === 'godzilla') {
-          const wantOverheat = (dist > 6.5 || foe.pos[1] - foe.groundY > 1.2) && state.fighters.godzilla.hp > 260;
+        if (aiSp === 'godzilla') {
+          const wantOverheat = (dist > 6.5 || foe.pos[1] - foe.groundY > 1.2) && myF.hp > 260;
           if (wantOverheat !== me.overheatMode && Math.random() < 0.45) me.toggleOverheatMode();
-        } else if (aiRole === 'ghidorah') {
+        } else if (aiSp === 'ghidorah') {
           if (!me.flight.airborne && dist > 4.6 && dist < 8.5 && me.wingsSpread && Math.random() < 0.40) {
             me.wingsSpread = false;
           }
         }
 
-        if (aiRole === 'mothra') {
+        if (aiSp === 'leo') {
+          if (me.shineStrike.ultEnergy >= me.shineStrike.maxUltEnergy && Math.random() < 0.72) {
+            const ty = env.getGroundHeight ? env.getGroundHeight(foe.pos[0], foe.pos[2]) : 0.0;
+            if (me.triggerShineStrike([foe.pos[0], ty, foe.pos[2]], false)) {
+              audio.playGravityField();
+              audio.playRoar('mothra');
+            }
+          } else if (Math.abs(yawErr) < 0.55) {
+            if (dist >= 4.0 && dist <= 16.5 && me.mirage.cooldownLeft <= 0 && Math.random() < 0.34) {
+              if (me.triggerMirage()) { audio.playEvadeWhoosh(); audio.playMothraWingFlap(); }
+            } else if (dist < 6.2 && me.excelDash.cooldownLeft <= 0 && Math.random() < 0.45) {
+              if (me.triggerExcelDash()) { audio.playEvadeWhoosh(); audio.playMothraWingFlap(); }
+            } else if (dist >= 3.2 && dist <= 15.5 && me.crossLaser.cooldownLeft <= 0 && Math.random() < 0.65) {
+              if (me.triggerCrossLaser()) audio.playCrossLaser();
+            } else if (me.flight.energy > 45 && Math.random() < 0.30) {
+              if (me.triggerFlap()) audio.playMothraWingFlap();
+            }
+          }
+        } else if (aiSp === 'mothra') {
           if (Math.abs(yawErr) < 0.55) {
             if (dist >= 4.0 && dist <= 15.0 && me.webShot.cooldownLeft <= 0 && Math.random() < 0.42) {
               if (me.triggerWebShot()) audio.playWebShot();
@@ -5017,43 +6716,43 @@
               if (me.triggerJump()) audio.playMothraJump();
             }
           }
-        } else if (aiRole === 'godzilla' && dist < 5.2 && Math.abs(foe.pos[1] - me.pos[1]) < 2.8 && me.tailWhip.cooldownLeft <= 0 && Math.random() < 0.42) {
+        } else if (aiSp === 'godzilla' && dist < 5.2 && Math.abs(foe.pos[1] - me.pos[1]) < 2.8 && me.tailWhip.cooldownLeft <= 0 && Math.random() < 0.42) {
           if (me.triggerTailWhip()) audio.playTailWhip();
         } else if (Math.abs(yawErr) < 0.48) {
-          if (aiRole === 'ghidorah' && dist >= 3.5 && dist <= 16.5 && !foe.down.active && me.gravWave.cooldownLeft <= 0 && Math.random() < 0.38) {
+          if (aiSp === 'ghidorah' && dist >= 3.5 && dist <= 16.5 && !foe.down.active && me.gravWave.cooldownLeft <= 0 && Math.random() < 0.38) {
             if (me.triggerGravityWave()) audio.playGravityField();
           } else if (dist < 4.8 && Math.abs(foe.pos[1] - me.pos[1]) < 2.2) {
-            if (aiRole === 'godzilla') {
+            if (aiSp === 'godzilla') {
               if (me.triggerBite()) audio.playBiteSnap(true);
             } else {
               me.triggerSnakeBiteCombo();
             }
-          } else if (dist >= 5.2 && dist <= 19.5 && Math.random() < 0.48) {
-            if (aiRole === 'godzilla') {
+          } else if (dist >= 4.8 && dist <= (aiSp === 'godzilla' ? 34.0 : 33.0) && Math.random() < (dist > 14.0 ? 0.68 : 0.52)) {
+            if (aiSp === 'godzilla') {
               if (me.triggerAtomicBreath()) audio.playAtomicBreath(me.breath.chargeDuration, me.breath.fireDuration);
             } else {
               if (me.triggerGravityBeams()) audio.playGravityBeams(me.beam.chargeDuration, me.beam.fireDuration);
             }
-          } else if (aiRole === 'ghidorah' && dist > 6.5 && Math.random() < 0.38) {
+          } else if (aiSp === 'ghidorah' && dist > 6.5 && Math.random() < 0.38) {
             if (!me.wingsSpread) me.wingsSpread = true;
             const r = me.triggerJumpOrFlap();
             if (r && r.mode === 'flap') audio.playWingFlap();
-          } else if (aiRole === 'godzilla' && dist > 5.0 && dist < 8.5 && Math.random() < 0.22) {
+          } else if (aiSp === 'godzilla' && dist > 5.0 && dist < 8.5 && Math.random() < 0.22) {
             if (me.triggerJump()) audio.playStomp(0.85, false);
           }
         }
       }
 
-      if (aiRole === 'ghidorah' && me.flight.airborne && me.wingsSpread && me.flight.velY < -0.5 && me.flight.energy > 45 && Math.random() < dt * 2.2) {
+      if (aiSp === 'ghidorah' && me.flight.airborne && me.wingsSpread && me.flight.velY < -0.5 && me.flight.energy > 45 && Math.random() < dt * 2.2) {
         const r = me.triggerJumpOrFlap();
         if (r && r.mode === 'flap') audio.playWingFlap();
       }
 
       const turn = clamp(yawErr * 2.2, -1, 1);
       let forward = 0;
-      if (aiRole === 'mothra') {
-        if (dist > 7.5) forward = 0.92;
-        else if (dist < 3.6) forward = -0.55;
+      if (aiSp === 'mothra' || aiSp === 'leo') {
+        if (dist > 8.5) forward = 0.92;
+        else if (dist < 4.4) forward = -0.55;
         else forward = 0.35;
       } else {
         if (dist > 4.2) forward = 0.88;
@@ -5066,9 +6765,17 @@
 
     // ======================== Step Simulation & VFX ========================
     let gzBeamHit = [0, 2, 20];
+    let gzBreathWasFiring = false;
+    let gzBreathWasOver = false;
+    let gzBreathLastHit = [0, 2, 20];
+    let gzBreathPulseTimer = 0;
     let kgBeamHits = [[0, 2, 20], [0, 2, 20], [0, 2, 20]];
     let kgBlueGravHit = [0, 0.5, 10];
     let mlSilkHit = [0, 0.8, 12];
+    let leoBeamHit = [0, 1.8, 16];
+    let mirrorGzBeamHit = [0, 2, 20];
+    let mirrorKgBeamHits = [[0, 2, 20], [0, 2, 20], [0, 2, 20]];
+    let mirrorSilkHit = [0, 0.8, 12];
     let smokeTimer = 0;
     let ashMoteTimer = 0;
     let gzPrevPos = [0, 0, 0], kgPrevPos = [0, 0, 0];
@@ -5076,7 +6783,7 @@
 
     function handleSurfaceImpact(pos, intensity) {
       const inStudio = (state.gameMode === 'showcase' && state.showcase.envMode === 'studio');
-      const inBay = !inStudio && EnvEngine.isWaterAt(pos[0], pos[2]);
+      const inBay = !inStudio && env.isWaterAt(pos[0], pos[2]);
       audio.playStomp(intensity, inBay);
       if (inBay) {
         // 4-Layer Cinema Water Splash Crown + Ballistic Water Droplets + Expanding Ocean Ripple!
@@ -5105,6 +6812,7 @@
         const isGz = (state.playerRole === 'godzilla');
         const isKg = (state.playerRole === 'ghidorah');
         const isMl = (state.playerRole === 'mothra' && !!mlAnim);
+        const isLeo = (state.playerRole === 'leo' && !!leoAnim);
         const activeAnim = state.fighters[state.playerRole].anim;
 
         // Smooth camera preset transitions & optional 360° turntable auto-rotation
@@ -5136,7 +6844,9 @@
           ? (gzAnim.bite.active || gzAnim.jump.airborne)
           : isKg
             ? (kgAnim.bite.active || kgAnim.flight.airborne)
-            : (mlAnim && (mlAnim.ram.active || mlAnim.jump.airborne || mlAnim.jump.state === 'coil'));
+            : isLeo
+              ? (leoAnim.excelDash.active || leoAnim.shineStrike.active)
+              : (mlAnim && (mlAnim.ram.active || mlAnim.jump.airborne || mlAnim.jump.state === 'coil'));
         if (!isMovingBurst) {
           activeAnim.pos[0] = lerp(activeAnim.pos[0], SHOWCASE_ORIGIN[0], 1 - Math.exp(-3.8 * dt));
           activeAnim.pos[2] = lerp(activeAnim.pos[2], SHOWCASE_ORIGIN[2], 1 - Math.exp(-3.8 * dt));
@@ -5278,6 +6988,47 @@
               spawnPuff(mlSilkHit, 1, { speed: 1.8, upSpeed: 1.0, gravity: 1.5, size0: 0.24, size1: 0.95, color: [0.94, 0.96, 1.0, 0.58], life: 0.48 });
             }
           }
+        } else if (isLeo) {
+          const lEv = leoAnim.lastCombatEvents;
+          if (lEv) {
+            for (const ls of lEv.laserShots || []) {
+              activeLeoLasers.push({
+                owner: 'leo', origin: ls.origin.slice(), pos: ls.origin.slice(),
+                dir: v3.norm(ls.dir), speed: 44.0, boltLen: 3.8, distTraveled: 0, age: 0, life: 0.375, seed: Math.random() * 10.0
+              });
+            }
+            for (const m of lEv.mirages) {
+              activeLeoMirages.push({
+                targetKey: 'leo',
+                origin: m.origin.slice(),
+                pos: [leoAnim.pos[0] + Math.sin(leoAnim.yaw) * 6.5, leoAnim.pos[1], leoAnim.pos[2] + Math.cos(leoAnim.yaw) * 6.5],
+                age: 0, life: 3.6, tickTimer: 0.25, interrupted: false
+              });
+            }
+            for (const ss of lEv.shineStrikes) {
+              const tp = ss.targetPos;
+              audio.playExplosion(1.0);
+              state.shake = 0.85;
+              spawnShockRing([tp[0], tp[1] + 0.15, tp[2]], [1.0, 0.94, 0.55], 11.0, 0.65);
+              spawnImpactFlare([tp[0], tp[1] + 1.2, tp[2]], [1.0, 0.96, 0.72], 3.4, 8.8, 0.52);
+              spawnPuff([tp[0], tp[1] + 0.8, tp[2]], 22, {
+                kind: 'fireball', speed: 8.5, upSpeed: 9.5, spread: 2.4, gravity: -2.0,
+                size0: 1.4, size1: 4.8, color: [1.2, 0.78, 0.18, 0.92], life: 1.10
+              });
+            }
+          }
+          for (let i = activeLeoLasers.length - 1; i >= 0; i--) {
+            const b = activeLeoLasers[i];
+            b.age += effDt;
+            const step = b.speed * effDt;
+            b.pos[0] += b.dir[0] * step; b.pos[1] += b.dir[1] * step; b.pos[2] += b.dir[2] * step;
+            b.distTraveled += step;
+            if (b.age >= b.life) activeLeoLasers.splice(i, 1);
+          }
+          for (let i = activeLeoMirages.length - 1; i >= 0; i--) {
+            activeLeoMirages[i].age += effDt;
+            if (activeLeoMirages[i].age >= activeLeoMirages[i].life) activeLeoMirages.splice(i, 1);
+          }
         }
         // Advance demo Spiderweb projectiles in Showcase Mode
         for (let w = activeWebs.length - 1; w >= 0; w--) {
@@ -5405,12 +7156,12 @@
             const oA = state.fighters[state.opponentRole].anim;
             if (pA && pA.triggerRoar) pA.triggerRoar();
             if (oA && oA.triggerRoar) oA.triggerRoar();
-            audio.playRoar(state.playerRole);
+            audio.playRoar(getSpecies(state.playerRole));
             state.shake = Math.max(state.shake, 0.32);
           }
           if (!state.battleIntro.kgRoarPlayed && bt >= 0.26) {
             state.battleIntro.kgRoarPlayed = true;
-            audio.playRoar(state.opponentRole);
+            audio.playRoar(getSpecies(state.opponentRole));
             state.shake = Math.max(state.shake, 0.28);
           }
         } else if (bt < state.battleIntro.titleDur + state.battleIntro.fightDur) {
@@ -5440,6 +7191,8 @@
       const gzActive = isRoleActive('godzilla');
       const kgActive = isRoleActive('ghidorah');
       const mlActive = isRoleActive('mothra') && !!mlAnim;
+      const leoActive = isRoleActive('leo') && !!leoAnim;
+      const mirrorActive = isRoleActive('mirror') && !!state.fighters.mirror.anim;
 
       // Advance Cocoon Trap (3-5s immobilized + struggling!) & Spiderweb Slow (50% slow for 5s!) for active fighters
       for (const rk of activeRoles) {
@@ -5461,6 +7214,21 @@
             spawnShockRing(getTargetCenter(rk), [0.96, 0.98, 1.0], 3.0, 0.30);
           }
         }
+        if (ft.shock && ft.shock.active) {
+          ft.shock.timer -= dt;
+          // Rapid high-voltage twitching spasm + crackling blue-white electric sparks!
+          ft.anim.yaw += Math.sin(simTime * 54.0 + (rk === 'ghidorah' ? 2.1 : 0)) * 0.036;
+          if (Math.random() < dt * 26.0) {
+            spawnPuff(getTargetCenter(rk), 2, {
+              kind: 'spark', speed: 5.5, upSpeed: 3.4, spread: 1.25, gravity: 4.5,
+              size0: 0.22, size1: 0.05, color: [0.45, 0.95, 1.6, 1.0], life: 0.26
+            });
+          }
+          if (ft.shock.timer <= 0) {
+            ft.shock.active = false;
+            ft.shock.timer = 0;
+          }
+        }
         if (ft.webSlow.timer > 0) {
           ft.webSlow.timer = Math.max(0, ft.webSlow.timer - dt);
         }
@@ -5469,30 +7237,53 @@
       const buildFighterInput = (rk) => {
         const ft = state.fighters[rk];
         const raw = introLocked ? {} : (state.playerRole === rk ? Object.assign({}, pInput) : computeAIInput(dt, rk));
-        if (ft.cocoon && ft.cocoon.active) {
+        raw.groundY = env.getGroundHeight ? env.getGroundHeight(ft.anim.pos[0], ft.anim.pos[2]) : 0.0;
+        raw.waterDepth = env.getWaterDepth ? env.getWaterDepth(ft.anim.pos[0], ft.anim.pos[2]) : 0.0;
+        const airborne = (ft.anim.flight && ft.anim.flight.airborne) || (ft.anim.jump && ft.anim.jump.airborne) || (ft.anim.pos[1] > raw.groundY + 0.55);
+        ft.inMud = !airborne && !!(env.isMudAt && env.isMudAt(ft.anim.pos[0], ft.anim.pos[2]));
+        if ((ft.cocoon && ft.cocoon.active) || (ft.shock && ft.shock.active)) {
           raw.worldMoveX = 0; raw.worldMoveZ = 0; raw.forward = 0; raw.turn = 0;
           raw.cocooned = true;
-        } else if (ft.webSlow && ft.webSlow.timer > 0) {
-          // Q Spiderweb Slow: 50% movement & turn reduction for 5 seconds!
-          if (raw.worldMoveX) raw.worldMoveX *= 0.5;
-          if (raw.worldMoveZ) raw.worldMoveZ *= 0.5;
-          if (raw.forward) raw.forward *= 0.5;
-          if (raw.turn) raw.turn *= 0.5;
+        } else {
+          let spdMul = 1.0;
+          if (ft.webSlow && ft.webSlow.timer > 0) {
+            // Q Spiderweb Slow: 50% movement & turn reduction for 5 seconds!
+            spdMul *= 0.5;
+            if (raw.turn) raw.turn *= 0.5;
+          }
+          if (ft.inMud) {
+            // Forest Mud Patch Slow: -20% ground movement speed + subtle mud-splatter puffs!
+            spdMul *= 0.80;
+            const moving = Math.hypot(raw.worldMoveX || 0, raw.worldMoveZ || 0) > 0.15 || Math.abs(raw.forward || 0) > 0.15;
+            if (moving && Math.random() < dt * 7.5) {
+              spawnPuff([ft.anim.pos[0] + (Math.random() - 0.5) * 1.1, raw.groundY + 0.08, ft.anim.pos[2] + (Math.random() - 0.5) * 1.1], 1, {
+                speed: 1.4, upSpeed: 1.5, spread: 0.3, gravity: 5.5,
+                size0: 0.14, size1: 0.34, color: [0.24, 0.17, 0.11, 0.58], life: 0.34
+              });
+            }
+          }
+          if (spdMul !== 1.0) {
+            if (raw.worldMoveX) raw.worldMoveX *= spdMul;
+            if (raw.worldMoveZ) raw.worldMoveZ *= spdMul;
+            if (raw.forward) raw.forward *= spdMul;
+          }
         }
-        raw.groundY = EnvEngine.getGroundHeight ? EnvEngine.getGroundHeight(ft.anim.pos[0], ft.anim.pos[2]) : 0.0;
-        raw.waterDepth = EnvEngine.getWaterDepth ? EnvEngine.getWaterDepth(ft.anim.pos[0], ft.anim.pos[2]) : 0.0;
         return raw;
       };
 
       const gzInput = gzActive ? buildFighterInput('godzilla') : { groundY: 0, waterDepth: 0 };
       const kgInput = kgActive ? buildFighterInput('ghidorah') : { groundY: 0, waterDepth: 0 };
       const mlInput = mlActive ? buildFighterInput('mothra')   : { groundY: 0, waterDepth: 0 };
+      const leoInput = leoActive ? buildFighterInput('leo')    : { groundY: 0, waterDepth: 0 };
+      const mirrorInput = mirrorActive ? buildFighterInput('mirror') : { groundY: 0, waterDepth: 0 };
 
       const gzPx0 = gzAnim.pos[0], gzPz0 = gzAnim.pos[2];
       const kgPx0 = kgAnim.pos[0], kgPz0 = kgAnim.pos[2];
       if (gzActive) gzAnim.update(dt, gzInput, env.buildings);
       if (kgActive) kgAnim.update(dt, kgInput, env.buildings);
       if (mlActive) mlAnim.update(dt, mlInput, env.buildings);
+      if (leoActive) leoAnim.update(dt, leoInput, env.buildings);
+      if (mirrorActive) state.fighters.mirror.anim.update(dt, mirrorInput, env.buildings);
       const invDt = 1.0 / Math.max(0.004, dt);
       gzVelXZ[0] = gzActive ? lerp(gzVelXZ[0], (gzAnim.pos[0] - gzPx0) * invDt, 0.35) : 0;
       gzVelXZ[1] = gzActive ? lerp(gzVelXZ[1], (gzAnim.pos[2] - gzPz0) * invDt, 0.35) : 0;
@@ -5653,27 +7444,31 @@
       }
       if (gzEv.guardChargeHits) {
         for (const gc of gzEv.guardChargeHits) {
-          state.shake = Math.max(state.shake, 0.36);
-          spawnPuff([gzAnim.pos[0], gzAnim.groundY + 0.18, gzAnim.pos[2]], 14, {
-            speed: 3.4, upSpeed: 1.5, spread: 1.4, gravity: 1.5,
-            size0: 0.60, size1: 2.25, color: [0.34, 0.33, 0.31, 0.52], life: 0.90
-          });
+          if (Math.random() < dt * 16.0) {
+            spawnPuff([gzAnim.pos[0], gzAnim.groundY + 0.18, gzAnim.pos[2]], 3, {
+              speed: 3.4, upSpeed: 1.5, spread: 1.2, gravity: 1.5,
+              size0: 0.55, size1: 2.0, color: [0.34, 0.33, 0.31, 0.45], life: 0.75
+            });
+          }
           const dFoe = Math.hypot(gzFoeAnim.pos[0] - gc.pos[0], gzFoeAnim.pos[2] - gc.pos[2]);
-          if (dFoe < gc.radius && (gzFoeAnim.pos[1] - gzFoeAnim.groundY) < 2.6) {
+          if (dFoe < gc.radius && (gzFoeAnim.pos[1] - gzFoeAnim.groundY) < 3.4) {
+            if (gc.onHit) gc.onHit();
             const kDir = v3.norm([gzFoeAnim.pos[0] - gzAnim.pos[0], 0, gzFoeAnim.pos[2] - gzAnim.pos[2]]);
             const wasInvuln = gzFoeKey === 'ghidorah' && typeof kgAnim.isInvulnerable === 'function' && kgAnim.isInvulnerable();
+            audio.playStomp(1.25, false);
             applyDamage(gzFoeKey, gc.dmg, gc.stagger, getTargetCenter(gzFoeKey), kDir, [0.95, 0.75, 0.40]);
-            state.shake = Math.max(state.shake, 0.58);
+            state.shake = Math.max(state.shake, 0.76);
+            spawnShockRing([gc.pos[0], gc.pos[1], gc.pos[2]], [0.55, 0.92, 1.0], 4.2, 0.34);
             if (!wasInvuln && typeof gzFoeAnim.applyLaunchImpulse === 'function') {
-              gzFoeAnim.applyLaunchImpulse(kDir[0] * gc.knockback * 1.9, kDir[2] * gc.knockback * 1.9, 0.65);
+              gzFoeAnim.applyLaunchImpulse(kDir[0] * gc.knockback * 2.0, kDir[2] * gc.knockback * 2.0, 0.85);
             }
           }
           for (const b of env.buildings) {
-            if (!b.destroyed && Math.hypot(gc.pos[0] - b.x, gc.pos[2] - b.z) < b.halfX + 2.2) damageBuilding(b, 65, false, false);
+            if (!b.destroyed && Math.hypot(gc.pos[0] - b.x, gc.pos[2] - b.z) < b.halfX + 2.4) damageBuilding(b, 95, false, false);
           }
           if (env.traps) {
             for (const tr of env.traps) {
-              if (!tr.triggered && Math.hypot(gc.pos[0] - tr.x, gc.pos[2] - tr.z) < tr.radius + 2.0) detonateTrap(tr);
+              if (!tr.triggered && Math.hypot(gc.pos[0] - tr.x, gc.pos[2] - tr.z) < tr.radius + 2.2) detonateTrap(tr);
             }
           }
         }
@@ -5681,7 +7476,7 @@
       if (gzEv.tailWhipHits) {
         for (const tw of gzEv.tailWhipHits) {
           state.shake = Math.max(state.shake, 0.48);
-          if (EnvEngine.isWaterAt(tw.pos[0], tw.pos[2])) {
+          if (env.isWaterAt(tw.pos[0], tw.pos[2])) {
             audio.playStomp(1.4, true);
             spawnWaterSplash(tw.pos, 1.95, { plumes: 10, drops: 42, spread: 2.4 });
           } else {
@@ -5691,7 +7486,7 @@
             });
           }
           const dFoe = Math.hypot(gzFoeAnim.pos[0] - tw.pos[0], gzFoeAnim.pos[2] - tw.pos[2]);
-          if (dFoe < tw.radius && (gzFoeAnim.pos[1] - gzFoeAnim.groundY) < 3.0) {
+          if (dFoe < tw.radius && (gzFoeAnim.pos[1] - gzFoeAnim.groundY) < 3.8) {
             const kDir = v3.norm([gzFoeAnim.pos[0] - tw.pos[0], 0, gzFoeAnim.pos[2] - tw.pos[2]]);
             const wasInvuln = gzFoeKey === 'ghidorah' && typeof kgAnim.isInvulnerable === 'function' && kgAnim.isInvulnerable();
             applyDamage(gzFoeKey, tw.dmg, tw.stagger, getTargetCenter(gzFoeKey), kDir, [0.95, 0.78, 0.42]);
@@ -5713,7 +7508,7 @@
       for (const bh of gzEv.biteHits) {
         audio.playBiteSnap(!bh.isRip);
         const foeCenter = getTargetCenter(gzFoeKey);
-        if (v3.dist(bh.pos, foeCenter) < 3.45) {
+        if (v3.dist(bh.pos, foeCenter) < 3.95) {
           applyDamage(gzFoeKey, bh.isRip ? 68 : 56, bh.isRip ? 34 : 24, bh.pos, bh.dir, [0.35, 0.88, 1.0]);
         } else {
           spawnShockRing(bh.pos, [0.65, 0.82, 1.0], 1.6, 0.22);
@@ -5739,7 +7534,7 @@
       for (const st of kgEv.stomps) handleSurfaceImpact(st.pos, st.intensity * 0.75);
       for (const wg of kgEv.wingGusts) {
         state.shake = Math.max(state.shake, 0.24);
-        const overWater = EnvEngine.isWaterAt(wg.pos[0], wg.pos[2]);
+        const overWater = env.isWaterAt(wg.pos[0], wg.pos[2]);
         if (overWater && wg.pos[1] < waterSurfaceY + 4.4) {
           const altF = clamp(1.0 - (wg.pos[1] - waterSurfaceY) / 4.4, 0.35, 1.15);
           spawnWaterSplash([wg.pos[0], waterSurfaceY + 0.06, wg.pos[2]], 1.35 * altF, {
@@ -5772,7 +7567,7 @@
       for (const bs of kgEv.biteSnaps) {
         audio.playBiteSnap(bs.isFinisher);
         const foeCenter = getTargetCenter(kgFoeKey);
-        if (v3.dist(bs.pos, foeCenter) < 3.55) {
+        if (v3.dist(bs.pos, foeCenter) < 4.15) {
           applyDamage(kgFoeKey, bs.isFinisher ? 64 : 38, bs.isFinisher ? 36 : 16, bs.pos, bs.dir, [1.0, 0.78, 0.18]);
         } else {
           spawnShockRing(bs.pos, [1.0, 0.80, 0.25], bs.isFinisher ? 2.1 : 1.4, 0.24);
@@ -5849,7 +7644,7 @@
           if (hitSurfaceKind) {
             recordBeamSurfaceImpact(kgBlueGravHit, hitSurfaceKind, hitSurfaceNormal, hitGravBuilding, dt, gw.beamPower || 1.0, 'blue');
           }
-          const impactGroundY = EnvEngine.getGroundHeight ? EnvEngine.getGroundHeight(kgBlueGravHit[0], kgBlueGravHit[2]) : 0.0;
+          const impactGroundY = env.getGroundHeight ? env.getGroundHeight(kgBlueGravHit[0], kgBlueGravHit[2]) : 0.0;
           gw.fieldCenter = [kgBlueGravHit[0], impactGroundY, kgBlueGravHit[2]];
 
           const splashDistFoe = Math.hypot(kgFoeAnim.pos[0] - kgBlueGravHit[0], kgFoeAnim.pos[2] - kgBlueGravHit[2]);
@@ -5858,7 +7653,7 @@
               ? [kgFoeAnim.pos[0], kgFoeAnim.groundY, kgFoeAnim.pos[2]]
               : [kgBlueGravHit[0], impactGroundY, kgBlueGravHit[2]];
             let caught = false;
-            if ((directHitFoe || splashDistFoe <= gw.fieldRadius) && (kgFoeAnim.pos[1] - kgFoeAnim.groundY) < 2.8) {
+            if ((directHitFoe || splashDistFoe <= gw.fieldRadius) && (kgFoeAnim.pos[1] - kgFoeAnim.groundY) < 5.4) {
               if (kgFoeKey === 'godzilla' && typeof gzAnim.isGuarding === 'function' && gzAnim.isGuarding()) {
                 if (gzAnim.isPerfectGuardWindow()) gzAnim.onPerfectGuard();
                 audio.playGuardClang(true);
@@ -5889,14 +7684,14 @@
           gw.fieldCenter[2] = fc[2];
           kgBlueGravHit = foeLifted
             ? [kgFoeAnim.pos[0], kgFoeAnim.pos[1] + 1.55, kgFoeAnim.pos[2]]
-            : [fc[0], (EnvEngine.getGroundHeight ? EnvEngine.getGroundHeight(fc[0], fc[2]) : 0.0) + 1.5, fc[2]];
+            : [fc[0], (env.getGroundHeight ? env.getGroundHeight(fc[0], fc[2]) : 0.0) + 1.5, fc[2]];
         }
 
         if (gw.vortexPower > 0.2) {
           const foeLifted = kgFoeAnim.gravLift && kgFoeAnim.gravLift.active;
           const fc = foeLifted ? [kgFoeAnim.pos[0], kgFoeAnim.groundY, kgFoeAnim.pos[2]] : gw.fieldCenter;
           const fr = gw.fieldRadius;
-          const gy = EnvEngine.getGroundHeight ? EnvEngine.getGroundHeight(fc[0], fc[2]) : 0.0;
+          const gy = env.getGroundHeight ? env.getGroundHeight(fc[0], fc[2]) : 0.0;
           if (Math.random() < dt * 22.0) {
             const ang = Math.random() * Math.PI * 2;
             const ringR = fr * (0.45 + 0.45 * Math.random());
@@ -5928,7 +7723,7 @@
         spawnShockRing([gc[0], gc[1] + 0.15, gc[2]], [0.25, 0.82, 1.5], gr * 1.20, 0.45);
         const dFoe = Math.hypot(kgFoeAnim.pos[0] - gc[0], kgFoeAnim.pos[2] - gc[2]);
         let caught = false;
-        if (dFoe <= gr && (kgFoeAnim.pos[1] - kgFoeAnim.groundY) < 2.6) {
+        if (dFoe <= gr && (kgFoeAnim.pos[1] - kgFoeAnim.groundY) < 5.4) {
           if (kgFoeKey === 'godzilla' && typeof gzAnim.isGuarding === 'function' && gzAnim.isGuarding()) {
             if (gzAnim.isPerfectGuardWindow()) gzAnim.onPerfectGuard();
             audio.playGuardClang(true);
@@ -5944,9 +7739,13 @@
       }
       } // end if (kgActive)
 
-      // Hold RMB auto rapid-fire silk for Mothra Larva!
-      if (rmbHeld && state.playerRole === 'mothra' && mlActive && !introLocked && !state.winner && mlAnim.silk.state === 'idle' && mlAnim.silk.cooldownLeft <= 0) {
-        triggerPlayerBreath();
+      // Hold RMB auto rapid-fire for Mothra Larva silk & Mothra Leo Cross Heat Laser!
+      if (rmbHeld && !introLocked && !state.winner) {
+        if (state.playerRole === 'mothra' && mlActive && mlAnim.silk.state === 'idle' && mlAnim.silk.cooldownLeft <= 0) {
+          triggerPlayerBreath();
+        } else if (state.playerRole === 'leo' && leoActive && leoAnim.crossLaser.state === 'idle' && leoAnim.crossLaser.cooldownLeft <= 0) {
+          triggerPlayerBreath();
+        }
       }
 
       // Process Mothra Larva Ram, Jump Landing, Q Spiderweb Projectile & RMB Rapid Silk Spray!
@@ -6092,12 +7891,12 @@
           const fc = gzAnim.gravLift.active ? [gzAnim.pos[0], 0, gzAnim.pos[2]] : kgAnim.gravWave.fieldCenter;
           rk.pos[0] = lerp(rk.pos[0], fc[0] + Math.cos(rk.angle0) * rk.radius, 1 - Math.exp(-4.0 * dt));
           rk.pos[2] = lerp(rk.pos[2], fc[2] + Math.sin(rk.angle0) * rk.radius, 1 - Math.exp(-4.0 * dt));
-          const gy = EnvEngine.getGroundHeight ? EnvEngine.getGroundHeight(rk.pos[0], rk.pos[2]) : 0.0;
+          const gy = env.getGroundHeight ? env.getGroundHeight(rk.pos[0], rk.pos[2]) : 0.0;
           rk.pos[1] = lerp(rk.pos[1], gy + rk.targetH, 1 - Math.exp(-3.4 * dt));
         } else {
           rk.velY -= 25.0 * dt;
           rk.pos[1] += rk.velY * dt;
-          const gy = EnvEngine.getGroundHeight ? EnvEngine.getGroundHeight(rk.pos[0], rk.pos[2]) : 0.0;
+          const gy = env.getGroundHeight ? env.getGroundHeight(rk.pos[0], rk.pos[2]) : 0.0;
           if (rk.pos[1] <= gy + 0.12) {
             spawnPuff([rk.pos[0], gy + 0.08, rk.pos[2]], 2, {
               speed: 1.5, upSpeed: 1.2, spread: 0.3, gravity: 2.0,
@@ -6151,12 +7950,13 @@
           }
         } else {
           const toFoeDir = v3.norm(v3.sub(gzFoeTarget, ro));
-          if (v3.dot([rd[0], 0, rd[2]], [toFoeDir[0], 0, toFoeDir[2]]) > 0.82) {
-            rd = v3.norm([rd[0], lerp(rd[1], toFoeDir[1], 0.75), rd[2]]);
+          if (v3.dot([rd[0], 0, rd[2]], [toFoeDir[0], 0, toFoeDir[2]]) > 0.72) {
+            rd = v3.norm(v3.lerp(rd, toFoeDir, 0.72));
           }
         }
 
-        let bestT = 24.0;
+        const isGzOverRange = !!(gzAnim.overheatMode || gzAnim.breath.previewEmberLock);
+        let bestT = isGzOverRange ? 42.0 : 36.0;
         let hitSurfaceKind = null;
         let hitSurfaceNormal = [0, 1, 0];
         const surfGz = raySurfaceHit(ro, rd, bestT);
@@ -6185,26 +7985,77 @@
             if (tt !== null && tt < bestT) { bestT = tt; hitTrap = tr; hitBuilding = null; hitSurfaceKind = null; }
           }
         }
-        const tFoe = raySphereHit(ro, rd, gzFoeTarget, getTargetRadius(gzFoeKey), bestT);
+        const isGzOver = !!(gzAnim.overheatMode || gzAnim.breath.previewEmberLock);
+        const tFoe = raySphereHit(ro, rd, gzFoeTarget, getTargetRadius(gzFoeKey) + 0.25, bestT);
         if (tFoe !== null) {
           bestT = tFoe;
           hitBuilding = null; hitTrap = null; hitSurfaceKind = null;
           const hitPt = v3.add(ro, v3.scale(rd, bestT));
-          applyDamage(gzFoeKey, 128 * dt * gzAnim.breath.beamPower, 46 * dt, Math.random() < 0.35 ? hitPt : null, [rd[0], 0, rd[2]], [0.25, 0.86, 1.0]);
+          const sparkCol = isGzOver ? [1.0, 0.28, 0.85] : [0.25, 0.86, 1.0];
+          const beamDps = isGzOver ? 180 : 148;
+          applyDamage(gzFoeKey, beamDps * dt * gzAnim.breath.beamPower, 52 * dt, Math.random() < 0.35 ? hitPt : null, [rd[0], 0, rd[2]], sparkCol, { isBeam: true, beamOrigin: ro });
         } else if (hitTrap) {
           detonateTrap(hitTrap);
         } else if (hitBuilding) {
-          damageBuilding(hitBuilding, 95 * dt * gzAnim.breath.beamPower, true, false);
+          damageBuilding(hitBuilding, (isGzOver ? 120 : 95) * dt * gzAnim.breath.beamPower, true, false);
         }
         gzBeamHit = v3.add(ro, v3.scale(rd, bestT));
+        gzBreathLastHit = gzBeamHit.slice();
+        gzBreathWasOver = isGzOver;
+        gzBreathWasFiring = true;
         if (hitSurfaceKind) {
-          recordBeamSurfaceImpact(gzBeamHit, hitSurfaceKind, hitSurfaceNormal, hitBuilding, dt, gzAnim.breath.beamPower, 'blue');
+          recordBeamSurfaceImpact(gzBeamHit, hitSurfaceKind, hitSurfaceNormal, hitBuilding, dt, gzAnim.breath.beamPower, isGzOver ? 'magenta' : 'blue');
         }
-        if (Math.random() < 0.85) {
-          spawnPuff(gzBeamHit, 2, {
-            kind: 'streak', speed: 8.2, upSpeed: 5.2, dir: hitSurfaceNormal, dirSpeed: 6.5,
-            gravity: 16.0, bounce: 0.45, size0: 0.24, size1: 0.07, color: [0.35, 0.92, 1.5, 1.0], life: 0.42
+        // Periodic localized plasma/heat detonation pulse at the hit point while firing!
+        gzBreathPulseTimer -= dt;
+        if (gzBreathPulseTimer <= 0 && (tFoe !== null || hitBuilding || hitSurfaceKind)) {
+          gzBreathPulseTimer = 0.48;
+          const pCol = isGzOver ? [1.0, 0.28, 0.88] : [0.28, 0.88, 1.0];
+          spawnShockRing(gzBeamHit, pCol, isGzOver ? 3.8 : 3.2, 0.30);
+          spawnImpactFlare(gzBeamHit, isGzOver ? [1.0, 0.45, 0.92] : [0.45, 0.94, 1.0], 1.4, 3.2, 0.22);
+          spawnPuff(gzBeamHit, 8, {
+            kind: 'fireball', speed: 4.2, upSpeed: 3.6, spread: 0.7, gravity: -1.8,
+            size0: 0.75, size1: 2.35, color: isGzOver ? [1.1, 0.24, 0.65, 0.85] : [0.22, 0.78, 1.15, 0.82], life: 0.55
           });
+        }
+        if (Math.random() < 0.88) {
+          spawnPuff(gzBeamHit, 2, {
+            kind: 'streak', speed: isGzOver ? 10.5 : 8.6, upSpeed: 5.4, dir: hitSurfaceNormal, dirSpeed: 6.8,
+            gravity: 16.0, bounce: 0.45, size0: 0.25, size1: 0.07,
+            color: isGzOver ? [1.45, 0.34, 0.95, 1.0] : [0.35, 0.92, 1.5, 1.0], life: 0.44
+          });
+        }
+      } else if (gzBreathWasFiring) {
+        // Climactic End-of-Breath Thermal Explosion right at the final hit point!
+        gzBreathWasFiring = false;
+        gzBreathPulseTimer = 0;
+        const bp = gzBreathLastHit;
+        const isOv = gzBreathWasOver;
+        const boomCol = isOv ? [1.0, 0.28, 0.85] : [0.30, 0.90, 1.0];
+        audio.playExplosion(0.85);
+        state.shake = Math.min(1.0, state.shake + (isOv ? 0.68 : 0.54));
+        spawnShockRing(bp, boomCol, isOv ? 6.8 : 5.6, 0.44);
+        spawnShockRing([bp[0], bp[1] + 0.3, bp[2]], [1.0, 0.84, 0.42], isOv ? 5.2 : 4.2, 0.36);
+        spawnImpactFlare(bp, isOv ? [1.0, 0.48, 0.96] : [0.55, 0.96, 1.0], 2.2, 5.4, 0.34);
+        spawnPuff(bp, 18, {
+          kind: 'fireball', speed: 6.4, upSpeed: 6.2, spread: 1.2, gravity: -2.0,
+          size0: 1.15, size1: 3.65, color: isOv ? [1.15, 0.25, 0.68, 0.92] : [0.95, 0.62, 0.22, 0.90], life: 0.85
+        });
+        spawnPuff(bp, 14, {
+          kind: 'puff', speed: 4.5, upSpeed: 5.2, spread: 1.4, gravity: -0.9,
+          size0: 1.2, size1: 4.2, color: [0.16, 0.15, 0.16, 0.58], life: 1.45
+        });
+        spawnPuff(bp, 22, {
+          kind: 'streak', speed: 12.5, upSpeed: 8.5, spread: 1.0, gravity: 15.0, bounce: 0.42,
+          size0: 0.28, size1: 0.08, color: isOv ? [1.5, 0.42, 1.0, 1.0] : [0.45, 0.95, 1.5, 1.0], life: 0.62
+        });
+        // Bonus splash explosion damage if foe is caught near the final blast point!
+        const gzFoeKey = getFoeKey('godzilla');
+        const foeCtr = getTargetCenter(gzFoeKey);
+        const blastDist = Math.hypot(foeCtr[0] - bp[0], foeCtr[2] - bp[2]);
+        if (blastDist < 5.6 && state.gameMode !== 'showcase') {
+          const splash = (isOv ? 52 : 38) * (1.0 - blastDist / 6.4);
+          applyDamage(gzFoeKey, splash, 22, bp, [foeCtr[0] - bp[0], 0.2, foeCtr[2] - bp[2]], boomCol, { isEnvTrap: false });
         }
       }
 
@@ -6241,11 +8092,11 @@
             }
           } else {
             const toFoeDir = v3.norm(v3.sub(foeTarget, ro));
-            if (v3.dot([rd[0], 0, rd[2]], [toFoeDir[0], 0, toFoeDir[2]]) > 0.78) {
-              rd = v3.norm(v3.lerp(rd, toFoeDir, 0.72));
+            if (v3.dot([rd[0], 0, rd[2]], [toFoeDir[0], 0, toFoeDir[2]]) > 0.74) {
+              rd = v3.norm(v3.lerp(rd, toFoeDir, 0.76));
             }
           }
-          let bestT = 24.0;
+          let bestT = 36.0;
           let hitSurfaceKind = null;
           let hitSurfaceNormal = [0, 1, 0];
           const surfKg = raySurfaceHit(ro, rd, bestT);
@@ -6274,12 +8125,12 @@
               if (tt !== null && tt < bestT) { bestT = tt; hitTr = tr; hitB = null; hitSurfaceKind = null; }
             }
           }
-          const tFoe = raySphereHit(ro, rd, foeTarget, getTargetRadius(kgFoeKey), bestT);
+          const tFoe = raySphereHit(ro, rd, foeTarget, getTargetRadius(kgFoeKey) + 0.25, bestT);
           if (tFoe !== null) {
             bestT = tFoe;
             hitB = null; hitTr = null; hitSurfaceKind = null;
             const hitPt = v3.add(ro, v3.scale(rd, bestT));
-            applyDamage(kgFoeKey, 44 * dt * kgAnim.beam.beamPower, 16 * dt, Math.random() < 0.22 ? hitPt : null, [rd[0], 0, rd[2]], [1.0, 0.82, 0.20]);
+            applyDamage(kgFoeKey, 52 * dt * kgAnim.beam.beamPower, 18 * dt, Math.random() < 0.22 ? hitPt : null, [rd[0], 0, rd[2]], [1.0, 0.82, 0.20], { isBeam: true, beamOrigin: ro });
           } else if (hitTr) {
             detonateTrap(hitTr);
           } else if (hitB) {
@@ -6298,15 +8149,376 @@
         }
       }
 
-      // Ambient 1949 Ginza War-Smoke Columns + Low-Drifting Storm Dust/Mist Banks (matches Reference Image 2!)
-      smokeTimer -= dt;
-      if (smokeTimer <= 0) {
-        smokeTimer = 0.10;
-        const cr = env.craters[Math.floor(Math.random() * env.craters.length)];
-        spawnPuff([cr.x, 0.12, cr.z], 1, {
-          speed: 0.55, upSpeed: 1.55, spread: cr.r * 0.75, gravity: -0.28,
-          size0: 1.10, size1: 4.2, color: [0.11, 0.115, 0.12, 0.36], life: 2.9
-        });
+      // Process Mothra Leo Combat Events, Cross Heat Laser Raycast, Illusion Mirage Swarm & Shine Strike Buster!
+      if (leoActive) {
+        const leoFoeKey = getFoeKey('leo');
+        const leoFoeTarget = getTargetCenter(leoFoeKey);
+        const leoFoeAnim = state.fighters[leoFoeKey] ? state.fighters[leoFoeKey].anim : null;
+        const ev = leoAnim.lastCombatEvents;
+        if (ev) {
+          // 1) LMB Excel Dash Hit
+          for (const h of ev.dashHits) {
+            const dFoe = Math.hypot(leoFoeTarget[0] - h.pos[0], leoFoeTarget[2] - h.pos[2]);
+            if (dFoe < getTargetRadius(leoFoeKey) + 2.8 && state.gameMode !== 'showcase') {
+              audio.playExplosion(0.55);
+              applyDamage(leoFoeKey, h.dmg, h.stagger, leoFoeTarget, h.dir, [0.45, 1.0, 0.65]);
+            }
+          }
+          // 2) Q Illusion Mirage Spawn (24 swarming exploding mini-moths tracking foe for 3.6s!)
+          for (const m of ev.mirages) {
+            activeLeoMirages.push({
+              targetKey: leoFoeKey,
+              origin: m.origin.slice(),
+              pos: state.gameMode === 'showcase'
+                ? [leoAnim.pos[0] + Math.sin(leoAnim.yaw) * 6.5, leoAnim.pos[1], leoAnim.pos[2] + Math.cos(leoAnim.yaw) * 6.5]
+                : leoFoeTarget.slice(),
+              age: 0,
+              life: 3.6,
+              tickTimer: 0.25,
+              interrupted: false
+            });
+          }
+          // 3) F ★ 閃耀強襲爆裂 (Shine Strike Buster — Two-Zone Direct Core 240 / Outer Splash 120 Damage!)
+          for (const ss of ev.shineStrikes) {
+            const tp = ss.targetPos;
+            audio.playExplosion(1.0);
+            state.shake = 1.0;
+            spawnShockRing([tp[0], tp[1] + 0.15, tp[2]], [1.0, 0.94, 0.55], 11.5, 0.65);
+            spawnShockRing([tp[0], tp[1] + 0.45, tp[2]], [1.0, 0.65, 0.18], 8.2, 0.48);
+            spawnImpactFlare([tp[0], tp[1] + 1.2, tp[2]], [1.0, 0.96, 0.72], 3.8, 9.5, 0.55);
+            spawnPuff([tp[0], tp[1] + 0.8, tp[2]], 28, {
+              kind: 'fireball', speed: 9.5, upSpeed: 10.5, spread: 2.8, gravity: -2.2,
+              size0: 1.6, size1: 5.2, color: [1.2, 0.78, 0.18, 0.95], life: 1.15
+            });
+            spawnPuff([tp[0], tp[1] + 1.0, tp[2]], 24, {
+              kind: 'streak', speed: 15.5, upSpeed: 12.0, spread: 2.2, gravity: 14.0, bounce: 0.4,
+              size0: 0.34, size1: 0.10, color: [1.5, 0.95, 0.32, 1.0], life: 0.78
+            });
+            // Shatter Ginza buildings inside the solar detonation zone!
+            for (const b of env.buildings) {
+              if (b.destroyed) continue;
+              const bd = Math.hypot(b.x - tp[0], b.z - tp[2]);
+              if (bd < 7.2) damageBuilding(b, 260, true, false);
+            }
+            // Two-Zone Balanced Hitbox: Direct Core (<= 3.8m -> 240 dmg + knockdown) vs Outer Splash (3.8..8.8m -> 120 dmg!)
+            if (leoFoeAnim && state.gameMode !== 'showcase') {
+              const fDist = Math.hypot(leoFoeAnim.pos[0] - tp[0], leoFoeAnim.pos[2] - tp[2]);
+              const kDir = v3.norm([leoFoeAnim.pos[0] - tp[0] + 0.01, 0.35, leoFoeAnim.pos[2] - tp[2]]);
+              if (fDist <= 3.8) {
+                const foeInvuln = (leoFoeKey === 'ghidorah' && typeof kgAnim.isInvulnerable === 'function' && kgAnim.isInvulnerable());
+                const foeGuarding = (leoFoeKey === 'godzilla' && typeof gzAnim.isGuarding === 'function' && gzAnim.isGuarding());
+                applyDamage(leoFoeKey, 240, 120, leoFoeTarget, kDir, [1.0, 0.92, 0.45], { isUlt: true });
+                if (!leoFoeAnim.down.active && !foeInvuln && !foeGuarding) {
+                  leoFoeAnim.triggerKnockdown(false);
+                }
+              } else if (fDist <= 8.8) {
+                applyDamage(leoFoeKey, 120, 48, leoFoeTarget, kDir, [1.0, 0.78, 0.28], { isUlt: true });
+              }
+            }
+          }
+          for (const sl of ev.slams) {
+            handleSurfaceImpact(sl.pos, sl.intensity);
+            if (sl.type === 'gravitySlam') {
+              audio.playCrashCollapse();
+              state.shake = Math.max(state.shake, 0.72);
+              spawnShockRing(sl.pos, [0.28, 0.78, 1.35], 5.6, 0.42);
+              applyDamage('leo', 75, 0, getTargetCenter('leo'), null, [0.35, 0.82, 1.0], { ignoreDownMult: true });
+            }
+          }
+        }
+
+        // RMB Single-Shot Tri-Node Prismatic Laser Bolts (short flying bolts -> glittering particle sparks on hit, NO explosion!)
+        const spawnLeoLaserSparks = (pt) => {
+          // Movie-accurate warm-gold, pastel-rose-pink & icy-cyan fine spark dust shower (no fiery explosion!)
+          spawnPuff(pt, 12, {
+            kind: 'spark', speed: 6.4, upSpeed: 4.2, spread: 0.45, gravity: 7.5, bounce: 0.3,
+            size0: 0.16, size1: 0.04, color: [1.45, 1.25, 0.62, 1.0], life: 0.44
+          });
+          spawnPuff(pt, 10, {
+            kind: 'spark', speed: 5.8, upSpeed: 3.8, spread: 0.55, gravity: 6.0, bounce: 0.25,
+            size0: 0.15, size1: 0.04, color: [1.45, 0.68, 1.05, 1.0], life: 0.48
+          });
+          spawnPuff(pt, 8, {
+            kind: 'spark', speed: 7.2, upSpeed: 4.6, spread: 0.40, gravity: 8.0, bounce: 0.3,
+            size0: 0.14, size1: 0.03, color: [0.65, 1.35, 1.50, 1.0], life: 0.38
+          });
+        };
+        if (ev && ev.laserShots) {
+          for (const ls of ev.laserShots) {
+            const ro = ls.origin;
+            let rd = ls.dir;
+            const fwdX = Math.sin(leoAnim.yaw), fwdZ = Math.cos(leoAnim.yaw);
+            if (state.playerRole === 'leo' && state.cameraMode === 'follow') {
+              const aimVec = v3.sub(state.aim.worldPt, ro);
+              const aimDist = v3.len(aimVec);
+              const toAim = aimDist > 0.25 ? v3.scale(aimVec, 1 / aimDist) : rd;
+              const aimHorizFwd = toAim[0] * fwdX + toAim[2] * fwdZ;
+              const toFoe = v3.sub(leoFoeTarget, ro);
+              const foeDist = v3.len(toFoe);
+              const toFoeDir = foeDist > 0.1 ? v3.scale(toFoe, 1 / foeDist) : rd;
+              const foeHorizFwd = toFoeDir[0] * fwdX + toFoeDir[2] * fwdZ;
+              if (state.aim.lockedOnEnemy && aimDist > 0.4) {
+                rd = toAim;
+              } else if (aimDist > 1.5 && aimHorizFwd > 0.12) {
+                // Always shoot cleanly toward the crosshair even when diving steeply down from 6m altitude!
+                rd = toAim;
+                if (foeDist < 16.5 && foeHorizFwd > 0.45 && v3.dot(toAim, toFoeDir) > 0.90) {
+                  rd = v3.norm(v3.lerp(toAim, toFoeDir, 0.72));
+                }
+              } else if (foeDist < 16.5 && foeHorizFwd > 0.35) {
+                rd = toFoeDir;
+              }
+            } else {
+              const toFoeDir = v3.norm(v3.sub(leoFoeTarget, ro));
+              rd = v3.norm(v3.lerp(rd, toFoeDir, 0.92));
+            }
+            activeLeoLasers.push({
+              owner: 'leo', origin: ro.slice(), pos: ro.slice(), dir: v3.norm(rd),
+              speed: 44.0, boltLen: 3.8, distTraveled: 0, age: 0, life: 0.375, seed: Math.random() * 10.0
+            });
+          }
+        }
+        // Advance Flying Tri-Node Prismatic Laser Bolts (Swept Segment Hit Detection -> Pure Particle Sparks on Impact!)
+        for (let i = activeLeoLasers.length - 1; i >= 0; i--) {
+          const bolt = activeLeoLasers[i];
+          bolt.age += dt;
+          const prevPos = bolt.pos.slice();
+          const stepLen = bolt.speed * dt;
+          let bestT = stepLen;
+          let hitKind = null, hitB = null, hitTr = null;
+          const surfL = raySurfaceHit(prevPos, bolt.dir, bestT);
+          if (surfL) { bestT = surfL.t; hitKind = surfL.kind; }
+          for (const b of env.buildings) {
+            if (b.destroyed) continue;
+            const tb = rayBoxHitWithNormal(prevPos, bolt.dir, [b.x - b.halfX, 0, b.z - b.halfZ], [b.x + b.halfX, b.h, b.z + b.halfZ], bestT);
+            if (tb !== null && tb.t < bestT) { bestT = tb.t; hitKind = 'building'; hitB = b; hitTr = null; }
+          }
+          if (env.traps) {
+            for (const tr of env.traps) {
+              if (tr.triggered) continue;
+              const tt = rayBoxHit(prevPos, bolt.dir, [tr.x - tr.radius, 0, tr.z - tr.radius], [tr.x + tr.radius, tr.h, tr.z + tr.radius], bestT);
+              if (tt !== null && tt < bestT) { bestT = tt; hitKind = 'trap'; hitTr = tr; hitB = null; }
+            }
+          }
+          const boltFoeKey = getFoeKey(bolt.owner || 'leo');
+          const boltFoeCtr = getTargetCenter(boltFoeKey);
+          const tFoe = raySphereHit(prevPos, bolt.dir, boltFoeCtr, getTargetRadius(boltFoeKey) + 0.48, bestT);
+          if (tFoe !== null) {
+            bestT = tFoe; hitKind = 'foe'; hitB = null; hitTr = null;
+          }
+          bolt.pos[0] = prevPos[0] + bolt.dir[0] * bestT;
+          bolt.pos[1] = prevPos[1] + bolt.dir[1] * bestT;
+          bolt.pos[2] = prevPos[2] + bolt.dir[2] * bestT;
+          bolt.distTraveled += bestT;
+          if (hitKind === 'foe') {
+            applyDamage(boltFoeKey, 36, 13, null, [bolt.dir[0], 0, bolt.dir[2]], [1.0, 0.82, 0.92], { isBeam: true, beamOrigin: bolt.origin });
+            spawnLeoLaserSparks(bolt.pos);
+            activeLeoLasers.splice(i, 1);
+          } else if (hitKind === 'trap' && hitTr) {
+            detonateTrap(hitTr);
+            spawnLeoLaserSparks(bolt.pos);
+            activeLeoLasers.splice(i, 1);
+          } else if (hitKind === 'building' && hitB) {
+            damageBuilding(hitB, 68, true, false);
+            spawnLeoLaserSparks(bolt.pos);
+            activeLeoLasers.splice(i, 1);
+          } else if (hitKind) {
+            spawnLeoLaserSparks(bolt.pos);
+            activeLeoLasers.splice(i, 1);
+          } else if (bolt.age >= bolt.life) {
+            activeLeoLasers.splice(i, 1);
+          }
+        }
+        // E Defense Skill: Drifting Fine Emerald-Green Glittering Scale Dust around Leo's Body!
+        if (leoAnim.mirror && leoAnim.mirror.active && Math.random() < dt * 36.0) {
+          const ang = Math.random() * 6.283185;
+          const r = 0.8 + Math.random() * 1.9;
+          const sp = [leoAnim.pos[0] + Math.cos(ang) * r, leoAnim.pos[1] + (Math.random() - 0.4) * 1.6, leoAnim.pos[2] + Math.sin(ang) * r];
+          spawnPuff(sp, 2, {
+            kind: 'spark', speed: 0.9, upSpeed: 0.45, spread: 0.35, gravity: 0.25,
+            size0: 0.14, size1: 0.03,
+            color: Math.random() < 0.72 ? [0.32, 1.25, 0.62, 0.95] : [0.78, 1.25, 0.55, 0.90],
+            life: 0.55
+          });
+        }
+      }
+
+      // Advance Active Illusion Mirage Swarms (Q) & Mirror Counter-Beams (E)
+      for (let i = activeLeoMirages.length - 1; i >= 0; i--) {
+        const ms = activeLeoMirages[i];
+        ms.age += dt;
+        if (state.gameMode !== 'showcase' && state.fighters[ms.targetKey]) {
+          const tgt = getTargetCenter(ms.targetKey);
+          ms.pos[0] = lerp(ms.pos[0], tgt[0], 1.0 - Math.exp(-5.0 * dt));
+          ms.pos[1] = lerp(ms.pos[1], tgt[1], 1.0 - Math.exp(-5.0 * dt));
+          ms.pos[2] = lerp(ms.pos[2], tgt[2], 1.0 - Math.exp(-5.0 * dt));
+          ms.tickTimer -= dt;
+          if (ms.tickTimer <= 0) {
+            ms.tickTimer = 0.45;
+            const fFt = state.fighters[ms.targetKey];
+            const fDist = Math.hypot(tgt[0] - ms.pos[0], tgt[2] - ms.pos[2]);
+            if (fDist < 4.8) {
+              const ccImmune = (ms.targetKey === 'godzilla' && typeof gzAnim.isGuarding === 'function' && gzAnim.isGuarding())
+                            || (ms.targetKey === 'ghidorah' && typeof kgAnim.isInvulnerable === 'function' && kgAnim.isInvulnerable());
+              // Interrupt charging beams & apply disruption damage + stagger + brief slow (ignored by Godzilla Guard & Ghidorah Evade!)
+              if (!ms.interrupted && !ccImmune) {
+                ms.interrupted = true;
+                const fa = fFt.anim;
+                if (fa && fa.breath && fa.breath.state === 'charging') { fa.breath.state = 'idle'; fa.breath.beamPower = 0; }
+                if (fa && fa.beam && fa.beam.state === 'charging') { fa.beam.state = 'idle'; fa.beam.beamPower = 0; }
+              }
+              if (!ccImmune) fFt.webSlow.timer = Math.max(fFt.webSlow.timer, 0.75);
+              audio.playExplosion(0.32);
+              applyDamage(ms.targetKey, 12, 10, ms.pos, [0, 0.1, 0], [0.55, 1.0, 0.72]);
+            }
+          }
+        }
+        if (ms.age >= ms.life) activeLeoMirages.splice(i, 1);
+      }
+      for (let i = activeLeoCounters.length - 1; i >= 0; i--) {
+        activeLeoCounters[i].age += dt;
+        if (activeLeoCounters[i].age >= activeLeoCounters[i].life) activeLeoCounters.splice(i, 1);
+      }
+
+      // Process Alternate-Color Mirror Opponent Combat Events (all 4 kaiju species supported!)
+      if (mirrorActive) {
+        const mf = state.fighters.mirror;
+        const mSp = mf.species;
+        const mAnim = mf.anim;
+        const mFoeKey = state.playerRole;
+        const mFoeAnim = state.fighters[mFoeKey].anim;
+        const mFoeCtr = getTargetCenter(mFoeKey);
+        const mEv = mAnim.lastCombatEvents || {};
+        for (const st of mEv.stomps || []) handleSurfaceImpact(st.pos, st.intensity * 0.65);
+        for (const sl of mEv.slams || []) {
+          handleSurfaceImpact(sl.pos, sl.intensity);
+          if (sl.type === 'gravitySlam') {
+            audio.playCrashCollapse();
+            state.shake = Math.max(state.shake, 0.7);
+            applyDamage('mirror', 75, 0, getTargetCenter('mirror'), null, [0.35, 0.82, 1.0], { ignoreDownMult: true });
+          }
+        }
+        if (mSp === 'godzilla') {
+          for (const bh of mEv.biteHits || []) {
+            audio.playBiteSnap(!bh.isRip);
+            if (v3.dist(bh.pos, mFoeCtr) < 3.95) applyDamage(mFoeKey, bh.isRip ? 68 : 56, bh.isRip ? 34 : 24, bh.pos, bh.dir, [1.0, 0.42, 0.55]);
+          }
+          for (const tw of mEv.tailWhipHits || []) {
+            if (Math.hypot(mFoeAnim.pos[0] - tw.pos[0], mFoeAnim.pos[2] - tw.pos[2]) < tw.radius && (mFoeAnim.pos[1] - mFoeAnim.groundY) < 3.8) {
+              const kd = v3.norm([mFoeAnim.pos[0] - tw.pos[0], 0, mFoeAnim.pos[2] - tw.pos[2]]);
+              applyDamage(mFoeKey, tw.dmg, tw.stagger, mFoeCtr, kd, [1.0, 0.50, 0.40]);
+            }
+          }
+          for (const gc of mEv.guardChargeHits || []) {
+            if (Math.hypot(mFoeAnim.pos[0] - gc.pos[0], mFoeAnim.pos[2] - gc.pos[2]) < gc.radius && (mFoeAnim.pos[1] - mFoeAnim.groundY) < 3.4) {
+              if (gc.onHit) gc.onHit();
+              const kd = v3.norm([mFoeAnim.pos[0] - mAnim.pos[0], 0, mFoeAnim.pos[2] - mAnim.pos[2]]);
+              applyDamage(mFoeKey, gc.dmg, gc.stagger, mFoeCtr, kd, [1.0, 0.45, 0.45]);
+            }
+          }
+          if (mAnim.breath && mAnim.breath.beamPower > 0.05) {
+            const ro = mAnim.breath.muzzleWorldPos;
+            const toFoe = v3.norm(v3.sub(mFoeCtr, ro));
+            let rd = mAnim.breath.beamDirWorld;
+            if (v3.dot([rd[0], 0, rd[2]], [toFoe[0], 0, toFoe[2]]) > 0.72) rd = v3.norm(v3.lerp(rd, toFoe, 0.72));
+            let bestT = mAnim.overheatMode ? 42.0 : 36.0;
+            const tFoe = raySphereHit(ro, rd, mFoeCtr, getTargetRadius(mFoeKey) + 0.25, bestT);
+            if (tFoe !== null) {
+              bestT = tFoe;
+              const hp = v3.add(ro, v3.scale(rd, bestT));
+              applyDamage(mFoeKey, (mAnim.overheatMode ? 170 : 142) * dt * mAnim.breath.beamPower, 50 * dt, Math.random() < 0.35 ? hp : null, [rd[0], 0, rd[2]], [1.0, 0.32, 0.75], { isBeam: true, beamOrigin: ro });
+            }
+            mirrorGzBeamHit = v3.add(ro, v3.scale(rd, bestT));
+          }
+        } else if (mSp === 'ghidorah') {
+          for (const bs of mEv.biteSnaps || []) {
+            audio.playBiteSnap(bs.isFinisher);
+            if (v3.dist(bs.pos, mFoeCtr) < 4.15) applyDamage(mFoeKey, bs.isFinisher ? 64 : 38, bs.isFinisher ? 36 : 16, bs.pos, bs.dir, [0.78, 0.85, 1.0]);
+          }
+          if (mAnim.beam && mAnim.beam.beamPower > 0.05) {
+            for (let m = 0; m < 3; m++) {
+              const ro = mAnim.muzzles[m].pos;
+              const toFoe = v3.norm(v3.sub(mFoeCtr, ro));
+              let rd = mAnim.muzzles[m].dir;
+              if (v3.dot([rd[0], 0, rd[2]], [toFoe[0], 0, toFoe[2]]) > 0.72) rd = v3.norm(v3.lerp(rd, toFoe, 0.76));
+              let bestT = 36.0;
+              const tFoe = raySphereHit(ro, rd, mFoeCtr, getTargetRadius(mFoeKey) + 0.25, bestT);
+              if (tFoe !== null) {
+                bestT = tFoe;
+                const hp = v3.add(ro, v3.scale(rd, bestT));
+                applyDamage(mFoeKey, 50 * dt * mAnim.beam.beamPower, 18 * dt, Math.random() < 0.22 ? hp : null, [rd[0], 0, rd[2]], [0.85, 0.90, 1.0], { isBeam: true, beamOrigin: ro });
+              }
+              mirrorKgBeamHits[m] = v3.add(ro, v3.scale(rd, bestT));
+            }
+          }
+          if (mEv.gravityGrab) {
+            const gc = mEv.gravityGrab.center, gr = mEv.gravityGrab.radius;
+            spawnShockRing([gc[0], gc[1] + 0.15, gc[2]], [0.25, 0.82, 1.5], gr * 1.2, 0.45);
+            let caught = false;
+            if (Math.hypot(mFoeAnim.pos[0] - gc[0], mFoeAnim.pos[2] - gc[2]) <= gr && (mFoeAnim.pos[1] - mFoeAnim.groundY) < 5.4 && !isRoleGuarding(mFoeKey) && !isRoleInvulnerable(mFoeKey)) {
+              if (typeof mFoeAnim.triggerGravitySuspension === 'function') caught = mFoeAnim.triggerGravitySuspension(mAnim.gravWave.holdDur);
+            }
+            mAnim.notifyGravityWaveCaught(caught);
+          }
+          if (mEv.gravitySlamCmd && typeof mFoeAnim.forceGravitySlam === 'function') mFoeAnim.forceGravitySlam();
+        } else if (mSp === 'mothra') {
+          for (const rh of mEv.ramHits || []) {
+            if (Math.hypot(mFoeAnim.pos[0] - rh.pos[0], mFoeAnim.pos[2] - rh.pos[2]) < 3.65) applyDamage(mFoeKey, rh.dmg, rh.stagger, mFoeCtr, rh.dir, [1.0, 0.65, 0.55]);
+          }
+          for (const ws of mEv.webShots || []) {
+            activeWebs.push({ owner: 'mirror', pos: ws.pos.slice(), dir: v3.norm(v3.sub(mFoeCtr, ws.pos)), speed: 20.0, age: 0, life: 1.55, seed: Math.random() * 6.28 });
+          }
+          if (mAnim.silk && mAnim.silk.beamPower > 0.03) {
+            const ro = mAnim.silk.muzzleWorldPos, rd = v3.norm(v3.sub(mFoeCtr, ro));
+            const tFoe = raySphereHit(ro, rd, mFoeCtr, getTargetRadius(mFoeKey) + 0.5, 17.5);
+            if (tFoe !== null && !mAnim.silk.hitApplied) {
+              mAnim.silk.hitApplied = true;
+              applySilkHit(mFoeKey, v3.add(ro, v3.scale(rd, tFoe)), [rd[0], 0, rd[2]]);
+            }
+            mirrorSilkHit = v3.add(ro, v3.scale(rd, tFoe !== null ? tFoe : 14.0));
+          }
+        } else if (mSp === 'leo') {
+          for (const h of mEv.dashHits || []) {
+            if (Math.hypot(mFoeCtr[0] - h.pos[0], mFoeCtr[2] - h.pos[2]) < getTargetRadius(mFoeKey) + 2.8) {
+              audio.playExplosion(0.55);
+              applyDamage(mFoeKey, h.dmg, h.stagger, mFoeCtr, h.dir, [0.85, 0.55, 1.0]);
+            }
+          }
+          for (const ls of mEv.laserShots || []) {
+            activeLeoLasers.push({ owner: 'mirror', origin: ls.origin.slice(), pos: ls.origin.slice(), dir: v3.norm(v3.sub(mFoeCtr, ls.origin)), speed: 44.0, boltLen: 3.8, distTraveled: 0, age: 0, life: 0.375, seed: Math.random() * 10.0 });
+          }
+          for (const m of mEv.mirages || []) {
+            activeLeoMirages.push({ targetKey: mFoeKey, origin: m.origin.slice(), pos: mFoeCtr.slice(), age: 0, life: 3.6, tickTimer: 0.25, interrupted: false });
+          }
+          for (const ss of mEv.shineStrikes || []) {
+            const tp = ss.targetPos;
+            audio.playExplosion(1.0);
+            state.shake = 1.0;
+            spawnShockRing([tp[0], tp[1] + 0.15, tp[2]], [1.0, 0.72, 1.0], 11.5, 0.65);
+            spawnImpactFlare([tp[0], tp[1] + 1.2, tp[2]], [1.0, 0.85, 1.0], 3.8, 9.5, 0.55);
+            const fDist = Math.hypot(mFoeAnim.pos[0] - tp[0], mFoeAnim.pos[2] - tp[2]);
+            const kDir = v3.norm([mFoeAnim.pos[0] - tp[0] + 0.01, 0.35, mFoeAnim.pos[2] - tp[2]]);
+            if (fDist <= 3.8) {
+              applyDamage(mFoeKey, 240, 120, mFoeCtr, kDir, [1.0, 0.75, 1.0], { isUlt: true });
+              if (!mFoeAnim.down.active && !isRoleInvulnerable(mFoeKey) && !isRoleGuarding(mFoeKey)) mFoeAnim.triggerKnockdown(false);
+            } else if (fDist <= 8.8) {
+              applyDamage(mFoeKey, 120, 48, mFoeCtr, kDir, [0.95, 0.65, 1.0], { isUlt: true });
+            }
+          }
+        }
+      }
+
+      // Ambient 1949 Ginza War-Smoke Columns (only on Ginza war-torn map!)
+      if ((env.theme || 0) === 0 && env.craters && env.craters.length > 0) {
+        smokeTimer -= dt;
+        if (smokeTimer <= 0) {
+          smokeTimer = 0.10;
+          const cr = env.craters[Math.floor(Math.random() * env.craters.length)];
+          spawnPuff([cr.x, 0.12, cr.z], 1, {
+            speed: 0.55, upSpeed: 1.55, spread: cr.r * 0.75, gravity: -0.28,
+            size0: 1.10, size1: 4.2, color: [0.11, 0.115, 0.12, 0.36], life: 2.9
+          });
+        }
       }
       ashMoteTimer -= dt;
       if (ashMoteTimer <= 0) {
@@ -6450,26 +8662,36 @@
       if (!isShowcase) {
         for (let i = 0; i < env.buildings.length; i++) {
           const b = env.buildings[i];
-          if (b.destroyed) continue;
-          const th = rayBoxHit(tgt, rawDir, [b.x - b.halfX - 0.35, 0, b.z - b.halfZ - 0.35], [b.x + b.halfX + 0.35, b.h + 0.35, b.z + b.halfZ + 0.35], safeDist);
-          if (th !== null && th > 2.2) {
-            safeDist = Math.min(safeDist, Math.max(4.6, th - 0.3));
+          if (b.destroyed || b.kind === 'tree') continue;
+          const bY = b.baseY || 0.0;
+          const th = rayBoxHit(
+            tgt,
+            rawDir,
+            [b.x - b.halfX - 0.35, bY, b.z - b.halfZ - 0.35],
+            [b.x + b.halfX + 0.35, bY + b.h + 0.25, b.z + b.halfZ + 0.35],
+            safeDist
+          );
+          if (th !== null && th > 0.35) {
+            safeDist = Math.min(safeDist, Math.max(2.35, th - 0.45));
           }
         }
+        // Smooth spring-damped camera arm: pull in quickly on wall contact, ease back out cleanly!
+        if (!Number.isFinite(cam.curDist)) cam.curDist = cam.dist;
+        const distLerp = safeDist < cam.curDist ? 0.38 : 0.14;
+        cam.curDist = lerp(cam.curDist, safeDist, distLerp);
+        safeDist = Math.min(safeDist, cam.curDist);
+      } else {
+        cam.curDist = cam.dist;
       }
+
+      const eyeX = tgt[0] + rawDir[0] * safeDist;
+      const eyeZ = tgt[2] + rawDir[2] * safeDist;
+      const eyeGround = (!isShowcase && env.getGroundHeight) ? env.getGroundHeight(eyeX, eyeZ) : 0.0;
       const eye = [
-        tgt[0] + rawDir[0] * safeDist,
-        Math.max(isShowcase ? 0.32 : 0.65, tgt[1] + rawDir[1] * safeDist),
-        tgt[2] + rawDir[2] * safeDist
+        eyeX,
+        Math.max(isShowcase ? 0.32 : (eyeGround + 0.75), tgt[1] + rawDir[1] * safeDist),
+        eyeZ
       ];
-      if (!isShowcase) {
-        for (let i = 0; i < env.buildings.length; i++) {
-          const b = env.buildings[i];
-          if (!b.destroyed && Math.abs(eye[0] - b.x) < b.halfX + 0.35 && Math.abs(eye[2] - b.z) < b.halfZ + 0.35 && eye[1] < b.h + 0.45) {
-            eye[1] = b.h + 0.55;
-          }
-        }
-      }
 
       const view = matLookAt(eye, tgt, [0, 1, 0]);
       const proj = matPersp(46 * Math.PI / 180, cw / ch, 0.25, 160.0);
@@ -6489,7 +8711,7 @@
         const startT = Math.max(2.6, safeDist + 0.85);
         const rayStart = v3.add(eye, v3.scale(aimDir, startT));
 
-        let bestAimT = 26.0;
+        let bestAimT = 44.0;
         if (aimDir[1] < -0.01) {
           const tg = (0.02 - rayStart[1]) / aimDir[1];
           if (tg > 2.8 && tg < bestAimT) bestAimT = tg;
@@ -6497,7 +8719,8 @@
         for (let i = 0; i < env.buildings.length; i++) {
           const b = env.buildings[i];
           if (b.destroyed) continue;
-          const tb = rayBoxHit(rayStart, aimDir, [b.x - b.halfX, 0, b.z - b.halfZ], [b.x + b.halfX, b.h, b.z + b.halfZ], bestAimT);
+          const bY = b.baseY || 0.0;
+          const tb = rayBoxHit(rayStart, aimDir, [b.x - b.halfX, bY, b.z - b.halfZ], [b.x + b.halfX, bY + b.h, b.z + b.halfZ], bestAimT);
           if (tb !== null && tb > 2.2 && tb < bestAimT) bestAimT = tb;
         }
         const foeCenter = getTargetCenter(state.opponentRole);
@@ -6532,6 +8755,7 @@
         gl.uniform3fv(uEnv.uCamPos, eye);
         gl.uniform3fv(uEnv.uSunDir, sunDir);
         gl.uniform1f(uEnv.uTime, nowSec);
+        gl.uniform1i(uEnv.uMapTheme, env.theme || 0);
         gl.uniform1f(uEnv.uGzBeamPwr, gzAnim.breath.beamPower);
         gl.uniform3fv(uEnv.uGzMuzzle, gzAnim.breath.muzzleWorldPos);
         gl.uniform3fv(uEnv.uGzHit, gzBeamHit);
@@ -6541,81 +8765,160 @@
         gl.uniform3fv(uEnv.uKgHit2, kgBeamHits[2]);
         gl.bindVertexArray(vaoEnv);
         gl.drawElements(gl.TRIANGLES, env.indices.length, envIdxType, 0);
+
+        // 1b) Draw GPU-Instanced Wind-Animated Meadow Grass Field (1 single draw call + Kaiju trample bending!)
+        if (grassInstCount > 0) {
+          gl.disable(gl.CULL_FACE);
+          gl.useProgram(progGrass);
+          gl.uniformMatrix4fv(uGrass.uViewProj, false, vp);
+          gl.uniform1f(uGrass.uTime, nowSec);
+          gl.uniform3fv(uGrass.uCamPos, eye);
+          gl.uniform3fv(uGrass.uSunDir, sunDir);
+          const actRoles = getActiveRoles();
+          const f0 = actRoles[0] && state.fighters[actRoles[0]] ? state.fighters[actRoles[0]].anim : null;
+          const f1 = actRoles[1] && state.fighters[actRoles[1]] ? state.fighters[actRoles[1]].anim : null;
+          gl.uniform4f(uGrass.uKaiju0, f0 ? f0.pos[0] : 999, f0 ? f0.pos[1] : 999, f0 ? f0.pos[2] : 999, f0 ? 2.6 : 0.0);
+          gl.uniform4f(uGrass.uKaiju1, f1 ? f1.pos[0] : 999, f1 ? f1.pos[1] : 999, f1 ? f1.pos[2] : 999, f1 ? 2.6 : 0.0);
+          gl.bindVertexArray(vaoGrass);
+          gl.drawElementsInstanced(gl.TRIANGLES, grassBladeIdxCount, gl.UNSIGNED_SHORT, 0, grassInstCount);
+          gl.enable(gl.CULL_FACE);
+        }
+
+        // 1c) Draw Alpha-Cutout Realistic Pine & Sakura Branch-Card Foliage (double-sided crisp needles!)
+        if (foliageIdxCount > 0) {
+          gl.disable(gl.CULL_FACE);
+          gl.useProgram(progFoliage);
+          gl.uniformMatrix4fv(uFoliage.uViewProj, false, vp);
+          gl.uniform1f(uFoliage.uTime, nowSec);
+          gl.uniform3fv(uFoliage.uCamPos, eye);
+          gl.uniform3fv(uFoliage.uSunDir, sunDir);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, foliageTex);
+          gl.uniform1i(uFoliage.uTex, 0);
+          gl.bindVertexArray(vaoFoliage);
+          gl.drawElements(gl.TRIANGLES, foliageIdxCount, foliageIdxType, 0);
+          gl.enable(gl.CULL_FACE);
+        }
       }
 
       const showGz = isRoleActive('godzilla');
       const showKg = isRoleActive('ghidorah');
       const showMl = isRoleActive('mothra') && !!mlAnim && !!progMl;
+      const showLeo = isRoleActive('leo') && !!leoAnim && !!progLeo && !!leoGL;
+      const showMirror = isRoleActive('mirror') && !!state.fighters.mirror.anim;
+      const mirrorSp = state.fighters.mirror.species;
+      const mirrorF = state.fighters.mirror;
+      const mirrorA = mirrorF.anim;
 
-      // 1b) Draw Godzilla Skinned Mesh
-      if (showGz) {
+      const drawGzSolid = (anim, ft, altFlag) => {
         gl.useProgram(progGz);
         gl.uniformMatrix4fv(uGz.uViewProj, false, vp);
-        gl.uniformMatrix4fv(uGz['uBones[0]'], false, gzAnim.skinMatrices);
+        gl.uniformMatrix4fv(uGz['uBones[0]'], false, anim.skinMatrices);
         gl.uniform1i(uGz.uShadowPass, 0);
-        gl.uniform1f(uGz.uShadowY, isStudio ? 0.012 : ((gzAnim.groundY < -0.10) ? (gzAnim.groundY + 0.035) : 0.028));
+        gl.uniform1f(uGz.uShadowY, isStudio ? 0.012 : (anim.groundY + 0.032));
         gl.uniform3fv(uGz.uCamPos, eye);
         gl.uniform3fv(uGz.uSunDir, sunDir);
         gl.uniform1f(uGz.uTime, nowSec);
-        gl.uniform1f(uGz.uDorsalProgress, gzAnim.breath.dorsalProgress);
-        gl.uniform1f(uGz.uDorsalIntensity, gzAnim.breath.dorsalIntensity);
-        gl.uniform1f(uGz.uMouthGlow, gzAnim.breath.mouthGlow);
-        gl.uniform1f(uGz.uBeamPower, gzAnim.breath.beamPower);
-        gl.uniform1f(uGz.uChestEmber, gzAnim.breath.chestEmber);
-        gl.uniform1f(uGz.uHitFlash, state.fighters.godzilla.hitFlash);
-        gl.uniform1f(uGz.uFreezeLevel, gzAnim.freeze ? gzAnim.freeze.level : 0.0);
-        gl.uniform1f(uGz.uGuardGlow, gzAnim.guard ? gzAnim.guard.blend : 0.0);
+        gl.uniform1f(uGz.uDorsalProgress, anim.breath.dorsalProgress);
+        gl.uniform1f(uGz.uDorsalIntensity, anim.breath.dorsalIntensity);
+        gl.uniform1f(uGz.uMouthGlow, anim.breath.mouthGlow);
+        gl.uniform1f(uGz.uBeamPower, anim.breath.beamPower);
+        gl.uniform1f(uGz.uChestEmber, anim.breath.chestEmber);
+        gl.uniform1f(uGz.uHitFlash, ft.hitFlash);
+        gl.uniform1f(uGz.uFreezeLevel, anim.freeze ? anim.freeze.level : 0.0);
+        gl.uniform1f(uGz.uGuardGlow, anim.guard ? anim.guard.blend : 0.0);
         gl.uniform1i(uGz.uStudioMode, isStudio ? 1 : 0);
-        gl.uniform3fv(uGz.uMuzzlePos, gzAnim.breath.muzzleWorldPos);
-        gl.uniform3fv(uGz.uChestPos, gzAnim.breath.chestWorldPos);
+        gl.uniform1i(uGz.uAltSkin, altFlag);
+        gl.uniform3fv(uGz.uMuzzlePos, anim.breath.muzzleWorldPos);
+        gl.uniform3fv(uGz.uChestPos, anim.breath.chestWorldPos);
         gl.bindVertexArray(gzGL.vao);
         gl.drawElements(gl.TRIANGLES, gzGL.count, gzGL.type, 0);
-      }
+      };
 
-      // 1c) Draw King Ghidorah Skinned Mesh
-      if (showKg) {
+      const drawKgSolid = (anim, ft, altFlag) => {
         gl.useProgram(progKg);
         gl.uniformMatrix4fv(uKg.uViewProj, false, vp);
-        gl.uniformMatrix4fv(uKg['uBones[0]'], false, kgAnim.skinMatrices);
+        gl.uniformMatrix4fv(uKg['uBones[0]'], false, anim.skinMatrices);
         gl.uniform1i(uKg.uShadowPass, 0);
-        gl.uniform1f(uKg.uShadowY, isStudio ? 0.012 : ((kgAnim.groundY < -0.10) ? (kgAnim.groundY + 0.035) : 0.028));
+        gl.uniform1f(uKg.uShadowY, isStudio ? 0.012 : (anim.groundY + 0.032));
         gl.uniform3fv(uKg.uCamPos, eye);
         gl.uniform3fv(uKg.uSunDir, sunDir);
         gl.uniform1f(uKg.uTime, nowSec);
-        gl.uniform1f(uKg.uNeckProgress, kgAnim.beam.neckProgress);
-        gl.uniform1f(uKg.uNeckIntensity, kgAnim.beam.neckIntensity);
-        gl.uniform1f(uKg.uMouthGlow, kgAnim.beam.mouthGlow);
-        gl.uniform1f(uKg.uBeamPower, kgAnim.beam.beamPower);
-        gl.uniform1f(uKg.uResidualSpark, kgAnim.beam.residualSpark);
-        gl.uniform1f(uKg.uHitFlash, state.fighters.ghidorah.hitFlash);
-        gl.uniform1f(uKg.uFreezeLevel, kgAnim.freeze ? kgAnim.freeze.level : 0.0);
+        gl.uniform1f(uKg.uNeckProgress, anim.beam.neckProgress);
+        gl.uniform1f(uKg.uNeckIntensity, anim.beam.neckIntensity);
+        gl.uniform1f(uKg.uMouthGlow, anim.beam.mouthGlow);
+        gl.uniform1f(uKg.uBeamPower, anim.beam.beamPower);
+        gl.uniform1f(uKg.uResidualSpark, anim.beam.residualSpark);
+        gl.uniform1f(uKg.uHitFlash, ft.hitFlash);
+        gl.uniform1f(uKg.uFreezeLevel, anim.freeze ? anim.freeze.level : 0.0);
         gl.uniform1f(uKg.uEvadeGlow, 0.0);
-        gl.uniform1f(uKg.uBlueGravGlow, kgAnim.gravWave ? (kgAnim.gravWave.neckBlueGlow || 0.0) : 0.0);
+        gl.uniform1f(uKg.uBlueGravGlow, anim.gravWave ? (anim.gravWave.neckBlueGlow || 0.0) : 0.0);
         gl.uniform1i(uKg.uStudioMode, isStudio ? 1 : 0);
-        gl.uniform3fv(uKg.uMuzzle0, kgAnim.muzzles[0].pos);
-        gl.uniform3fv(uKg.uMuzzle1, kgAnim.muzzles[1].pos);
-        gl.uniform3fv(uKg.uMuzzle2, kgAnim.muzzles[2].pos);
+        gl.uniform1i(uKg.uAltSkin, altFlag);
+        gl.uniform3fv(uKg.uMuzzle0, anim.muzzles[0].pos);
+        gl.uniform3fv(uKg.uMuzzle1, anim.muzzles[1].pos);
+        gl.uniform3fv(uKg.uMuzzle2, anim.muzzles[2].pos);
         gl.bindVertexArray(kgGL.vao);
         gl.drawElements(gl.TRIANGLES, kgGL.count, kgGL.type, 0);
-      }
+      };
 
-      // 1c-2) Draw Mothra Larva Skinned Mesh
-      if (showMl) {
+      const drawMlSolid = (anim, ft, altFlag) => {
         gl.useProgram(progMl);
         gl.uniformMatrix4fv(uMl.uViewProj, false, vp);
-        gl.uniformMatrix4fv(uMl['uBones[0]'], false, mlAnim.skinMatrices);
+        gl.uniformMatrix4fv(uMl['uBones[0]'], false, anim.skinMatrices);
         gl.uniform1i(uMl.uShadowPass, 0);
-        gl.uniform1f(uMl.uShadowY, isStudio ? 0.012 : ((mlAnim.groundY < -0.10) ? (mlAnim.groundY + 0.035) : 0.028));
+        gl.uniform1f(uMl.uShadowY, isStudio ? 0.012 : (anim.groundY + 0.032));
         gl.uniform3fv(uMl.uCamPos, eye);
         gl.uniform3fv(uMl.uSunDir, sunDir);
         gl.uniform1f(uMl.uTime, nowSec);
-        gl.uniform1f(uMl.uSilkPower, mlAnim.silk ? mlAnim.silk.beamPower : 0.0);
-        gl.uniform1f(uMl.uSilkArmorGlow, mlAnim.silkArmor ? mlAnim.silkArmor.glow : 0.0);
-        gl.uniform1f(uMl.uHitFlash, state.fighters.mothra.hitFlash);
-        gl.uniform1f(uMl.uFreezeLevel, mlAnim.freeze ? mlAnim.freeze.level : 0.0);
+        gl.uniform1f(uMl.uSilkPower, anim.silk ? anim.silk.beamPower : 0.0);
+        gl.uniform1f(uMl.uSilkArmorGlow, anim.silkArmor ? anim.silkArmor.glow : 0.0);
+        gl.uniform1f(uMl.uHitFlash, ft.hitFlash);
+        gl.uniform1f(uMl.uFreezeLevel, anim.freeze ? anim.freeze.level : 0.0);
         gl.uniform1i(uMl.uStudioMode, isStudio ? 1 : 0);
+        gl.uniform1i(uMl.uAltSkin, altFlag);
         gl.bindVertexArray(mlGL.vao);
         gl.drawElements(gl.TRIANGLES, mlGL.count, mlGL.type, 0);
+      };
+
+      const drawLeoSolid = (anim, ft, altFlag) => {
+        gl.disable(gl.CULL_FACE);
+        gl.useProgram(progLeo);
+        gl.uniformMatrix4fv(uLeo.uViewProj, false, vp);
+        gl.uniformMatrix4fv(uLeo['uBones[0]'], false, anim.skinMatrices);
+        gl.uniform1i(uLeo.uShadowPass, 0);
+        gl.uniform1f(uLeo.uShadowY, isStudio ? 0.012 : (anim.groundY + 0.032));
+        gl.uniform3fv(uLeo.uCamPos, eye);
+        gl.uniform3fv(uLeo.uSunDir, sunDir);
+        gl.uniform1f(uLeo.uTime, nowSec);
+        gl.uniform1f(uLeo.uFurLenScale, 0.60);
+        gl.uniform1f(uLeo.uScalePower, anim.scalePower || 0.0);
+        gl.uniform1f(uLeo.uMirrorGlow, anim.mirror ? anim.mirror.glow : 0.0);
+        gl.uniform1f(uLeo.uHitFlash, ft.hitFlash);
+        gl.uniform1f(uLeo.uFreezeLevel, anim.freeze ? anim.freeze.level : 0.0);
+        gl.uniform1i(uLeo.uStudioMode, isStudio ? 1 : 0);
+        gl.uniform1i(uLeo.uAltSkin, altFlag);
+        gl.uniform1f(uLeo.uShellH, 0.0);
+        gl.bindVertexArray(leoGL.base.vao);
+        gl.drawElements(gl.TRIANGLES, leoGL.base.count, leoGL.base.type, 0);
+        const leoShells = isTouchDevice ? 4 : 10;
+        gl.bindVertexArray(leoGL.fur.vao);
+        for (let sh = 1; sh <= leoShells; sh++) {
+          gl.uniform1f(uLeo.uShellH, sh / leoShells);
+          gl.drawElements(gl.TRIANGLES, leoGL.fur.count, leoGL.fur.type, 0);
+        }
+      };
+
+      // 1b..1c-3) Draw Active Kaiju Meshes (Normal + Alternate-Color Mirror Opponent!)
+      if (showGz) drawGzSolid(gzAnim, state.fighters.godzilla, 0);
+      if (showKg) drawKgSolid(kgAnim, state.fighters.ghidorah, 0);
+      if (showMl) drawMlSolid(mlAnim, state.fighters.mothra, 0);
+      if (showLeo) drawLeoSolid(leoAnim, state.fighters.leo, 0);
+      if (showMirror) {
+        if (mirrorSp === 'godzilla') drawGzSolid(mirrorA, mirrorF, 1);
+        else if (mirrorSp === 'ghidorah') drawKgSolid(mirrorA, mirrorF, 1);
+        else if (mirrorSp === 'mothra' && progMl) drawMlSolid(mirrorA, mirrorF, 1);
+        else if (mirrorSp === 'leo' && progLeo && leoGL) drawLeoSolid(mirrorA, mirrorF, 1);
       }
 
       // 1d) Hardware-Instanced 3D Concrete/Brick Rubble, Shrapnel & Gravity-Levitated Blocks (1 single draw call!)
@@ -6660,6 +8963,7 @@
       gl.uniform3fv(uSky.uCamPos, eye);
       gl.uniform1f(uSky.uTime, nowSec);
       gl.uniform1i(uSky.uStudioMode, isStudio ? 1 : 0);
+      gl.uniform1i(uSky.uMapTheme, env.theme || 0);
       gl.bindVertexArray(vaoEmpty);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.depthFunc(gl.LESS);
@@ -6675,6 +8979,8 @@
 
       if (showGz) {
         gl.useProgram(progGz);
+        gl.uniformMatrix4fv(uGz['uBones[0]'], false, gzAnim.skinMatrices);
+        gl.uniform1f(uGz.uShadowY, isStudio ? 0.012 : (gzAnim.groundY + 0.032));
         gl.uniform1i(uGz.uShadowPass, 1);
         gl.bindVertexArray(gzGL.vao);
         gl.drawElements(gl.TRIANGLES, gzGL.count, gzGL.type, 0);
@@ -6682,6 +8988,8 @@
 
       if (showKg) {
         gl.useProgram(progKg);
+        gl.uniformMatrix4fv(uKg['uBones[0]'], false, kgAnim.skinMatrices);
+        gl.uniform1f(uKg.uShadowY, isStudio ? 0.012 : (kgAnim.groundY + 0.032));
         gl.uniform1i(uKg.uShadowPass, 1);
         gl.bindVertexArray(kgGL.vao);
         gl.drawElements(gl.TRIANGLES, kgGL.count, kgGL.type, 0);
@@ -6689,9 +8997,41 @@
 
       if (showMl) {
         gl.useProgram(progMl);
+        gl.uniformMatrix4fv(uMl['uBones[0]'], false, mlAnim.skinMatrices);
+        gl.uniform1f(uMl.uShadowY, isStudio ? 0.012 : (mlAnim.groundY + 0.032));
         gl.uniform1i(uMl.uShadowPass, 1);
         gl.bindVertexArray(mlGL.vao);
         gl.drawElements(gl.TRIANGLES, mlGL.count, mlGL.type, 0);
+      }
+
+      if (showLeo) {
+        gl.useProgram(progLeo);
+        gl.uniformMatrix4fv(uLeo['uBones[0]'], false, leoAnim.skinMatrices);
+        gl.uniform1f(uLeo.uShadowY, isStudio ? 0.012 : (leoAnim.groundY + 0.032));
+        gl.uniform1i(uLeo.uShadowPass, 1);
+        gl.uniform1f(uLeo.uShellH, 0.0);
+        gl.bindVertexArray(leoGL.base.vao);
+        gl.drawElements(gl.TRIANGLES, leoGL.base.count, leoGL.base.type, 0);
+      }
+
+      if (showMirror) {
+        if (mirrorSp === 'godzilla') {
+          gl.useProgram(progGz); gl.uniformMatrix4fv(uGz['uBones[0]'], false, mirrorA.skinMatrices);
+          gl.uniform1f(uGz.uShadowY, isStudio ? 0.012 : (mirrorA.groundY + 0.032)); gl.uniform1i(uGz.uShadowPass, 1);
+          gl.bindVertexArray(gzGL.vao); gl.drawElements(gl.TRIANGLES, gzGL.count, gzGL.type, 0);
+        } else if (mirrorSp === 'ghidorah') {
+          gl.useProgram(progKg); gl.uniformMatrix4fv(uKg['uBones[0]'], false, mirrorA.skinMatrices);
+          gl.uniform1f(uKg.uShadowY, isStudio ? 0.012 : (mirrorA.groundY + 0.032)); gl.uniform1i(uKg.uShadowPass, 1);
+          gl.bindVertexArray(kgGL.vao); gl.drawElements(gl.TRIANGLES, kgGL.count, kgGL.type, 0);
+        } else if (mirrorSp === 'mothra' && progMl) {
+          gl.useProgram(progMl); gl.uniformMatrix4fv(uMl['uBones[0]'], false, mirrorA.skinMatrices);
+          gl.uniform1f(uMl.uShadowY, isStudio ? 0.012 : (mirrorA.groundY + 0.032)); gl.uniform1i(uMl.uShadowPass, 1);
+          gl.bindVertexArray(mlGL.vao); gl.drawElements(gl.TRIANGLES, mlGL.count, mlGL.type, 0);
+        } else if (mirrorSp === 'leo' && progLeo && leoGL) {
+          gl.useProgram(progLeo); gl.uniformMatrix4fv(uLeo['uBones[0]'], false, mirrorA.skinMatrices);
+          gl.uniform1f(uLeo.uShadowY, isStudio ? 0.012 : (mirrorA.groundY + 0.032)); gl.uniform1i(uLeo.uShadowPass, 1);
+          gl.uniform1f(uLeo.uShellH, 0.0); gl.bindVertexArray(leoGL.base.vao); gl.drawElements(gl.TRIANGLES, leoGL.base.count, leoGL.base.type, 0);
+        }
       }
 
       gl.disable(gl.POLYGON_OFFSET_FILL);
@@ -6718,8 +9058,8 @@
         gl.disable(gl.POLYGON_OFFSET_FILL);
       }
 
-      // 3c) Tokyo Bay Animated Ocean Surface (with Dynamic Bow-Wake + Impact Ripples; skipped in Clean Studio Mode!)
-      if (!isStudio) {
+      // 3c) Animated Ocean / Castle Moat Water Surface (skipped in Studio or dry maps like Forest & Metropolis!)
+      if (!isStudio && env.hasWater && wIdxCount > 0) {
         gl.useProgram(progWater);
         gl.uniformMatrix4fv(uWat.uViewProj, false, vp);
         gl.uniform3fv(uWat.uCamPos, eye);
@@ -6735,7 +9075,7 @@
         gl.uniform1f(uWat.uKgBeamPwr, kgAnim.beam.beamPower);
         gl.uniform3fv(uWat.uKgHit0, kgBeamHits[0]);
         gl.bindVertexArray(vaoWater);
-        gl.drawElements(gl.TRIANGLES, wIdx.length, gl.UNSIGNED_SHORT, 0);
+        gl.drawElements(gl.TRIANGLES, wIdxCount, gl.UNSIGNED_SHORT, 0);
       }
 
       // ======================== PASS 4: GPU-INSTANCED EXPLOSION PARTICLES & VOLUMETRIC BEAMS ========================
@@ -6853,16 +9193,44 @@
       };
 
       if (showGz && gzAnim.breath.beamPower > 0.01) {
-        drawBeamSeg(gzAnim.breath.muzzleWorldPos, gzBeamHit, gzCoreCyl, gzAuraCyl, gzAnim.breath.beamPower, 0.0);
+        const isGzOver = !!(gzAnim.overheatMode || gzAnim.breath.previewEmberLock);
+        const gStart = gzAnim.breath.muzzleWorldPos;
+        const gEnd = gzBeamHit;
+        if (isGzOver) {
+          // Overdrive Focused Magenta-Violet Converging Laser!
+          drawBeamSeg(gStart, gEnd, gzOverCoreCyl, gzOverAuraCyl, gzAnim.breath.beamPower * 1.15, 0.0);
+        } else {
+          // Normal Plasma Atomic Breath + 2 Crackling Fine Electric-Blue Lightning Arcs!
+          drawBeamSeg(gStart, gEnd, gzCoreCyl, gzAuraCyl, gzAnim.breath.beamPower, 0.0);
+          const diff = v3.sub(gEnd, gStart);
+          const len = v3.len(diff) || 1.0;
+          const bz = v3.scale(diff, 1 / len);
+          const refUp = Math.abs(bz[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+          const bx = v3.norm(v3.cross(refUp, bz));
+          const by = v3.cross(bz, bx);
+          for (let a = 0; a < 2; a++) {
+            const segs = 5;
+            let prev = gStart;
+            for (let s = 1; s <= segs; s++) {
+              const frac = s / segs;
+              const basePt = v3.add(gStart, v3.scale(bz, len * frac));
+              const amp = s === segs ? 0.0 : (0.18 + 0.28 * frac);
+              const ang = nowSec * 19.0 + a * 3.14 + s * 2.1;
+              const nxt = v3.add(basePt, v3.add(v3.scale(bx, Math.cos(ang) * amp), v3.scale(by, Math.sin(ang * 1.3) * amp)));
+              drawBeamSeg(prev, nxt, gzArcCore, gzArcAura, gzAnim.breath.beamPower * 0.92, a * 4.1 + s * 1.3);
+              prev = nxt;
+            }
+          }
+        }
         gl.bindVertexArray(vaoRing);
-        const gzFlares = [
-          { pt: gzAnim.breath.muzzleWorldPos, rad: 0.78, pwr: 1.25 },
-          { pt: gzBeamHit, rad: 1.85, pwr: 1.55 }
-        ];
+        const gzFlares = isGzOver
+          ? [{ pt: gStart, rad: 0.52, pwr: 1.35 }, { pt: gEnd, rad: 2.15, pwr: 1.80 }]
+          : [{ pt: gStart, rad: 0.82, pwr: 1.30 }, { pt: gEnd, rad: 1.95, pwr: 1.65 }];
         for (const fl of gzFlares) {
           const m = matBasisOrigin(v3.scale(camRight, fl.rad), v3.scale(camUp, fl.rad), camFwd, fl.pt);
           gl.uniformMatrix4fv(uVfx.uModel, false, m);
-          gl.uniform4f(uVfx.uTint, 0.38, 0.90, 1.15, 1.0);
+          if (isGzOver) gl.uniform4f(uVfx.uTint, 1.05, 0.24, 0.88, 1.0);
+          else gl.uniform4f(uVfx.uTint, 0.38, 0.90, 1.15, 1.0);
           gl.uniform1f(uVfx.uPower, gzAnim.breath.beamPower * fl.pwr);
           gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
         }
@@ -6910,7 +9278,7 @@
           const vc = foeLifted
             ? [kgFoeAnim.pos[0], kgFoeAnim.groundY, kgFoeAnim.pos[2]]
             : gw.fieldCenter;
-          const vBaseY = EnvEngine.getGroundHeight ? EnvEngine.getGroundHeight(vc[0], vc[2]) : 0.0;
+          const vBaseY = env.getGroundHeight ? env.getGroundHeight(vc[0], vc[2]) : 0.0;
           const vr = gw.fieldRadius * 0.78;
           const segCount = 8;
           for (let s = 0; s < segCount; s++) {
@@ -6934,6 +9302,245 @@
         }
       }
 
+      // Mirror Opponent Beams & Silk VFX
+      if (showMirror) {
+        if (mirrorSp === 'godzilla' && mirrorA.breath && mirrorA.breath.beamPower > 0.01) {
+          drawBeamSeg(mirrorA.breath.muzzleWorldPos, mirrorGzBeamHit, gzOverCoreCyl, gzOverAuraCyl, mirrorA.breath.beamPower * 1.1, 1.9);
+        } else if (mirrorSp === 'ghidorah' && mirrorA.beam && mirrorA.beam.beamPower > 0.01) {
+          for (let i = 0; i < 3; i++) drawBeamSeg(mirrorA.muzzles[i].pos, mirrorKgBeamHits[i], kgBoltCore, kgBoltAura, mirrorA.beam.beamPower, i * 2.1 + 4.0);
+        } else if (mirrorSp === 'mothra' && mirrorA.silk && mirrorA.silk.beamPower > 0.02) {
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+          drawBeamSeg(mirrorA.silk.muzzleWorldPos, mirrorSilkHit, silkCoreCyl, silkAuraCyl, mirrorA.silk.beamPower * 1.1, 3.1);
+          gl.blendFunc(gl.ONE, gl.ONE);
+        }
+      }
+
+      // 4c-1b) Mothra Leo Tri-Node Rainbow Laser Shots, Mach Cone, Scale Dust, Mirage Swarm & Heavenly Shine Strike Buster!
+      if (progLeoVfx && (showLeo || activeLeoLasers.length > 0 || activeLeoMirages.length > 0 || activeLeoCounters.length > 0)) {
+        leoVfxVertCount = 0;
+        // 0a) Forehead 3 Triangular Golden-White Glowing Emitter Nodes (▲) while firing Cross Heat Laser!
+        if (showLeo && leoAnim.crossLaser && (leoAnim.crossLaser.state === 'charging' || leoAnim.crossLaser.state === 'firing')) {
+          const mp = leoAnim.crossLaser.muzzleWorldPos;
+          const { r: mr, u: mu } = leoBasis(leoAnim.crossLaser.beamDirWorld);
+          const nGlow = leoAnim.crossLaser.state === 'firing' ? 1.0 : 0.72;
+          const nodeOffs = [
+            [mu[0] * 0.11, mu[1] * 0.11, mu[2] * 0.11],
+            [-mr[0] * 0.095 - mu[0] * 0.065, -mr[1] * 0.095 - mu[1] * 0.065, -mr[2] * 0.095 - mu[2] * 0.065],
+            [ mr[0] * 0.095 - mu[0] * 0.065,  mr[1] * 0.095 - mu[1] * 0.065,  mr[2] * 0.095 - mu[2] * 0.065]
+          ];
+          for (let ni = 0; ni < 3; ni++) {
+            const np = [mp[0] + nodeOffs[ni][0], mp[1] + nodeOffs[ni][1], mp[2] + nodeOffs[ni][2]];
+            leoVfxSphere(np, 0.085 * nGlow, [1.0, 0.99, 0.85], 0.98 * nGlow);
+            leoVfxSphere(np, 0.17 * nGlow,  [1.0, 0.92, 0.55], 0.42 * nGlow);
+          }
+        }
+        // 0b) Flying Short Tri-Ray Rainbow Prismatic Laser Bolts (Cyan-Blue / Warm-Gold / Rose-Magenta + Fine Lightning Filament!)
+        for (let bi = 0; bi < activeLeoLasers.length; bi++) {
+          const bolt = activeLeoLasers[bi];
+          const len = Math.min(bolt.boltLen, bolt.distTraveled + 0.55);
+          const head = bolt.pos;
+          const tail = [head[0] - bolt.dir[0] * len, head[1] - bolt.dir[1] * len, head[2] - bolt.dir[2] * len];
+          const { r: br, u: bu } = leoBasis(bolt.dir);
+          // 3 triangular rays fanning gently from tight forehead triangle toward prismatic forward lance!
+          const raySpecs = [
+            { ox:  0.00, oy:  1.00, outer: [0.32, 0.84, 1.00], core: [1.00, 0.99, 0.92] }, // Top: Electric Cyan-Blue
+            { ox: -0.92, oy: -0.62, outer: [0.46, 0.98, 0.84], core: [1.00, 0.98, 0.82] }, // Lower-Left: Luminous Mint-Gold
+            { ox:  0.92, oy: -0.62, outer: [1.00, 0.46, 0.84], core: [1.00, 0.95, 0.94] }  // Lower-Right: Pastel Rose-Magenta
+          ];
+          for (let ri = 0; ri < 3; ri++) {
+            const rs = raySpecs[ri];
+            const tSp = 0.085, hSp = 0.24;
+            const p0 = [
+              tail[0] + (br[0] * rs.ox + bu[0] * rs.oy) * tSp,
+              tail[1] + (br[1] * rs.ox + bu[1] * rs.oy) * tSp,
+              tail[2] + (br[2] * rs.ox + bu[2] * rs.oy) * tSp
+            ];
+            const p1 = [
+              head[0] + (br[0] * rs.ox + bu[0] * rs.oy) * hSp,
+              head[1] + (br[1] * rs.ox + bu[1] * rs.oy) * hSp,
+              head[2] + (br[2] * rs.ox + bu[2] * rs.oy) * hSp
+            ];
+            leoVfxBeam(p0, p1, 0.042, 0.078, 8, rs.core,  0.96);
+            leoVfxBeam(p0, p1, 0.115, 0.235, 8, rs.outer, 0.56);
+          }
+          // Subtle icy-cyan electric spark wisp dancing alongside the tri-ray bolt!
+          let prevArc = tail;
+          const arcSegs = 4;
+          for (let s = 1; s <= arcSegs; s++) {
+            const f = s / arcSegs;
+            const ang = (bolt.seed || 0) * 5.0 + nowSec * 36.0 + s * 2.4;
+            const amp = (s === arcSegs ? 0.05 : 0.28) * Math.sin(f * Math.PI);
+            const nxt = [
+              tail[0] + (head[0] - tail[0]) * f + (br[0] * Math.cos(ang) + bu[0] * Math.sin(ang)) * amp,
+              tail[1] + (head[1] - tail[1]) * f + (br[1] * Math.cos(ang) + bu[1] * Math.sin(ang)) * amp,
+              tail[2] + (head[2] - tail[2]) * f + (br[2] * Math.cos(ang) + bu[2] * Math.sin(ang)) * amp
+            ];
+            leoVfxBeam(prevArc, nxt, 0.022, 0.022, 5, [0.78, 0.94, 1.0], 0.72);
+            prevArc = nxt;
+          }
+        }
+        // 1) Excel Dash Mach 85 Shock Cone
+        if (showLeo && leoAnim.excelDash.active && leoAnim.excelDash.timer >= leoAnim.excelDash.chargeDur) {
+          const lp = leoAnim.pos;
+          const fx = leoAnim.excelDash.dirX, fz = leoAnim.excelDash.dirZ;
+          const nose = [lp[0] + fx * 1.9, lp[1] + 0.15, lp[2] + fz * 1.9];
+          const mid  = [lp[0] - fx * 0.4, lp[1] + 0.08, lp[2] - fz * 0.4];
+          const tail = [lp[0] - fx * 2.5, lp[1],        lp[2] - fz * 2.5];
+          leoVfxBeam(nose, mid,  0.05, 1.55, 16, [1.0, 0.98, 0.78], 0.52);
+          leoVfxBeam(nose, tail, 0.08, 2.55, 18, [0.30, 1.0, 0.58], 0.28);
+          for (let r = 0; r < 3; r++) {
+            const ru = (nowSec * 4.5 + r * 0.33) % 1.0;
+            const rp = [nose[0] - fx * ru * 4.2, nose[1], nose[2] - fz * ru * 4.2];
+            const rad = 0.4 + ru * 2.3;
+            leoVfxRing(rp, [fx, 0, fz], rad * 0.85, rad, 18, [0.82, 1.0, 0.70], (1.0 - ru) * 0.75);
+          }
+        }
+        // 2) E Reflective Scale Dust Defense (Fine Glittering Emerald-Green Scale Powder swirling around Leo's body!)
+        if (showLeo && leoAnim.mirror.active) {
+          const lp = leoAnim.pos;
+          const fade = Math.min(1.0, leoAnim.mirror.timer * 4.5) * Math.min(1.0, (leoAnim.mirror.duration - leoAnim.mirror.timer) * 3.5);
+          const dustCount = isTouchDevice ? 54 : 96;
+          for (let d = 0; d < dustCount; d++) {
+            const sd = d * 1.6180339;
+            const ang = sd * 13.7 + nowSec * (1.2 + (d % 5) * 0.35) * (d % 2 === 0 ? 1 : -1);
+            const r = 1.05 + (d % 11) * 0.16 + Math.sin(nowSec * 3.2 + sd * 5.0) * 0.22;
+            const yOff = ((d % 13) / 12 - 0.48) * 2.1 + Math.sin(nowSec * 4.4 + sd * 7.0) * 0.28;
+            const mp = [lp[0] + Math.cos(ang) * r, lp[1] + 0.12 + yOff, lp[2] + Math.sin(ang) * r];
+            const twink = 0.42 + 0.58 * Math.pow(0.5 + 0.5 * Math.sin(nowSec * 14.0 + sd * 19.0), 2.0);
+            const sz = 0.048 + (d % 4) * 0.016;
+            const col = (d % 4 === 0) ? [0.76, 1.0, 0.72] : ((d % 3 === 0) ? [0.22, 0.96, 0.56] : [0.38, 1.0, 0.68]);
+            leoVfxDiamond(mp, [Math.cos(ang + nowSec * 5.0), 0.35, Math.sin(ang + nowSec * 5.0)], sz, col, 0.85 * twink * fade);
+          }
+        }
+        // 3) Reflected Solar Counter-Beams (from E Mirror Barrier!)
+        for (let i = 0; i < activeLeoCounters.length; i++) {
+          const cb = activeLeoCounters[i];
+          const fade = Math.max(0, 1.0 - cb.age / cb.life);
+          leoVfxBeam(cb.p0, cb.p1, 0.14 * fade, 0.26 * fade, 12, [1.0, 0.99, 0.82], 0.95 * fade);
+          leoVfxBeam(cb.p0, cb.p1, 0.34 * fade, 0.58 * fade, 12, [0.42, 1.0, 0.78], 0.48 * fade);
+        }
+        // 4) F ★ 閃耀強襲爆裂 (1.25s Telegraph Cross Warning -> Heaven-Splitting Solar Cross + Ground Explosion!)
+        if (showLeo && leoAnim.shineStrike.active) {
+          const ss = leoAnim.shineStrike;
+          const tp = ss.targetPos;
+          const gy = tp[1];
+          if (ss.timer < ss.telegraphDur) {
+            // Clear Telegraph Warning on Ground (Core 3.8m red-gold ring + Outer 8.8m splash ring + descending sky guide shafts!)
+            const u = ss.timer / ss.telegraphDur;
+            const pulse = 0.75 + 0.25 * Math.sin(nowSec * 22.0);
+            leoVfxRing([tp[0], gy + 0.14, tp[2]], [0, 1, 0], 3.55, 3.90, 28, [1.0, 0.32, 0.12], (0.55 + 0.40 * u) * pulse);
+            leoVfxRing([tp[0], gy + 0.12, tp[2]], [0, 1, 0], 8.55, 8.85, 32, [1.0, 0.84, 0.28], 0.48 * pulse);
+            leoVfxRing([tp[0], gy + 0.16, tp[2]], [0, 1, 0], Math.max(0.2, (1.0 - u) * 8.6), Math.max(0.4, (1.0 - u) * 8.8), 28, [1.0, 0.95, 0.65], 0.75);
+            leoVfxBeam([tp[0], gy + 22.0, tp[2]], [tp[0], gy, tp[2]], 0.35 + u * 0.8, 0.25 + u * 0.5, 14, [1.0, 0.92, 0.52], 0.22 + 0.35 * u);
+          } else {
+            // FULL HEAVEN-SPLITTING GOLDEN SOLAR CROSS + CATASTROPHIC GROUND DETONATION!
+            const bu = clamp((ss.timer - ss.telegraphDur) / ss.beamDur, 0, 1);
+            const fade = bu > 0.72 ? Math.max(0, (1.0 - bu) / 0.28) : 1.0;
+            const pulse = (0.90 + 0.14 * Math.sin(nowSec * 26.0)) * fade;
+            const crossY = gy + 7.2;
+            const skyY = gy + 26.0;
+            const focus = [tp[0], gy + 0.2, tp[2]];
+            // Descending vertical sky pillar + 12 sharp heaven shafts
+            leoVfxBeam([tp[0], skyY, tp[2]], [tp[0], crossY, tp[2]], 1.8 * pulse, 2.2 * pulse, 18, [1.0, 0.96, 0.78], 0.32 * fade);
+            leoVfxBeam([tp[0], crossY, tp[2]], focus, 2.1 * pulse, 1.35 * pulse, 18, [1.0, 0.98, 0.86], 0.58 * fade);
+            leoVfxBeam([tp[0], crossY, tp[2]], focus, 3.8 * pulse, 2.6 * pulse, 18, [1.0, 0.82, 0.38], 0.26 * fade);
+            for (let r = 0; r < 10; r++) {
+              const frac = (r / 9) * 2.0 - 1.0;
+              const ang = r * 1.2 + nowSec * 0.5;
+              const ox = frac * 3.1 + Math.cos(ang) * 0.25, oz = Math.sin(ang) * 1.1;
+              leoVfxBeam([tp[0] + ox, skyY, tp[2] + oz], [tp[0] + ox * 0.45, gy, tp[2] + oz * 0.45], 0.14 * pulse, 0.12 * pulse, 6, [1.0, 0.98, 0.84], 0.42 * fade);
+            }
+            // Colossal Horizon-Wide Horizontal Cross Wing!
+            const hLen = 19.0;
+            leoVfxBeam([tp[0] - hLen, crossY, tp[2]], [tp[0], crossY, tp[2]], 0.08, 1.35 * pulse, 14, [1.0, 0.99, 0.88], 0.55 * fade);
+            leoVfxBeam([tp[0] + hLen, crossY, tp[2]], [tp[0], crossY, tp[2]], 0.08, 1.35 * pulse, 14, [1.0, 0.99, 0.88], 0.55 * fade);
+            leoVfxBeam([tp[0], crossY, tp[2] - hLen], [tp[0], crossY, tp[2]], 0.08, 1.35 * pulse, 14, [1.0, 0.96, 0.72], 0.45 * fade);
+            leoVfxBeam([tp[0], crossY, tp[2] + hLen], [tp[0], crossY, tp[2]], 0.08, 1.35 * pulse, 14, [1.0, 0.96, 0.72], 0.45 * fade);
+            leoVfxSphere([tp[0], crossY, tp[2]], 2.8 * pulse, [1.0, 0.98, 0.86], 0.45 * fade);
+            // Blazing Ground Solar Detonation Fireball + Shockwave Rings!
+            leoVfxSphere([tp[0], gy + 1.0, tp[2]], 3.2 * pulse, [1.0, 1.0, 0.95], 0.88 * fade);
+            leoVfxSphere([tp[0], gy + 1.4, tp[2]], 5.4 * pulse, [1.0, 0.78, 0.24], 0.42 * fade);
+            leoVfxSphere([tp[0], gy + 1.8, tp[2]], 7.8 * pulse, [1.0, 0.40, 0.08], 0.20 * fade);
+            const su = (nowSec * 2.0) % 1.0;
+            leoVfxRing([tp[0], gy + 0.2, tp[2]], [0, 1, 0], 1.5 + su * 8.0, 2.3 + su * 8.6, 28, [1.0, 0.90, 0.44], (1.0 - su) * 0.85 * fade);
+          }
+        }
+        // 5) Q Illusion Mirage: 56 Tiny Swarming Glowing Mini-Moths (1 GPU-Instanced Draw Call!) + Continuous Explosions!
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+        if (activeLeoMirages.length > 0 && progLeoMirage && leoMirageGL) {
+          let mInstCount = 0;
+          for (let mi = 0; mi < activeLeoMirages.length; mi++) {
+            const ms = activeLeoMirages[mi];
+            const tc = ms.pos;
+            const cCount = isTouchDevice ? 32 : 56;
+            for (let i = 0; i < cCount; i++) {
+              const seed = i * 1.6180339;
+              const cyc = (nowSec * (0.72 + (i % 5) * 0.11) + i / cCount) % 1.0;
+              const ang = seed * 13.7 + nowSec * (3.6 + (i % 5) * 0.65) * (i % 2 === 0 ? 1 : -1);
+              const elev = Math.sin(seed * 7.1 + nowSec * 4.2) * 1.95;
+              if (cyc < 0.86) {
+                if (mInstCount >= MAX_LEO_MIRAGE_INST) continue;
+                const rad = 3.6 - (cyc / 0.86) * 2.9 + Math.sin(seed * 5.3 + nowSec * 6.0) * 0.35;
+                const cx = tc[0] + Math.cos(ang) * rad;
+                const cy = Math.max(0.45, tc[1] + elev);
+                const cz = tc[2] + Math.sin(ang) * rad;
+                const yaw = Math.atan2(tc[0] - cx, tc[2] - cz);
+                const sc = 0.10 + (i % 4) * 0.02;
+                const flap = 0.20 + Math.sin(nowSec * 22.0 + seed * 7.5) * 0.52;
+                const o = mInstCount * 12;
+                leoMirageInstData[o]     = cx;
+                leoMirageInstData[o + 1] = cy;
+                leoMirageInstData[o + 2] = cz;
+                leoMirageInstData[o + 3] = sc;
+                leoMirageInstData[o + 4] = Math.cos(yaw);
+                leoMirageInstData[o + 5] = Math.sin(yaw);
+                leoMirageInstData[o + 6] = flap;
+                leoMirageInstData[o + 7] = 0.86;
+                if (i % 2 === 0) {
+                  leoMirageInstData[o + 8] = 0.28; leoMirageInstData[o + 9] = 1.0; leoMirageInstData[o + 10] = 0.60;
+                } else {
+                  leoMirageInstData[o + 8] = 0.42; leoMirageInstData[o + 9] = 0.98; leoMirageInstData[o + 10] = 0.96;
+                }
+                leoMirageInstData[o + 11] = 1.0;
+                mInstCount++;
+              } else if (i % 2 === 0) {
+                const bu = (cyc - 0.86) / 0.14;
+                const ex = tc[0] + Math.cos(seed * 9.0) * 1.45;
+                const ey = Math.max(0.35, tc[1] + Math.sin(seed * 5.0) * 1.25);
+                const ez = tc[2] + Math.sin(seed * 7.0) * 1.45;
+                const er = 0.18 + bu * 0.72;
+                const ea = (1.0 - bu) * 0.88;
+                leoVfxSphere([ex, ey, ez], er * 0.55, [1.0, 0.99, 0.82], ea);
+                leoVfxSphere([ex, ey, ez], er * 1.12, [1.0, 0.66, 0.18], ea * 0.55);
+              }
+            }
+          }
+          if (mInstCount > 0) {
+            gl.useProgram(progLeoMirage);
+            gl.uniformMatrix4fv(uLeoMirage.uViewProj, false, vp);
+            gl.uniform3fv(uLeoMirage.uCamPos, eye);
+            gl.bindVertexArray(leoMirageGL.vao);
+            gl.bindBuffer(gl.ARRAY_BUFFER, leoMirageGL.instBuf);
+            gl.bufferSubData(gl.ARRAY_BUFFER, 0, leoMirageInstData, 0, mInstCount * 12);
+            gl.drawArraysInstanced(gl.TRIANGLES, 0, leoMirageGL.count, mInstCount);
+          }
+        }
+        // Flush all soft volumetric Leo VFX triangles in 1 draw call!
+        if (leoVfxVertCount > 0) {
+          gl.useProgram(progLeoVfx);
+          gl.uniformMatrix4fv(uLeoVfx.uViewProj, false, vp);
+          gl.uniform3fv(uLeoVfx.uCamPos, eye);
+          gl.bindVertexArray(leoVfxVAO);
+          gl.bindBuffer(gl.ARRAY_BUFFER, leoVfxBuf);
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, leoVfxData.subarray(0, leoVfxVertCount * 10));
+          gl.drawArrays(gl.TRIANGLES, 0, leoVfxVertCount);
+        }
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.useProgram(progVfx);
+        gl.uniformMatrix4fv(uVfx.uViewProj, false, vp);
+        gl.uniform1f(uVfx.uTime, nowSec);
+      }
+
       // 4c-2) Mothra Larva Pearly-White Silk Spray, Spinning 3D Spiderweb Projectiles & Full-Body Cocoon Strands!
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       if (showMl && mlAnim.silk && mlAnim.silk.beamPower > 0.02) {
@@ -6955,6 +9562,68 @@
       for (const rk of getActiveRoles()) {
         const ft = state.fighters[rk];
         if (!ft || !ft.anim) continue;
+        if (ft.shock && ft.shock.active) {
+          // Razor-Fine High-Voltage Branching Lightning Bolts (28 Hz crisp film flicker, tight body crawl + grounding arcs!)
+          gl.blendFunc(gl.ONE, gl.ONE);
+          const ctr = getTargetCenter(rk);
+          const rad = getTargetRadius(rk) * 0.78;
+          const gY = env.getGroundHeight ? env.getGroundHeight(ctr[0], ctr[2]) : 0.0;
+          const stepTick = Math.floor(nowSec * 28.0);
+          const hashE = (v) => {
+            const s = Math.sin(v * 127.1 + stepTick * 31.7) * 43758.5453;
+            return s - Math.floor(s);
+          };
+          const drawJaggedBolt = (pStart, pEnd, segs, jitter, seedBase, pwr, withFork) => {
+            let prev = pStart;
+            for (let k = 1; k <= segs; k++) {
+              const u = k / segs;
+              const envJ = Math.sin(u * Math.PI) * jitter;
+              const jx = (hashE(seedBase + k * 3.1) - 0.5) * 2.0 * envJ;
+              const jy = (hashE(seedBase + k * 7.3) - 0.5) * 2.0 * envJ;
+              const jz = (hashE(seedBase + k * 11.9) - 0.5) * 2.0 * envJ;
+              const nxt = (k === segs)
+                ? pEnd
+                : [lerp(pStart[0], pEnd[0], u) + jx, lerp(pStart[1], pEnd[1], u) + jy, lerp(pStart[2], pEnd[2], u) + jz];
+              drawBeamSeg(prev, nxt, elecFineCore, elecFineHalo, pwr, seedBase + k * 1.7);
+              // Crisp secondary fork branch mid-bolt!
+              if (withFork && k === 2) {
+                const forkEnd = [
+                  nxt[0] + (hashE(seedBase + 41.3) - 0.5) * 1.25,
+                  nxt[1] + (hashE(seedBase + 53.7) - 0.5) * 0.95,
+                  nxt[2] + (hashE(seedBase + 67.1) - 0.5) * 1.25
+                ];
+                const forkMid = [
+                  (nxt[0] + forkEnd[0]) * 0.5 + (hashE(seedBase + 71.9) - 0.5) * 0.35,
+                  (nxt[1] + forkEnd[1]) * 0.5 + (hashE(seedBase + 79.3) - 0.5) * 0.35,
+                  (nxt[2] + forkEnd[2]) * 0.5 + (hashE(seedBase + 83.1) - 0.5) * 0.35
+                ];
+                drawBeamSeg(nxt, forkMid, elecFineCore, elecFineHalo, pwr * 0.72, seedBase + 19.3);
+                drawBeamSeg(forkMid, forkEnd, elecFineCore, elecFineHalo, pwr * 0.55, seedBase + 23.7);
+              }
+              prev = nxt;
+            }
+          };
+          const boltCount = isTouchDevice ? 4 : 7;
+          for (let s = 0; s < boltCount; s++) {
+            const a0 = hashE(s * 17.3 + 1.1) * 6.283;
+            const a1 = a0 + (hashE(s * 23.9 + 2.7) - 0.5) * 2.6 + 0.9;
+            const r0 = rad * (0.45 + hashE(s * 13.7 + 5.1) * 0.65);
+            const r1 = rad * (0.45 + hashE(s * 29.1 + 8.3) * 0.65);
+            const y0 = ctr[1] + (hashE(s * 19.3 + 3.3) - 0.5) * 2.1;
+            const y1 = ctr[1] + (hashE(s * 31.1 + 6.9) - 0.5) * 2.1;
+            const p0 = [ctr[0] + Math.cos(a0) * r0, Math.max(gY + 0.15, y0), ctr[2] + Math.sin(a0) * r0];
+            const p1 = [ctr[0] + Math.cos(a1) * r1, Math.max(gY + 0.15, y1), ctr[2] + Math.sin(a1) * r1];
+            drawJaggedBolt(p0, p1, isTouchDevice ? 3 : 4, 0.34, s * 11.3, 1.35, !isTouchDevice && (s % 2 === 0));
+          }
+          // 2 sharp grounding lightning arcs discharging from torso straight into the earth!
+          for (let g = 0; g < (isTouchDevice ? 1 : 2); g++) {
+            const ga = hashE(g * 43.1 + 91.7) * 6.283;
+            const pTop = [ctr[0] + Math.cos(ga) * rad * 0.55, ctr[1] + 0.35, ctr[2] + Math.sin(ga) * rad * 0.55];
+            const pBot = [ctr[0] + Math.cos(ga + 0.25) * (rad + 0.75), gY + 0.04, ctr[2] + Math.sin(ga + 0.25) * (rad + 0.75)];
+            drawJaggedBolt(pTop, pBot, 4, 0.28, 120.0 + g * 17.1, 1.25, !isTouchDevice);
+          }
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        }
         if (ft.cocoon && ft.cocoon.active) {
           // 1) High-Detail Tight-Hugging 3D Woven Silk Cocoon Shell (1 single draw call!)
           const a = ft.anim;
@@ -7022,6 +9691,7 @@
     }
 
     function enterMode(mode, role, oppRole) {
+      exitArcade();
       const m = normalizeMode(mode);
       state.gameMode = (m === 'title') ? 'battle' : m;
       state.paused = false;
@@ -7045,6 +9715,7 @@
     }
 
     function returnToTitle() {
+      exitArcade();
       state.gameMode = 'title';
       state.paused = false;
       for (const k in keys) keys[k] = false;
@@ -7064,8 +9735,11 @@
       const qs = new URLSearchParams(window.location.search);
       const urlMode = qs.get('mode');
       const demo = qs.get('demo');
+      const urlMap = qs.get('map');
+      if (urlMap) loadMap(urlMap);
       const urlRole = isValidRole(qs.get('role')) ? qs.get('role') : 'godzilla';
-      const urlOpp = isValidRole(qs.get('opp')) ? qs.get('opp') : undefined;
+      const rawOpp = qs.get('opp');
+      const urlOpp = rawOpp === 'mirror' ? 'mirror' : (isValidRole(rawOpp) ? rawOpp : undefined);
       if (urlMode === 'showcase') {
         state.gameMode = 'showcase';
         state.aiEnabled = false;
@@ -7159,9 +9833,9 @@
         state.aiEnabled = false;
         // Godzilla wading & smashing chest-deep in Tokyo Bay offshore (-1.6m seabed) with 4-Layer Water Splashes!
         const wx = 21.5, wz = -5.8;
-        const gy = EnvEngine.getGroundHeight(wx, wz);
+        const gy = env.getGroundHeight(wx, wz);
         gzAnim.pos = [wx, gy, wz]; gzAnim.yaw = gzAnim.targetYaw = -0.35;
-        gzAnim.groundY = gy; gzAnim.waterDepth = EnvEngine.getWaterDepth(wx, wz);
+        gzAnim.groundY = gy; gzAnim.waterDepth = env.getWaterDepth(wx, wz);
         kgAnim.pos = [16.5, 1.3, -12.2]; kgAnim.yaw = kgAnim.targetYaw = 0.52;
         kgAnim.wingsSpread = true; kgAnim.wingSpreadBlend = 1.0;
         kgAnim.flight.airborne = true; kgAnim.flight.gliding = true;
@@ -7572,6 +10246,101 @@
     }
     requestAnimationFrame(tick);
 
+    function shuffleArr(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const t = a[i]; a[i] = a[j]; a[j] = t;
+      }
+      return a;
+    }
+
+    // 4-Stage Kaiju Championship Arcade Mode (random 4-stage ladder incl. alternate-color mirror match, 4 distinct maps, +50% HP recovery between stages!)
+    function startArcade(playerRole) {
+      const pRole = isValidRole(playerRole) ? playerRole : 'godzilla';
+      configureMirrorSpecies(pRole);
+      const others = ALL_ROLES.filter((r) => r !== pRole && isValidRole(r));
+      const oppOrder = shuffleArr([...others, 'mirror']);
+      const mapOrder = shuffleArr(MapsEngine ? MapsEngine.MAP_LIST : ['ginza', 'ginza', 'ginza', 'ginza']);
+      const stages = oppOrder.map((oppRole, idx) => {
+        const isMirror = (oppRole === 'mirror');
+        const oppSpecies = isMirror ? pRole : oppRole;
+        const mapId = mapOrder[idx % mapOrder.length];
+        const mMeta = (MapsEngine && MapsEngine.MAP_META && MapsEngine.MAP_META[mapId]) || { name: '1949 銀座＆東京灣', shortName: '1949 銀座' };
+        return {
+          stageNum: idx + 1,
+          oppRole,
+          oppSpecies,
+          oppName: isMirror ? ALT_ROLE_NAME[pRole] : state.fighters[oppRole].name,
+          isMirror,
+          mapId,
+          mapName: mMeta.name,
+          mapShortName: mMeta.shortName
+        };
+      });
+      state.arcade = {
+        active: true,
+        playerRole: pRole,
+        stageIndex: 0,
+        stages,
+        startTimeMs: performance.now(),
+        elapsedSec: 0,
+        stageEntryHp: state.fighters[pRole].maxHp,
+        cleared: false
+      };
+      return state.arcade;
+    }
+
+    function launchArcadeStage(idx, carryHp) {
+      if (!state.arcade.active || idx < 0 || idx >= state.arcade.stages.length) return false;
+      state.arcade.stageIndex = idx;
+      const stg = state.arcade.stages[idx];
+      const pRole = state.arcade.playerRole;
+      loadMap(stg.mapId);
+      state.gameMode = 'battle';
+      state.aiEnabled = true;
+      state.cameraMode = 'follow';
+      state.paused = false;
+      resetMatch(pRole, stg.oppRole);
+      const pf = state.fighters[pRole];
+      if (typeof carryHp === 'number') {
+        pf.hp = clamp(Math.round(carryHp), 1, pf.maxHp);
+      }
+      state.arcade.stageEntryHp = pf.hp;
+      if (opts.onPauseChange) opts.onPauseChange(false);
+      audio.setBgmMode('battle');
+      canvas.focus();
+      return true;
+    }
+
+    function advanceArcadeStage() {
+      if (!state.arcade.active) return false;
+      const nextIdx = state.arcade.stageIndex + 1;
+      if (nextIdx >= state.arcade.stages.length) return false;
+      const pf = state.fighters[state.arcade.playerRole];
+      // Heal +50% of max HP upon winning a stage (capped at maxHp) for thrilling survival gauntlet tension!
+      const nextHp = Math.min(pf.maxHp, Math.round(pf.hp + pf.maxHp * 0.50));
+      return launchArcadeStage(nextIdx, nextHp);
+    }
+
+    function retryArcadeStage() {
+      if (!state.arcade.active) return false;
+      return launchArcadeStage(state.arcade.stageIndex, state.arcade.stageEntryHp);
+    }
+
+    function exitArcade() {
+      state.arcade.active = false;
+      state.arcade.cleared = false;
+    }
+
+    function setMap(mapId, resetNow = true) {
+      loadMap(mapId);
+      if (resetNow && state.gameMode !== 'title' && state.gameMode !== 'showcase') {
+        resetMatch(state.playerRole, state.autoOpponent ? 'auto' : state.opponentRole);
+      }
+      return state.mapId;
+    }
+
     return {
       state,
       cam,
@@ -7579,7 +10348,16 @@
       gzAnim,
       kgAnim,
       mlAnim,
+      leoAnim,
       env,
+      getEnv: () => env,
+      setMap,
+      loadMap,
+      startArcade,
+      launchArcadeStage,
+      advanceArcadeStage,
+      retryArcadeStage,
+      exitArcade,
       enterMode,
       returnToTitle,
       setPaused,
@@ -7612,9 +10390,11 @@
       triggerPlayerJumpOrFlap,
       triggerPlayerSkillE,
       triggerPlayerSkillQ,
+      triggerPlayerSkillF,
       toggleWingsOrEmber: () => {
         if (state.playerRole === 'ghidorah') return kgAnim.toggleWingsSpread();
         if (state.playerRole === 'godzilla') return gzAnim.toggleEmberPreview();
+        if (state.playerRole === 'leo') return triggerPlayerSkillF();
         return false; // Mothra Larva has NO form transformation!
       },
       triggerTestKnockdown: (targetKey) => {
