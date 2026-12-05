@@ -2385,6 +2385,7 @@
         for (let i = 0; i < obstacles.length; i++) {
           const ob = obstacles[i];
           if (ob.destroyed) continue;
+          if (ob.kind !== 'tree' && ob.h && this.pos[1] >= (ob.baseY || 0) + ob.h - 0.65) continue;
           const halfX = (ob.halfX || 1.2) + bodyRadius;
           const halfZ = (ob.halfZ || 1.2) + bodyRadius;
           const dx = resolvedX - ob.x;

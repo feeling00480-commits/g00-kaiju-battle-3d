@@ -1448,7 +1448,7 @@
           const rad = 1.35;
           for (let i = 0; i < buildings.length; i++) {
             const b = buildings[i];
-            if (b.destroyed || b.kind === 'tree' || this.pos[1] > (b.baseY || 0) + b.h + 0.5) continue;
+            if (b.destroyed || b.kind === 'tree' || this.pos[1] >= (b.baseY || 0) + b.h - 0.65) continue;
             const cx = clamp(nx, b.x - b.halfX, b.x + b.halfX);
             const cz = clamp(nz, b.z - b.halfZ, b.z + b.halfZ);
             const dx = nx - cx, dz = nz - cz;

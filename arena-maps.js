@@ -989,24 +989,23 @@
     const WATER_LEVEL = -0.35;
     const HONMARU_Y = 1.65;
 
-    // Honmaru Island SDF matching top-down Osaka Castle bird's-eye plan!
-    // Narrower NW behind Tenshukaku + wider SW Japanese Pond Garden + straight East wall along Miraiza!
+    // Honmaru Island SDF matching top-down Osaka Castle bird's-eye plan (exact alignment with stone walls!)
+    // North wing: x ∈ [-10.7, +13.7], z ∈ [-15.8, -1.0]
+    // South wing: x ∈ [-15.0, +13.7], z ∈ [-3.4, +13.1]
     const honmaruSignedDist = (x, z) => {
-      const northWing = Math.max(Math.abs(x - 1.5) - 12.2, Math.abs(z + 8.5) - 7.5);
-      const southWing = Math.max(Math.abs(x + 0.5) - 14.5, Math.abs(z - 4.8) - 8.4);
-      const swBastion = Math.max(Math.abs(x + 12.2) - 4.2, Math.abs(z - 8.5) - 4.6);
-      return Math.min(northWing, Math.min(southWing, swBastion));
+      const northWing = Math.max(Math.abs(x - 1.5) - 12.2, Math.abs(z + 8.4) - 7.4);
+      const southWing = Math.max(Math.abs(x + 0.65) - 14.35, Math.abs(z - 4.85) - 8.25);
+      return Math.min(northWing, southWing);
     };
 
-    // Moat Canal SDF (> 0 inside shimmering water: North, West & East water canals; South is grassy dry moat!)
+    // 360° Complete Deep Moat Canal SDF (> 0 inside shimmering water all the way around Honmaru, including South!)
     const shoreSignedDist = (x, z) => {
-      // North Gokurakubashi pedestrian bridge at x ≈ +1.5
-      const onNorthBridge = (Math.abs(x - 1.5) < 1.8 && z < -15.0 && z > -26.0);
-      if (onNorthBridge) return -2.5;
-      // South side (z > 12.8) is the famous grassy dry moat (南空堀) crossed by Sakuramon Bridge!
-      if (z > 13.0) return -3.0;
+      const onSouthBridge = (Math.abs(x - 2.2) < 2.35 && z > 12.2 && z < 23.6);
+      const onNorthBridge = (Math.abs(x - 1.5) < 1.85 && z < -15.0 && z > -26.2);
+      if (onSouthBridge || onNorthBridge) return -2.6;
       const hd = honmaruSignedDist(x, z);
-      const moatBand = 4.6 - Math.abs(hd - 5.4);
+      // Unbroken 360° wide deep canal encircling all 4 sides of Honmaru (hd ∈ [0.7, 10.1])
+      const moatBand = 4.7 - Math.abs(hd - 5.4);
       return moatBand; // > 0 inside moat water!
     };
 
@@ -1019,13 +1018,16 @@
     };
 
     const getGroundHeight = (x, z) => {
-      // South Sakuramon Bridge ramps smoothly from outer park (0.2) up to Honmaru (1.65)
-      if (Math.abs(x - 2.2) < 2.4 && z >= 12.6 && z <= 22.5) {
-        const u = clamp((22.5 - z) / (22.5 - 12.6), 0, 1);
+      // Solid level Sakuramon Stone Bridge across South Canal (z ∈ [12.5..22.8] flush at HONMARU_Y, gentle outer ramp 22.8..25.6!)
+      if (Math.abs(x - 2.2) < 2.35 && z >= 12.4 && z <= 25.6) {
+        if (z <= 22.8) return HONMARU_Y;
+        const u = clamp((25.6 - z) / (25.6 - 22.8), 0, 1);
         return 0.20 + (HONMARU_Y - 0.20) * smoothstep(0.0, 1.0, u);
       }
-      if (Math.abs(x + 2.0) < 1.85 && z <= -15.2 && z >= -24.0) {
-        const u = clamp((z + 24.0) / (-15.2 + 24.0), 0, 1);
+      // North Gokurakubashi Bridge across North Canal
+      if (Math.abs(x - 1.5) < 1.85 && z <= -15.0 && z >= -26.8) {
+        if (z >= -24.6) return HONMARU_Y;
+        const u = clamp((z + 26.8) / (-24.6 + 26.8), 0, 1);
         return 0.20 + (HONMARU_Y - 0.20) * smoothstep(0.0, 1.0, u);
       }
       const hd = honmaruSignedDist(x, z);
@@ -1036,39 +1038,41 @@
       }
       const sd = shoreSignedDist(x, z);
       if (sd > 0.0) {
-        return -0.55 - 0.85 * smoothstep(0.0, 1.8, sd);
+        // +30% deeper canal seabed (plunge to -1.93m below 0 / ~1.58m water depth!)
+        return -0.78 - 1.15 * smoothstep(0.0, 1.8, sd);
       }
-      // Steep battered drop between Honmaru edge (hd 0..0.9) and moat
+      // Steep battered drop between Honmaru edge and deep canal
       if (hd < 1.2) {
-        return HONMARU_Y * (1.0 - smoothstep(0.0, 1.1, hd)) - 0.55 * smoothstep(0.0, 1.1, hd);
+        return HONMARU_Y * (1.0 - smoothstep(0.0, 1.1, hd)) - 0.78 * smoothstep(0.0, 1.1, hd);
       }
       // Outer Osaka Castle Park gentle lush ground
-      return 0.18 + Math.sin(x * 0.06) * Math.cos(z * 0.06) * 0.16;
+      return 0.18 + Math.sin(x * 0.06) * Math.cos(z * 0.06) * 0.14;
     };
 
     const getWaterDepth = (x, z) => isWaterAt(x, z) ? Math.max(0, WATER_LEVEL - getGroundHeight(x, z)) : 0.0;
 
-    // 1. Terrain Grid: Color-matched to the photographed HDRI olive-forest, warm earth & historic stonework!
-    mb.buildTerrainGrid(getGroundHeight, (x, y, z) => {
-      if (y < -0.15) return [0.06, 0.12, 0.09, 0.05]; // Deep emerald moat bed
+    // 1. Terrain Grid (keeps bridge deck recessed slightly below stone bridge mesh so ZERO green grass ever pokes through!)
+    const getTerrainGridH = (x, z) => {
+      if (Math.abs(x - 2.2) < 2.45 && z >= 12.6 && z <= 23.4) return -0.85;
+      if (Math.abs(x - 1.5) < 1.95 && z <= -15.4 && z >= -25.2) return -0.85;
+      return getGroundHeight(x, z);
+    };
+    mb.buildTerrainGrid(getTerrainGridH, (x, y, z) => {
+      if (y < -0.15) return [0.05, 0.11, 0.08, 0.05]; // Deep emerald canal bed
       const hd = honmaruSignedDist(x, z);
       if (hd <= 0.35) {
-        // Inside Honmaru Citadel Plateau!
-        if (gardenPondDist(x, z) > 0.02) return [0.09, 0.18, 0.14, 0.05]; // Japanese garden dark-jade pond
-        // NE Green Rectangular Lawn next to Osaka Castle Keep (natural warm olive turf!)
+        if (gardenPondDist(x, z) > 0.02) return [0.09, 0.18, 0.14, 0.05];
         if (x > -0.5 && x < 7.8 && z > -14.2 && z < -6.8) {
           return [0.20, 0.29, 0.11, 0.05];
         }
-        // SW Garden grass & perimeter greenery banks
-        if ((x < -5.8 && z > 0.5) || hd > -2.0) {
+        if ((x < -5.8 && z > 0.5) || hd > -1.8) {
           return [0.17, 0.26, 0.10, 0.05];
         }
-        // Central wide warm sunlit sandstone-gravel Honmaru battle plaza!
         return [0.55, 0.50, 0.41, 0.05];
       }
-      // Outer Osaka Castle Park: deep olive-forest turf + warm ochre dry earth patches matching HDRI horizon!
+      // Outer Osaka Castle Park: deep olive-forest turf + clean gravel promenade ringing the canal!
       const ringDist = Math.abs(hd - 12.2);
-      const isOuterWalk = ringDist < 1.6 || (Math.abs(x - 2.2) < 2.6 && z > 20.5 && z < 36.0) || (x > 16.0 && z > 20.0 && Math.hypot(x - 22.0, z - 27.5) < 6.5);
+      const isOuterWalk = ringDist < 1.7 || (Math.abs(x - 2.2) < 2.8 && z > 22.0 && z < 36.0) || (x > 16.0 && z > 20.0 && Math.hypot(x - 22.0, z - 27.5) < 6.5);
       if (isOuterWalk) return [0.52, 0.47, 0.38, 0.05];
       const gVar = 0.5 + 0.5 * Math.sin(x * 0.16 + Math.cos(z * 0.14));
       const earthMix = smoothstep(0.55, 0.95, 0.5 + 0.5 * Math.cos(x * 0.09 - z * 0.11)) * 0.32;
@@ -1078,27 +1082,46 @@
       return [gr, gg, gb, 0.05];
     }, isLow ? 56 : 92, 54);
 
-    // 2. Massive Battered Granite Stone Fortress Walls (大阪城巨大花崗岩石垣!) ringing Honmaru & Zigzag Bastions!
-    const ishigakiWall = [0.46, 0.44, 0.40];
-    const ishigakiTop  = [0.54, 0.52, 0.47];
-    const wallBot = -1.15, wallH = HONMARU_Y - wallBot + 0.04;
-    // South wall (split for Sakuramon entrance ramp), North, East, West + NW & SW protruding bastions
-    mb.pushSlopedBox(-7.4, wallBot, 13.0, 8.6, 1.8, 7.6, 0.95, wallH, ishigakiWall, ishigakiTop, 0.5);
-    mb.pushSlopedBox( 9.8, wallBot, 13.0, 6.2, 1.8, 5.4, 0.95, wallH, ishigakiWall, ishigakiTop, 0.5);
-    mb.pushSlopedBox(-0.2, wallBot, -15.6, 16.2, 1.9, 15.0, 1.0, wallH, ishigakiWall, ishigakiTop, 0.5);
-    mb.pushSlopedBox(14.8, wallBot, -1.3, 1.9, 15.6, 1.0, 14.4, wallH, ishigakiWall, ishigakiTop, 0.5);
-    mb.pushSlopedBox(-15.0, wallBot, -1.3, 1.9, 15.6, 1.0, 14.4, wallH, ishigakiWall, ishigakiTop, 0.5);
-    // Zigzag protruding corner bastions (matches the iconic jagged stone walls in the aerial screenshot!)
-    mb.pushSlopedBox(-15.6, wallBot, -9.2, 3.8, 4.5, 2.8, 3.5, wallH, ishigakiWall, ishigakiTop, 0.5);
-    mb.pushSlopedBox(-15.2, wallBot,  8.2, 3.4, 4.6, 2.5, 3.6, wallH, ishigakiWall, ishigakiTop, 0.5);
-    mb.pushSlopedBox( 14.6, wallBot, 10.6, 2.6, 3.6, 1.8, 2.8, wallH, ishigakiWall, ishigakiTop, 0.5);
+    // 2. Precision-Aligned Battered Granite Stone Fortress Walls (花崗岩石垣 — 100%對齊本丸邊界，無懸空破圖!)
+    const ishigakiWall = [0.45, 0.43, 0.39];
+    const ishigakiTop  = [0.53, 0.50, 0.45];
+    const wallBot = -2.05, wallH = HONMARU_Y - wallBot + 0.03;
+    // South wall (flush left & right of Sakuramon Gate!)
+    mb.pushSlopedBox(-7.6, wallBot, 13.0, 8.2, 1.8, 7.4, 0.95, wallH, ishigakiWall, ishigakiTop, 0.5);
+    mb.pushSlopedBox( 9.2, wallBot, 13.0, 5.4, 1.8, 4.6, 0.95, wallH, ishigakiWall, ishigakiTop, 0.5);
+    // North wall (flush from x=-10.7 to x=+13.7!)
+    mb.pushSlopedBox( 1.5, wallBot, -15.7, 13.0, 1.9, 12.2, 1.0, wallH, ishigakiWall, ishigakiTop, 0.5);
+    // East straight wall (flush at x=+13.7 from z=-15.8 to z=+13.1!)
+    mb.pushSlopedBox(13.6, wallBot, -1.35, 1.9, 15.2, 1.0, 14.45, wallH, ishigakiWall, ishigakiTop, 0.5);
+    // West stepped walls (exact T-shape: SW wing at x=-14.9, shoulder at z=-3.4, NW Tenshukaku flank at x=-10.6!)
+    mb.pushSlopedBox(-14.8, wallBot,  4.85, 1.9, 9.0, 1.0, 8.25, wallH, ishigakiWall, ishigakiTop, 0.5);
+    mb.pushSlopedBox(-12.7, wallBot, -3.4,  3.0, 1.8, 2.2, 0.95, wallH, ishigakiWall, ishigakiTop, 0.5);
+    mb.pushSlopedBox(-10.5, wallBot, -9.6,  1.9, 7.0, 1.0, 6.2,  wallH, ishigakiWall, ishigakiTop, 0.5);
+    // Authentic Lower Yamazatomaru Terrace (山里丸下層石垣平台) tucked beside NW Tenshukaku flank!
+    mb.pushSlopedBox(-12.8, wallBot, -11.4, 2.6, 4.6, 1.9, 3.8, 2.75, [0.42, 0.40, 0.36], [0.46, 0.44, 0.38], 0.5);
+    // Forecourt Kinmeisui Well Stone Terrace right in front of Osaka Castle Keep (金明水井戶石台!)
+    mb.pushSlopedBox(-1.6, HONMARU_Y - 0.1, -6.9, 2.4, 1.5, 2.1, 1.25, 0.58, [0.48, 0.46, 0.42], [0.58, 0.54, 0.46], 0.5);
 
-    // Sakuramon Entrance Stone Bridge & Gatehouse (櫻門橋與櫻門城門!)
-    mb.pushSlopedBox(2.2, -0.55, 17.5, 2.5, 5.2, 2.1, 4.8, 1.55, [0.56, 0.54, 0.49], [0.66, 0.63, 0.56], 0.5);
-    mb.pushBox(-0.3, HONMARU_Y, 12.6, 0.85, 1.15, 0.85, ishigakiWall, ishigakiTop, 0.5);
-    mb.pushBox( 4.7, HONMARU_Y, 12.6, 0.85, 1.15, 0.85, ishigakiWall, ishigakiTop, 0.5);
-    mb.pushBox( 2.2, HONMARU_Y + 0.95, 12.6, 3.4, 0.52, 0.95, [0.90, 0.89, 0.85], [0.24, 0.48, 0.42], 0.5);
-    mb.pushSlopedBox(2.2, HONMARU_Y + 1.45, 12.6, 3.9, 1.45, 2.8, 0.35, 0.52, [0.22, 0.46, 0.40], [0.28, 0.54, 0.46], 0.5);
+    // Zero-Clip Solid Stone Sakuramon Causeway Bridge (櫻門花崗岩巨石橋 — 頂面齊平本丸高台、兩側斜坡石垣直落深水運河!)
+    const brH = HONMARU_Y - wallBot;
+    mb.pushSlopedBox(2.2, wallBot, 17.8, 2.75, 5.75, 2.15, 5.25, brH, ishigakiWall, [0.58, 0.54, 0.46], 0.5);
+    // Clean Stone Bridge Parapet Curbs (左右護欄石墩) + Outer Approach Ramp connecting flush to South Promenade!
+    mb.pushBox(0.18, HONMARU_Y, 17.8, 0.18, 0.24, 5.15, [0.50, 0.48, 0.44], [0.58, 0.56, 0.51], 0.5);
+    mb.pushBox(4.22, HONMARU_Y, 17.8, 0.18, 0.24, 5.15, [0.50, 0.48, 0.44], [0.58, 0.56, 0.51], 0.5);
+    // Sloped outer stone ramp (z = 22.8 -> 25.6) so kaiju walk smoothly up onto Sakuramon Bridge!
+    for (let rs = 0; rs < 4; rs++) {
+      const z0 = 23.0 + rs * 0.65;
+      const rh = (HONMARU_Y - 0.20) * (1.0 - (rs + 0.5) / 4.2) + 0.20;
+      mb.pushBox(2.2, 0.0, z0 + 0.32, 2.18, rh, 0.36, [0.52, 0.49, 0.44], [0.58, 0.54, 0.46], 0.5);
+    }
+    // North Gokurakubashi Stone Bridge (北側極樂橋!)
+    mb.pushSlopedBox(1.5, wallBot, -20.2, 2.15, 5.4, 1.65, 4.9, brH, ishigakiWall, [0.56, 0.52, 0.45], 0.5);
+
+    // Sakuramon Gatehouse (櫻門城門)
+    mb.pushBox(-0.25, HONMARU_Y, 12.6, 0.85, 1.15, 0.85, ishigakiWall, ishigakiTop, 0.5);
+    mb.pushBox( 4.65, HONMARU_Y, 12.6, 0.85, 1.15, 0.85, ishigakiWall, ishigakiTop, 0.5);
+    mb.pushBox( 2.2, HONMARU_Y + 0.95, 12.6, 3.4, 0.52, 0.95, [0.88, 0.86, 0.82], [0.22, 0.44, 0.38], 0.5);
+    mb.pushSlopedBox(2.2, HONMARU_Y + 1.45, 12.6, 3.9, 1.45, 2.8, 0.35, 0.52, [0.20, 0.42, 0.36], [0.25, 0.48, 0.42], 0.5);
 
     // Japanese Garden Pond Reflective Surface & Mossy Granite Boulders (西南日本庭園池塘與景石!)
     mb.pushBox(-9.4, HONMARU_Y - 0.14, 5.2, 3.1, 0.04, 2.3, [0.10, 0.24, 0.22], [0.12, 0.28, 0.25], 0.5);
@@ -1169,13 +1192,14 @@
       [-11.8, 1.2, 1.75, 'oak'], [ -8.4, 1.8, 1.65, 'pine'], [-12.2, 6.2, 1.80, 'sakura'],
       // East tree belt bordering the NE green lawn & North of Miraiza
       [ 11.4, -12.8, 2.00, 'oak'], [ 11.8, -9.2, 1.95, 'oak'], [ 10.6, -6.4, 1.75, 'pine'],
-      // North rim behind Osaka Castle Keep
-      [ -9.2, -14.0, 1.95, 'oak'], [ -6.8, -14.8, 1.85, 'pine'], [  1.5, -14.6, 1.90, 'oak'],
-      [  6.2, -14.4, 1.85, 'oak'],
+      // Dense tree belts flanking West Yamazatomaru & East slope right beside Osaka Castle Keep (matches Image 3!)
+      [ -8.8, -13.5, 2.05, 'oak'], [ -8.4, -10.2, 2.10, 'oak'], [ -8.6,  -7.2, 1.95, 'oak'],
+      [ -9.0,  -4.6, 1.85, 'oak'], [ -6.8, -14.6, 1.95, 'pine'], [  1.2, -13.4, 1.95, 'oak'],
+      [  0.8, -10.2, 1.90, 'oak'], [  1.4,  -7.4, 1.85, 'oak'], [  6.2, -14.4, 1.85, 'oak'],
       // Sculpted tree islands along Honmaru Plaza (matching bird's-eye screenshot!)
       [ -4.6, -3.6, 1.45, 'oak'], [ -1.8, -3.8, 1.40, 'oak'], [  3.6, -2.5, 1.55, 'oak'],
       [  5.2,  1.2, 1.50, 'oak'], [  4.8,  6.8, 1.65, 'oak'], [ -3.6,  8.8, 1.55, 'sakura'],
-      [  8.8, 10.6, 1.80, 'oak'], [-10.2, -4.5, 1.85, 'oak']
+      [  8.8, 10.6, 1.80, 'oak'], [-12.6, -1.6, 1.85, 'oak']
     ];
     for (const t of honmaruTrees) treePlacements.push(t);
 
@@ -1229,10 +1253,10 @@
     // 7. Interactive Traps (Park Utility Power Pylons & Service Fuel Tankers outside the inner plaza)
     const traps = [];
     const osakaTraps = [
-      { kind: 'electricPylon', x: -13.5, z: 11.2, yaw: 0.25, label: '西隅高壓電塔' },
-      { kind: 'electricPylon', x:  12.6, z: 10.8, yaw: -0.25, label: '東隅高壓電塔' },
-      { kind: 'oilTruck', x: -3.2, z: 23.2, yaw: 0.12, label: '櫻門外油罐車' },
-      { kind: 'oilTruck', x:  8.5, z: 22.8, yaw: 3.05, label: '南濠大道油罐車' }
+      { kind: 'electricPylon', x: -13.0, z: 11.0, yaw: 0.25, label: '西隅高壓電塔' },
+      { kind: 'electricPylon', x:  11.8, z: 10.8, yaw: -0.25, label: '東隅高壓電塔' },
+      { kind: 'oilTruck', x: -4.2, z: 26.2, yaw: 0.12, label: '櫻門外油罐車' },
+      { kind: 'oilTruck', x:  9.2, z: 26.0, yaw: 3.05, label: '南濠大道油罐車' }
     ];
     for (let tIdx = 0; tIdx < osakaTraps.length; tIdx++) {
       const td = osakaTraps[tIdx];

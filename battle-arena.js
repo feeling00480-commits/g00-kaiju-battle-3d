@@ -1078,6 +1078,7 @@
   uniform mat4 uBones[28];
   uniform int uShadowPass;
   uniform float uShadowY;
+  uniform vec4 uShadowPlane;
   uniform vec3 uSunDir;
   out vec3 vWorldPos;
   out vec3 vWorldNormal;
@@ -1089,17 +1090,13 @@
     mat4 skinMat = uBones[j0]*aWeights.x + uBones[j1]*aWeights.y + uBones[j2]*aWeights.z + uBones[j3]*aWeights.w;
     vec4 wp = skinMat * vec4(aPosition, 1.0);
     if (uShadowPass == 1) {
-      float t0 = max(0.0, wp.y - uShadowY) / max(0.28, uSunDir.y);
-      vec2 sxz = wp.xz - uSunDir.xz * t0;
-      float coastX = 13.5 - sin(sxz.y * 0.09) * 1.8;
-      float coastZ = -14.5 + cos(sxz.x * 0.08) * 1.6;
-      float inBay = step(0.0, max(sxz.x - coastX, coastZ - sxz.y));
-      float groundY = mix(0.028, uShadowY, inBay * step(uShadowY, -0.05));
-      float t = max(0.0, wp.y - groundY) / max(0.28, uSunDir.y);
+      vec3 sn = uShadowPlane.xyz;
+      float denom = max(0.26, dot(uSunDir, sn));
+      float distToPlane = dot(wp.xyz, sn) - uShadowPlane.w;
+      float t = max(0.0, distToPlane) / denom;
       vec3 sp = wp.xyz - uSunDir * t;
-      sp.y = groundY;
       gl_Position = uViewProj * vec4(sp, 1.0);
-      vWorldPos = sp; vWorldNormal = vec3(0.0, 1.0, 0.0); vRestPos = aPosition; vMatData = aMatData;
+      vWorldPos = sp; vWorldNormal = sn; vRestPos = aPosition; vMatData = aMatData;
       vSkinRot = mat3(1.0);
       return;
     }
@@ -1359,6 +1356,7 @@
   uniform mat4 uBones[58];
   uniform int uShadowPass;
   uniform float uShadowY;
+  uniform vec4 uShadowPlane;
   uniform vec3 uSunDir;
   out vec3 vWorldPos;
   out vec3 vWorldNormal;
@@ -1370,17 +1368,13 @@
     mat4 skinMat = uBones[j0]*aWeights.x + uBones[j1]*aWeights.y + uBones[j2]*aWeights.z + uBones[j3]*aWeights.w;
     vec4 wp = skinMat * vec4(aPosition, 1.0);
     if (uShadowPass == 1) {
-      float t0 = max(0.0, wp.y - uShadowY) / max(0.28, uSunDir.y);
-      vec2 sxz = wp.xz - uSunDir.xz * t0;
-      float coastX = 13.5 - sin(sxz.y * 0.09) * 1.8;
-      float coastZ = -14.5 + cos(sxz.x * 0.08) * 1.6;
-      float inBay = step(0.0, max(sxz.x - coastX, coastZ - sxz.y));
-      float groundY = mix(0.028, uShadowY, inBay * step(uShadowY, -0.05));
-      float t = max(0.0, wp.y - groundY) / max(0.28, uSunDir.y);
+      vec3 sn = uShadowPlane.xyz;
+      float denom = max(0.26, dot(uSunDir, sn));
+      float distToPlane = dot(wp.xyz, sn) - uShadowPlane.w;
+      float t = max(0.0, distToPlane) / denom;
       vec3 sp = wp.xyz - uSunDir * t;
-      sp.y = groundY;
       gl_Position = uViewProj * vec4(sp, 1.0);
-      vWorldPos = sp; vWorldNormal = vec3(0.0, 1.0, 0.0); vRestPos = aPosition; vMatData = aMatData;
+      vWorldPos = sp; vWorldNormal = sn; vRestPos = aPosition; vMatData = aMatData;
       vSkinRot = mat3(1.0);
       return;
     }
@@ -1650,6 +1644,7 @@
   uniform mat4 uBones[16];
   uniform int uShadowPass;
   uniform float uShadowY;
+  uniform vec4 uShadowPlane;
   uniform vec3 uSunDir;
   out vec3 vWorldPos;
   out vec3 vWorldNormal;
@@ -1661,11 +1656,13 @@
     mat4 sm = uBones[j0] * aWeights.x + uBones[j1] * aWeights.y;
     vec4 wp = sm * vec4(aPosition, 1.0);
     if (uShadowPass == 1) {
-      float t = max(0.0, wp.y - uShadowY) / max(0.28, uSunDir.y);
+      vec3 sn = uShadowPlane.xyz;
+      float denom = max(0.26, dot(uSunDir, sn));
+      float distToPlane = dot(wp.xyz, sn) - uShadowPlane.w;
+      float t = max(0.0, distToPlane) / denom;
       vec3 sp = wp.xyz - uSunDir * t;
-      sp.y = uShadowY;
       gl_Position = uViewProj * vec4(sp, 1.0);
-      vWorldPos = sp; vWorldNormal = vec3(0.0, 1.0, 0.0); vRestPos = aPosition; vMatData = aMatData; vSkinRot = mat3(1.0);
+      vWorldPos = sp; vWorldNormal = sn; vRestPos = aPosition; vMatData = aMatData; vSkinRot = mat3(1.0);
       return;
     }
     vSkinRot = mat3(sm);
@@ -1881,6 +1878,7 @@
   uniform mat4 uBones[16];
   uniform int uShadowPass;
   uniform float uShadowY;
+  uniform vec4 uShadowPlane;
   uniform vec3 uSunDir;
   uniform float uShellH;
   uniform float uFurLenScale;
@@ -1907,11 +1905,13 @@
     }
     vec4 wp = sm * vec4(rPos, 1.0);
     if (uShadowPass == 1) {
-      float t = max(0.0, wp.y - uShadowY) / max(0.28, uSunDir.y);
+      vec3 sn = uShadowPlane.xyz;
+      float denom = max(0.26, dot(uSunDir, sn));
+      float distToPlane = dot(wp.xyz, sn) - uShadowPlane.w;
+      float t = max(0.0, distToPlane) / denom;
       vec3 sp = wp.xyz - uSunDir * t;
-      sp.y = uShadowY;
       gl_Position = uViewProj * vec4(sp, 1.0);
-      vWorldPos = sp; vWorldNormal = vec3(0.0, 1.0, 0.0); vRestPos = aPosition; vMatData = aMatData;
+      vWorldPos = sp; vWorldNormal = sn; vRestPos = aPosition; vMatData = aMatData;
       vUV = aUV; vCombRest = combR; vFurLen = 0.0; vSkinRot = mat3(1.0);
       return;
     }
@@ -3896,10 +3896,10 @@
     const uGrass = cacheUniforms(progGrass, ['uViewProj', 'uTime', 'uCamPos', 'uSunDir', 'uKaiju0', 'uKaiju1', 'uHdriTex', 'uHdriReady', 'uHdriExp']);
     const uFoliage = cacheUniforms(progFoliage, ['uViewProj', 'uTime', 'uTex', 'uCamPos', 'uSunDir', 'uHdriTex', 'uHdriReady', 'uHdriExp']);
     const uGlb = cacheUniforms(progGlb, ['uViewProj', 'uCamPos', 'uSunDir', 'uTime', 'uMapTheme', 'uGlbTex', 'uHasTex', 'uHdriTex', 'uHdriReady', 'uHdriExp', 'uGzBeamPwr', 'uGzMuzzle', 'uGzHit', 'uKgBeamPwr', 'uKgHit0', 'uKgHit1', 'uKgHit2']);
-    const uGz  = cacheUniforms(progGz,  ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uCamPos', 'uSunDir', 'uTime', 'uDorsalProgress', 'uDorsalIntensity', 'uMouthGlow', 'uBeamPower', 'uChestEmber', 'uHitFlash', 'uFreezeLevel', 'uGuardGlow', 'uStudioMode', 'uAltSkin', 'uMuzzlePos', 'uChestPos', 'uHdriTex', 'uHdriReady', 'uHdriExp']);
-    const uKg  = cacheUniforms(progKg,  ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uCamPos', 'uSunDir', 'uTime', 'uNeckProgress', 'uNeckIntensity', 'uMouthGlow', 'uBeamPower', 'uResidualSpark', 'uHitFlash', 'uFreezeLevel', 'uEvadeGlow', 'uBlueGravGlow', 'uStudioMode', 'uAltSkin', 'uMuzzle0', 'uMuzzle1', 'uMuzzle2', 'uHdriTex', 'uHdriReady', 'uHdriExp']);
-    const uMl  = progMl ? cacheUniforms(progMl, ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uCamPos', 'uSunDir', 'uTime', 'uSilkPower', 'uSilkArmorGlow', 'uHitFlash', 'uFreezeLevel', 'uStudioMode', 'uAltSkin']) : null;
-    const uLeo = progLeo ? cacheUniforms(progLeo, ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uCamPos', 'uSunDir', 'uTime', 'uShellH', 'uFurLenScale', 'uScalePower', 'uMirrorGlow', 'uHitFlash', 'uFreezeLevel', 'uStudioMode', 'uAltSkin', 'uHdriTex', 'uHdriReady', 'uHdriExp']) : null;
+    const uGz  = cacheUniforms(progGz,  ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uShadowPlane', 'uCamPos', 'uSunDir', 'uTime', 'uDorsalProgress', 'uDorsalIntensity', 'uMouthGlow', 'uBeamPower', 'uChestEmber', 'uHitFlash', 'uFreezeLevel', 'uGuardGlow', 'uStudioMode', 'uAltSkin', 'uMuzzlePos', 'uChestPos', 'uHdriTex', 'uHdriReady', 'uHdriExp']);
+    const uKg  = cacheUniforms(progKg,  ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uShadowPlane', 'uCamPos', 'uSunDir', 'uTime', 'uNeckProgress', 'uNeckIntensity', 'uMouthGlow', 'uBeamPower', 'uResidualSpark', 'uHitFlash', 'uFreezeLevel', 'uEvadeGlow', 'uBlueGravGlow', 'uStudioMode', 'uAltSkin', 'uMuzzle0', 'uMuzzle1', 'uMuzzle2', 'uHdriTex', 'uHdriReady', 'uHdriExp']);
+    const uMl  = progMl ? cacheUniforms(progMl, ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uShadowPlane', 'uCamPos', 'uSunDir', 'uTime', 'uSilkPower', 'uSilkArmorGlow', 'uHitFlash', 'uFreezeLevel', 'uStudioMode', 'uAltSkin']) : null;
+    const uLeo = progLeo ? cacheUniforms(progLeo, ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uShadowPlane', 'uCamPos', 'uSunDir', 'uTime', 'uShellH', 'uFurLenScale', 'uScalePower', 'uMirrorGlow', 'uHitFlash', 'uFreezeLevel', 'uStudioMode', 'uAltSkin', 'uHdriTex', 'uHdriReady', 'uHdriExp']) : null;
     const uLeoVfx = progLeoVfx ? cacheUniforms(progLeoVfx, ['uViewProj', 'uCamPos']) : null;
     const uLeoMirage = progLeoMirage ? cacheUniforms(progLeoMirage, ['uViewProj', 'uCamPos']) : null;
     const uWat = cacheUniforms(progWater, ['uViewProj', 'uCamPos', 'uSunDir', 'uTime', 'uGzPos', 'uGzVel', 'uKgPos', 'uKgVel', 'uRipples[0]', 'uGzBeamPwr', 'uGzHit', 'uKgBeamPwr', 'uKgHit0']);
@@ -7761,13 +7761,49 @@
         }
       }
 
+      const getSupportSurfaceAt = (x, z, curY) => {
+        let bestY = env.getGroundHeight ? env.getGroundHeight(x, z) : 0.0;
+        let roofBld = null;
+        if (env.buildings) {
+          for (let i = 0; i < env.buildings.length; i++) {
+            const b = env.buildings[i];
+            if (b.destroyed || b.kind === 'tree' || !b.h || b.h < 0.45) continue;
+            if (Math.abs(x - b.x) <= b.halfX + 0.55 && Math.abs(z - b.z) <= b.halfZ + 0.55) {
+              const bTop = (b.baseY || 0.0) + b.h;
+              if (curY >= bTop - 0.72 && bTop > bestY) {
+                bestY = bTop;
+                roofBld = b;
+              }
+            }
+          }
+        }
+        return { y: bestY, roofBld };
+      };
+
       const buildFighterInput = (rk) => {
         const ft = state.fighters[rk];
         const raw = introLocked ? {} : (state.playerRole === rk ? Object.assign({}, pInput) : computeAIInput(dt, rk));
-        raw.groundY = env.getGroundHeight ? env.getGroundHeight(ft.anim.pos[0], ft.anim.pos[2]) : 0.0;
-        raw.waterDepth = env.getWaterDepth ? env.getWaterDepth(ft.anim.pos[0], ft.anim.pos[2]) : 0.0;
+        const sup = getSupportSurfaceAt(ft.anim.pos[0], ft.anim.pos[2], ft.anim.pos[1]);
+        raw.groundY = sup.y;
+        raw.waterDepth = sup.roofBld ? 0.0 : (env.getWaterDepth ? env.getWaterDepth(ft.anim.pos[0], ft.anim.pos[2]) : 0.0);
+        // Physical Rooftop Structural Load Collapse:
+        // Kaiju standing on a building continuously drains its structural HP
+        // (ordinary buildings collapse in ~3.5-4.5s; grand landmarks/castles hold out ~12-14s!)
+        if (sup.roofBld && Math.abs(ft.anim.pos[1] - sup.y) < 0.45) {
+          const b = sup.roofBld;
+          const isMega = (b.maxHp > 130) || b.kind === 'castle' || b.kind === 'historic_long';
+          const holdSec = isMega ? 13.0 : 4.0;
+          const weightDrain = (b.maxHp / holdSec) * dt;
+          damageBuilding(b, weightDrain, false, false);
+          if (Math.random() < dt * 5.0) {
+            spawnPuff([ft.anim.pos[0] + (Math.random() - 0.5) * 1.4, sup.y - 0.1, ft.anim.pos[2] + (Math.random() - 0.5) * 1.4], 1, {
+              speed: 1.6, upSpeed: 0.6, spread: 0.5, gravity: 2.5,
+              size0: 0.25, size1: 0.75, color: [0.48, 0.46, 0.42, 0.48], life: 0.55
+            });
+          }
+        }
         const airborne = (ft.anim.flight && ft.anim.flight.airborne) || (ft.anim.jump && ft.anim.jump.airborne) || (ft.anim.pos[1] > raw.groundY + 0.55);
-        ft.inMud = !airborne && !!(env.isMudAt && env.isMudAt(ft.anim.pos[0], ft.anim.pos[2]));
+        ft.inMud = !airborne && !sup.roofBld && !!(env.isMudAt && env.isMudAt(ft.anim.pos[0], ft.anim.pos[2]));
         if ((ft.cocoon && ft.cocoon.active) || (ft.shock && ft.shock.active)) {
           raw.worldMoveX = 0; raw.worldMoveZ = 0; raw.forward = 0; raw.turn = 0;
           raw.cocooned = true;
@@ -9602,12 +9638,35 @@
       gl.stencilFunc(gl.EQUAL, 0, 0xff);
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
       gl.enable(gl.POLYGON_OFFSET_FILL);
-      gl.polygonOffset(-1.5, -2.0);
+      gl.polygonOffset(-2.2, -3.5);
+
+      // Compute exact slope-aligned tangent shadow plane so shadows lie flush on Forest hillsides, Osaka Honmaru & Building Roofs!
+      const computeShadowPlane = (anim) => {
+        if (isStudio) return [0, 1, 0, 0.015];
+        const px = anim.pos[0], pz = anim.pos[2];
+        const gy = anim.groundY;
+        const terrY = env.getGroundHeight ? env.getGroundHeight(px, pz) : 0.0;
+        if ((env.theme || 0) === 1 && Math.abs(gy - terrY) < 0.35 && env.getGroundHeight) {
+          // Sample smooth hillside slope centered under the cast shadow!
+          const sx = px - sunDir[0] * 1.4, sz = pz - sunDir[2] * 1.4;
+          const e = 1.8;
+          const hL = env.getGroundHeight(sx - e, sz), hR = env.getGroundHeight(sx + e, sz);
+          const hD = env.getGroundHeight(sx, sz - e), hU = env.getGroundHeight(sx, sz + e);
+          let nx = -(hR - hL) / (2 * e), ny = 1.0, nz = -(hU - hD) / (2 * e);
+          const len = Math.hypot(nx, ny, nz) || 1;
+          nx /= len; ny /= len; nz /= len;
+          const sy = Math.max(gy, env.getGroundHeight(sx, sz));
+          const d = sx * nx + sy * ny + sz * nz + 0.12;
+          return [nx, ny, nz, d];
+        }
+        return [0, 1, 0, gy + 0.042];
+      };
 
       if (showGz) {
         gl.useProgram(progGz);
         gl.uniformMatrix4fv(uGz['uBones[0]'], false, gzAnim.skinMatrices);
-        gl.uniform1f(uGz.uShadowY, isStudio ? 0.012 : (gzAnim.groundY + 0.032));
+        gl.uniform1f(uGz.uShadowY, isStudio ? 0.012 : (gzAnim.groundY + 0.038));
+        gl.uniform4fv(uGz.uShadowPlane, computeShadowPlane(gzAnim));
         gl.uniform1i(uGz.uShadowPass, 1);
         gl.bindVertexArray(gzGL.vao);
         gl.drawElements(gl.TRIANGLES, gzGL.count, gzGL.type, 0);
@@ -9616,7 +9675,8 @@
       if (showKg) {
         gl.useProgram(progKg);
         gl.uniformMatrix4fv(uKg['uBones[0]'], false, kgAnim.skinMatrices);
-        gl.uniform1f(uKg.uShadowY, isStudio ? 0.012 : (kgAnim.groundY + 0.032));
+        gl.uniform1f(uKg.uShadowY, isStudio ? 0.012 : (kgAnim.groundY + 0.038));
+        gl.uniform4fv(uKg.uShadowPlane, computeShadowPlane(kgAnim));
         gl.uniform1i(uKg.uShadowPass, 1);
         gl.bindVertexArray(kgGL.vao);
         gl.drawElements(gl.TRIANGLES, kgGL.count, kgGL.type, 0);
@@ -9625,7 +9685,8 @@
       if (showMl) {
         gl.useProgram(progMl);
         gl.uniformMatrix4fv(uMl['uBones[0]'], false, mlAnim.skinMatrices);
-        gl.uniform1f(uMl.uShadowY, isStudio ? 0.012 : (mlAnim.groundY + 0.032));
+        gl.uniform1f(uMl.uShadowY, isStudio ? 0.012 : (mlAnim.groundY + 0.038));
+        gl.uniform4fv(uMl.uShadowPlane, computeShadowPlane(mlAnim));
         gl.uniform1i(uMl.uShadowPass, 1);
         gl.bindVertexArray(mlGL.vao);
         gl.drawElements(gl.TRIANGLES, mlGL.count, mlGL.type, 0);
@@ -9634,7 +9695,8 @@
       if (showLeo) {
         gl.useProgram(progLeo);
         gl.uniformMatrix4fv(uLeo['uBones[0]'], false, leoAnim.skinMatrices);
-        gl.uniform1f(uLeo.uShadowY, isStudio ? 0.012 : (leoAnim.groundY + 0.032));
+        gl.uniform1f(uLeo.uShadowY, isStudio ? 0.012 : (leoAnim.groundY + 0.038));
+        gl.uniform4fv(uLeo.uShadowPlane, computeShadowPlane(leoAnim));
         gl.uniform1i(uLeo.uShadowPass, 1);
         gl.uniform1f(uLeo.uShellH, 0.0);
         gl.bindVertexArray(leoGL.base.vao);
@@ -9642,21 +9704,22 @@
       }
 
       if (showMirror) {
+        const spM = computeShadowPlane(mirrorA);
         if (mirrorSp === 'godzilla') {
           gl.useProgram(progGz); gl.uniformMatrix4fv(uGz['uBones[0]'], false, mirrorA.skinMatrices);
-          gl.uniform1f(uGz.uShadowY, isStudio ? 0.012 : (mirrorA.groundY + 0.032)); gl.uniform1i(uGz.uShadowPass, 1);
+          gl.uniform1f(uGz.uShadowY, isStudio ? 0.012 : (mirrorA.groundY + 0.038)); gl.uniform4fv(uGz.uShadowPlane, spM); gl.uniform1i(uGz.uShadowPass, 1);
           gl.bindVertexArray(gzGL.vao); gl.drawElements(gl.TRIANGLES, gzGL.count, gzGL.type, 0);
         } else if (mirrorSp === 'ghidorah') {
           gl.useProgram(progKg); gl.uniformMatrix4fv(uKg['uBones[0]'], false, mirrorA.skinMatrices);
-          gl.uniform1f(uKg.uShadowY, isStudio ? 0.012 : (mirrorA.groundY + 0.032)); gl.uniform1i(uKg.uShadowPass, 1);
+          gl.uniform1f(uKg.uShadowY, isStudio ? 0.012 : (mirrorA.groundY + 0.038)); gl.uniform4fv(uKg.uShadowPlane, spM); gl.uniform1i(uKg.uShadowPass, 1);
           gl.bindVertexArray(kgGL.vao); gl.drawElements(gl.TRIANGLES, kgGL.count, kgGL.type, 0);
         } else if (mirrorSp === 'mothra' && progMl) {
           gl.useProgram(progMl); gl.uniformMatrix4fv(uMl['uBones[0]'], false, mirrorA.skinMatrices);
-          gl.uniform1f(uMl.uShadowY, isStudio ? 0.012 : (mirrorA.groundY + 0.032)); gl.uniform1i(uMl.uShadowPass, 1);
+          gl.uniform1f(uMl.uShadowY, isStudio ? 0.012 : (mirrorA.groundY + 0.038)); gl.uniform4fv(uMl.uShadowPlane, spM); gl.uniform1i(uMl.uShadowPass, 1);
           gl.bindVertexArray(mlGL.vao); gl.drawElements(gl.TRIANGLES, mlGL.count, mlGL.type, 0);
         } else if (mirrorSp === 'leo' && progLeo && leoGL) {
           gl.useProgram(progLeo); gl.uniformMatrix4fv(uLeo['uBones[0]'], false, mirrorA.skinMatrices);
-          gl.uniform1f(uLeo.uShadowY, isStudio ? 0.012 : (mirrorA.groundY + 0.032)); gl.uniform1i(uLeo.uShadowPass, 1);
+          gl.uniform1f(uLeo.uShadowY, isStudio ? 0.012 : (mirrorA.groundY + 0.038)); gl.uniform4fv(uLeo.uShadowPlane, spM); gl.uniform1i(uLeo.uShadowPass, 1);
           gl.uniform1f(uLeo.uShellH, 0.0); gl.bindVertexArray(leoGL.base.vao); gl.drawElements(gl.TRIANGLES, leoGL.base.count, leoGL.base.type, 0);
         }
       }

@@ -2192,7 +2192,7 @@
         for (let i = 0; i < obstacles.length; i++) {
           const ob = obstacles[i];
           if (ob.destroyed) continue;
-          if (ob.h && this.pos[1] > (ob.baseY || 0) + ob.h + 0.15) continue;
+          if (ob.kind !== 'tree' && ob.h && this.pos[1] >= (ob.baseY || 0) + ob.h - 0.65) continue;
           const hx = (ob.halfX || 1.2) + bodyRad, hz = (ob.halfZ || 1.2) + bodyRad;
           const dx = rx - ob.x, dz = rz - ob.z;
           if (Math.abs(dx) < hx && Math.abs(dz) < hz) {
