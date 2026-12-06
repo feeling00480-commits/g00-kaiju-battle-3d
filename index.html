@@ -286,6 +286,35 @@
       align-items: center; justify-content: center; flex-direction: column;
     }
     #battleIntroOverlay.active { display: flex; }
+
+    /* ==================== Map HDRI / GLB Loading Transition Screen (Spinning Godzilla Logo!) ==================== */
+    #mapLoadingOverlay {
+      position: fixed; inset: 0; z-index: 45;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+      background: radial-gradient(circle at 50% 45%, rgba(18, 28, 44, 0.98) 0%, rgba(6, 9, 14, 1.0) 75%);
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.34s ease;
+    }
+    #mapLoadingOverlay.active { opacity: 1; pointer-events: auto; }
+    .map-load-ring {
+      position: relative; width: 118px; height: 118px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle, rgba(98, 200, 255, 0.14) 0%, rgba(8, 12, 20, 0.0) 70%);
+      box-shadow: 0 0 36px rgba(72, 184, 255, 0.22), inset 0 0 0 1.5px rgba(155, 224, 255, 0.22);
+    }
+    .map-load-logo {
+      width: 78px; height: 78px; object-fit: contain;
+      filter: drop-shadow(0 0 14px rgba(130, 220, 255, 0.55));
+      animation: mapLogoSpin 1.7s linear infinite;
+    }
+    @keyframes mapLogoSpin {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+    .map-load-txt {
+      font-size: 13px; letter-spacing: 0.32em; color: rgba(226, 240, 255, 0.88);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+    }
     #introStageTitle {
       display: none; flex-direction: column; align-items: center; gap: 10px;
       color: #ffffff; text-align: center;
@@ -1323,6 +1352,14 @@
       </div>
     </div>
 
+    <!-- Map HDRI / GLB Loading Transition Overlay -->
+    <div id="mapLoadingOverlay" aria-hidden="true">
+      <div class="map-load-ring">
+        <img class="map-load-logo" src="./portraits/g-emblem.png" alt="Loading" />
+      </div>
+      <div class="map-load-txt">戰場環境載入中...</div>
+    </div>
+
     <!-- Battle Mode Cinema Intro Overlay ("1949 銀座" -> "FIGHT!") -->
     <div id="battleIntroOverlay">
       <div id="introStageTitle">
@@ -1556,16 +1593,16 @@
     </div>
   </div>
 
-  <script type="module" src="./glb-loader.js?v=20261205-44"></script>
-  <script src="./title-asset.js?v=20261205-44"></script>
-  <script src="./title-screen.js?v=20261205-44"></script>
-  <script src="./godzilla-model.js?v=20261205-44"></script>
-  <script src="./ghidorah-model.js?v=20261205-44"></script>
-  <script src="./mothra-larva-model.js?v=20261205-44"></script>
-  <script src="./mothra-imago-model.js?v=20261205-44"></script>
-  <script src="./ginza-1949-env.js?v=20261205-44"></script>
-  <script src="./arena-maps.js?v=20261205-44"></script>
-  <script src="./battle-arena.js?v=20261205-44"></script>
+  <script type="module" src="./glb-loader.js?v=20261205-45"></script>
+  <script src="./title-asset.js?v=20261205-45"></script>
+  <script src="./title-screen.js?v=20261205-45"></script>
+  <script src="./godzilla-model.js?v=20261205-45"></script>
+  <script src="./ghidorah-model.js?v=20261205-45"></script>
+  <script src="./mothra-larva-model.js?v=20261205-45"></script>
+  <script src="./mothra-imago-model.js?v=20261205-45"></script>
+  <script src="./ginza-1949-env.js?v=20261205-45"></script>
+  <script src="./arena-maps.js?v=20261205-45"></script>
+  <script src="./battle-arena.js?v=20261205-45"></script>
   <script>
     (function () {
       const titleScreen = document.getElementById('titleScreen');
@@ -2128,7 +2165,11 @@
           playUltBanner(title, sub, accent);
         },
         onHUD: (st, env) => {
-          if (st.gameMode === 'title') return;
+          if (st.gameMode === 'title') {
+            const mapLoadingOverlay = document.getElementById('mapLoadingOverlay');
+            if (mapLoadingOverlay) mapLoadingOverlay.classList.remove('active');
+            return;
+          }
           if (st.ultBanner && st.ultBanner.seq !== lastUltBannerSeq) {
             lastUltBannerSeq = st.ultBanner.seq;
             playUltBanner(st.ultBanner.title, st.ultBanner.sub, st.ultBanner.accent);
@@ -2365,10 +2406,14 @@
           cardGz.classList.add('active-role');
           cardKg.classList.remove('active-role');
 
-          // Battle Mode Cinema Intro Animation (Dynamic Stage / Map Title -> "FIGHT!" 1.0s impact!)
+          // Battle Mode Cinema Intro Animation (held cleanly until HDRI/GLB mapLoading completes!)
+          const mapLoadingOverlay = document.getElementById('mapLoadingOverlay');
+          const isMapLoading = !!(st.mapLoading && st.mapLoading.active && !st.paused);
+          if (mapLoadingOverlay) mapLoadingOverlay.classList.toggle('active', isMapLoading);
+
           const curMapMeta = (window.ArenaMaps && window.ArenaMaps.MAP_META && window.ArenaMaps.MAP_META[st.mapId]) || { shortName: '1949 銀座', name: '1949 銀座＆東京灣' };
           const bi = st.battleIntro;
-          if (battleIntroOverlay && bi && bi.active && !st.paused) {
+          if (battleIntroOverlay && bi && bi.active && !st.paused && !isMapLoading) {
             battleIntroOverlay.classList.add('active');
             if (introStageMain) {
               introStageMain.textContent = (st.arcade && st.arcade.active)

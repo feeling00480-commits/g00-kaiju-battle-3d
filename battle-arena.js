@@ -4995,6 +4995,29 @@
     }
     ensureGlbMapLoaded(env);
 
+    function isCurrentMapAssetsReady() {
+      const hSlot = hdriBank[env.theme || 0];
+      if (hSlot && !hSlot.ready) return false;
+      const glbs = env.glbModelNames || [];
+      for (let i = 0; i < glbs.length; i++) {
+        if (!getOrBuildGlbGpu(glbs[i])) return false;
+      }
+      return true;
+    }
+
+    function syncMapLoadingGate() {
+      if (!state || !state.mapLoading) return;
+      if (state.gameMode === 'title' || isCurrentMapAssetsReady()) {
+        state.mapLoading.active = false;
+        state.mapLoading.timer = 0;
+        state.mapLoading.settledFrames = 2;
+      } else {
+        state.mapLoading.active = true;
+        state.mapLoading.timer = 0;
+        state.mapLoading.settledFrames = 0;
+      }
+    }
+
     // Alpha-Cutout Foliage Branch-Card VAO & Dynamic Position Buffer (so trees collapse cleanly when stomped!)
     const vaoFoliage = gl.createVertexArray();
     gl.bindVertexArray(vaoFoliage);
@@ -5069,6 +5092,7 @@
       if (state) {
         state.mapId = env.mapId || targetId;
         state.mapTheme = env.theme || 0;
+        syncMapLoadingGate();
       }
       return env;
     }
@@ -5269,6 +5293,7 @@
         cleared: false
       },
       battleIntro: { active: false, phase: 'none', timer: 0, titleDur: 2.35, fightDur: 1.0, fightSfxPlayed: false },
+      mapLoading: { active: false, timer: 0, settledFrames: 0 },
       showcase: {
         demoWalk: false,
         autoRotate: false,
@@ -8312,8 +8337,19 @@
         }
       }
       const playerAimPitch = clamp(cam.pitch - 0.12, -0.52, 0.98);
+      // Map HDRI / GLB Loading Transition Gate: hold intro & input until all HDRI/GLB textures are uploaded and rendered!
+      if (state.mapLoading && state.mapLoading.active) {
+        state.mapLoading.timer += dt;
+        if (isCurrentMapAssetsReady()) {
+          state.mapLoading.settledFrames = (state.mapLoading.settledFrames || 0) + 1;
+        }
+        if (state.mapLoading.settledFrames >= 2 || state.mapLoading.timer >= 7.5) {
+          state.mapLoading.active = false;
+        }
+      }
+
       // Battle Mode Intro Countdown ("1949 銀座" + BOTH Active Kaiju Skyward Roars! -> "FIGHT!" 1.0s -> Combat Unlock!)
-      if (state.battleIntro.active) {
+      if (state.battleIntro.active && !(state.mapLoading && state.mapLoading.active)) {
         state.battleIntro.timer += dt;
         const bt = state.battleIntro.timer;
         if (bt < state.battleIntro.titleDur) {
@@ -8345,7 +8381,7 @@
         }
       }
 
-      const introLocked = !!state.battleIntro.active;
+      const introLocked = !!state.battleIntro.active || !!(state.mapLoading && state.mapLoading.active);
       const pInput = introLocked ? { worldMoveX: 0, worldMoveZ: 0, forward: 0, turn: 0 } : {
         worldMoveX: wmx,
         worldMoveZ: wmz,
@@ -11340,6 +11376,7 @@
         resetMatch(role || state.playerRole, oppRole);
       }
       if (opts.onPauseChange) opts.onPauseChange(false);
+      syncMapLoadingGate();
       audio.setBgmMode('battle');
       canvas.focus();
     }
@@ -11348,6 +11385,7 @@
       exitArcade();
       state.gameMode = 'title';
       state.paused = false;
+      if (state.mapLoading) state.mapLoading.active = false;
       for (const k in keys) keys[k] = false;
       if (document.pointerLockElement === canvas && document.exitPointerLock) {
         suppressUnlockPause = true;

@@ -8,9 +8,9 @@
 
 ## 1. 目前版本與線上狀態
 
-- **目前線上版本**：`v20261205-44`（已驗證並推送至 GitHub Pages，晴空山林超密集野生森林：PC 550 棵／手機 200 棵＋極細淡化電線）
+- **目前線上版本**：`v20261205-45`（已驗證並推送至 GitHub Pages，新增 HDRI／GLB 戰場載入過場畫面：中央旋轉白墨哥吉拉 Logo，待 HDRI 與 3D 建築完全渲染後才淡出進入對戰）
 - **GitHub Repo**：`feeling00480-commits/g00-kaiju-battle-3d`（`main` 分支）
-- **線上測試網址**：https://feeling00480-commits.github.io/g00-kaiju-battle-3d/?v=20261205-44
+- **線上測試網址**：https://feeling00480-commits.github.io/g00-kaiju-battle-3d/?v=20261205-45
 - **最後更新日期**：`2026-12-05`
 - **目前驗證狀態**：
   - PC 端：Headless Chrome WebGL2 驗證 3 張啟用地圖（1949 銀座／晴空山林／大阪古城）＋真實 360° 實拍 HDRI 與多材質貼圖 `osaka-jo.glb` 0 JS / 0 WebGL 錯誤。
