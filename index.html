@@ -35,21 +35,22 @@
       color: #f8f6f2;
     }
 
-    /* ==================== Animated G -0.0 Title Screen (Right-Aligned Menu — Never Blocks Central Title on Mobile!) ==================== */
+    /* ==================== Animated G -0.0 Title Screen (Unified PC & Mobile Layout Aligned to 0.0 Baseline) ==================== */
     #titleScreen {
       position: fixed; inset: 0; z-index: 40;
-      display: flex; flex-direction: column; justify-content: center; align-items: flex-end;
-      padding: 0 clamp(24px, 6vw, 88px) 0 0;
       transition: opacity 0.45s ease;
     }
     #titleScreen.hidden { opacity: 0; pointer-events: none; }
     #titleCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
 
     .title-menu-wrap {
-      position: relative; z-index: 2;
-      display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+      position: absolute; z-index: 2;
+      right: clamp(18px, 5.2vw, 84px);
+      /* Align bottom baseline of Row 1 (怪獸爭霸) directly with the bottom of the "0.0" artwork (49.14vh on all landscape screens!) */
+      top: calc(49.14vh - clamp(16px, 3.4vh, 27px) * 1.22 - 0.55vh);
+      display: flex; flex-direction: column; align-items: flex-end; gap: 0;
       text-align: right;
-      padding: 12px 4px 12px 24px;
+      padding: 0;
     }
     .title-sub {
       font-size: clamp(10.5px, 1.15vw, 14px); letter-spacing: 0.24em; color: rgba(255, 255, 255, 0.88);
@@ -57,25 +58,21 @@
       margin-bottom: 2px; white-space: nowrap;
     }
     .white-menu-row {
-      display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+      display: flex; flex-direction: column; align-items: flex-end; gap: clamp(6px, 1.8vh, 14px);
     }
     .white-menu-row.horizontal {
       flex-direction: row; gap: 28px; flex-wrap: wrap; justify-content: flex-end;
     }
     .menu-link {
       background: transparent; border: none; color: #ffffff; cursor: pointer;
-      font-family: inherit; font-size: clamp(18px, 2.2vw, 25px); font-weight: 700; letter-spacing: 0.24em;
-      padding: 6px 4px 6px 18px; position: relative;
+      font-family: inherit; font-size: clamp(16px, 3.4vh, 27px); line-height: 1.22; font-weight: 700; letter-spacing: 0.24em;
+      padding: 0.55vh 2px 0.55vh 16px; position: relative;
       text-shadow: 0 2px 16px rgba(0, 0, 0, 0.98), 0 0 6px rgba(0, 0, 0, 0.94);
       transition: transform 0.18s ease, opacity 0.18s ease, text-shadow 0.18s ease;
     }
     @media (max-height: 480px) {
-      #titleScreen { padding: 0 clamp(14px, 3.5vw, 32px) 0 0; }
-      .title-menu-wrap { gap: 5px; padding: 6px 2px; }
-      .title-sub { font-size: 10px; letter-spacing: 0.14em; }
-      .white-menu-row { gap: 4px; }
-      .menu-link { font-size: clamp(16px, 5.2vh, 21px); padding: 3px 2px 3px 12px; letter-spacing: 0.20em; }
-      .menu-divider { width: 160px; }
+      .title-menu-wrap { right: clamp(16px, 4.5vw, 42px); }
+      .menu-link { letter-spacing: 0.20em; }
     }
     .menu-link::after {
       content: ''; position: absolute; right: 0; bottom: 0; width: 0; height: 1.5px;
@@ -1137,12 +1134,9 @@
     <canvas id="titleCanvas"></canvas>
     <button id="btnTitleMute" class="ghost-btn" style="position:fixed; top:14px; left:18px; z-index:35; padding:6px 12px; font-size:13px;" title="開啟／關閉音樂">🔊 音樂</button>
     <div class="title-menu-wrap">
-      <div class="title-sub">1949 焦土銀座 ・ 東京灣 怪獸大決戰</div>
-      <div class="menu-divider"></div>
-
-      <!-- Main Simple White-Text Menu -->
+      <!-- Main Simple White-Text Menu (Row 1 aligned to 0.0 baseline) -->
       <div id="menuMain" class="white-menu-row">
-        <button id="btnMenuArcade" class="menu-link">怪獸爭霸戰</button>
+        <button id="btnMenuArcade" class="menu-link">怪獸爭霸</button>
         <button id="btnMenuBattle" class="menu-link">自由對戰</button>
         <button id="btnMenuTraining" class="menu-link">訓練模式</button>
         <button id="btnMenuShowcase" class="menu-link">展示模式</button>
@@ -1562,16 +1556,16 @@
     </div>
   </div>
 
-  <script type="module" src="./glb-loader.js?v=20261205-38"></script>
-  <script src="./title-asset.js?v=20261205-38"></script>
-  <script src="./title-screen.js?v=20261205-38"></script>
-  <script src="./godzilla-model.js?v=20261205-38"></script>
-  <script src="./ghidorah-model.js?v=20261205-38"></script>
-  <script src="./mothra-larva-model.js?v=20261205-38"></script>
-  <script src="./mothra-imago-model.js?v=20261205-38"></script>
-  <script src="./ginza-1949-env.js?v=20261205-38"></script>
-  <script src="./arena-maps.js?v=20261205-38"></script>
-  <script src="./battle-arena.js?v=20261205-38"></script>
+  <script type="module" src="./glb-loader.js?v=20261205-40"></script>
+  <script src="./title-asset.js?v=20261205-40"></script>
+  <script src="./title-screen.js?v=20261205-40"></script>
+  <script src="./godzilla-model.js?v=20261205-40"></script>
+  <script src="./ghidorah-model.js?v=20261205-40"></script>
+  <script src="./mothra-larva-model.js?v=20261205-40"></script>
+  <script src="./mothra-imago-model.js?v=20261205-40"></script>
+  <script src="./ginza-1949-env.js?v=20261205-40"></script>
+  <script src="./arena-maps.js?v=20261205-40"></script>
+  <script src="./battle-arena.js?v=20261205-40"></script>
   <script>
     (function () {
       const titleScreen = document.getElementById('titleScreen');

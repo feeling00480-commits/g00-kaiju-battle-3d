@@ -8,9 +8,9 @@
 
 ## 1. 目前版本與線上狀態
 
-- **目前線上版本**：`v20261205-39`（已驗證並推送至 GitHub Pages，網頁標題與主畫面書籤正名為「哥吉拉:怪獸爭霸」）
+- **目前線上版本**：`v20261205-40`（已驗證並推送至 GitHub Pages，封面排版統一：移除 1949 副標、第一排「怪獸爭霸」於 PC／手機皆精準對齊 `0.0` 底線）
 - **GitHub Repo**：`feeling00480-commits/g00-kaiju-battle-3d`（`main` 分支）
-- **線上測試網址**：https://feeling00480-commits.github.io/g00-kaiju-battle-3d/?v=20261205-39
+- **線上測試網址**：https://feeling00480-commits.github.io/g00-kaiju-battle-3d/?v=20261205-40
 - **最後更新日期**：`2026-12-05`
 - **目前驗證狀態**：
   - PC 端：Headless Chrome WebGL2 驗證 3 張啟用地圖（1949 銀座／晴空山林／大阪古城）＋真實 360° 實拍 HDRI 與多材質貼圖 `osaka-jo.glb` 0 JS / 0 WebGL 錯誤。
