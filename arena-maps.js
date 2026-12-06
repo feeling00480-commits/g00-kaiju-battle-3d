@@ -846,25 +846,25 @@
       return [r, g, b, tag];
     }, isLow ? 56 : 84, 56);
 
-    // 2. 115 EZ-Tree Procedural Mountain Trees (78% Evergreen Pine + 22% Deciduous Oak, 1.6..2.4 units ≈ 20..30m vs 55m Godzilla!)
+    // 2. Ultra-Dense Wild Mountain Forest (550 PC / 200 Mobile — full Ginza-tier GPU budget!)
     const buildings = [];
-    const wantTrees = isLow ? 42 : 115;
+    const wantTrees = isLow ? 200 : 550;
     let tRng = 902107;
     const tRand = () => { tRng = (tRng * 1664525 + 1013904223) >>> 0; return tRng / 4294967296; };
     const placedTrees = [];
-    for (let attempt = 0; attempt < 1500 && placedTrees.length < wantTrees; attempt++) {
+    for (let attempt = 0; attempt < 14000 && placedTrees.length < wantTrees; attempt++) {
       const ang = tRand() * Math.PI * 2;
-      const rad = 9.0 + Math.sqrt(tRand()) * 38.0;
+      const rad = 3.0 + Math.sqrt(tRand()) * 43.5;
       const tx = Math.cos(ang) * rad;
       const tz = Math.sin(ang) * rad;
-      if (getRoadFactor(tx, tz) > 0.25 || getMudFactor(tx, tz) > 0.30) continue;
+      if (getRoadFactor(tx, tz) > 0.45 || getMudFactor(tx, tz) > 0.35) continue;
       let tooClose = false;
       for (const p of placedTrees) {
-        if (Math.hypot(tx - p[0], tz - p[1]) < 2.6) { tooClose = true; break; }
+        if (Math.hypot(tx - p[0], tz - p[1]) < 1.15) { tooClose = true; break; }
       }
       if (tooClose) continue;
-      const treeH = 1.60 + tRand() * 0.85;
-      const sp = tRand() < 0.22 ? 'oak' : 'pine';
+      const treeH = 1.55 + tRand() * 0.90;
+      const sp = tRand() < 0.24 ? 'oak' : 'pine';
       placedTrees.push([tx, tz, treeH, sp]);
     }
     for (let i = 0; i < placedTrees.length; i++) {
@@ -879,7 +879,7 @@
         id: i, name: sp === 'oak' ? '山林櫟樹' : '山林松樹', kind: 'tree',
         x: tx, z: tz, baseY: gy, halfX: 0.38 * treeH, halfZ: 0.38 * treeH,
         h: treeH, maxH: treeH,
-        hp: 24, maxHp: 24,
+        hp: 16, maxHp: 16,
         destroyed: false, destructible: true, crushHit: 0, collapseScale: 1.0,
         heatBlue: 0, heatGold: 0,
         startVert, vertCount: snap.vertCount, origY: snap.origY, origCol: snap.origCol,
@@ -926,7 +926,7 @@
           const sag1 = -Math.sin(u1 * Math.PI) * maxSag;
           const p0 = [ax + (bx - ax) * u0, ay + (by - ay) * u0 + sag0, az + (bz - az) * u0];
           const p1 = [ax + (bx - ax) * u1, ay + (by - ay) * u1 + sag1, az + (bz - az) * u1];
-          mb.pushBeamStrut(p0, p1, 0.015, [0.15, 0.19, 0.25], 0.5);
+          mb.pushBeamStrut(p0, p1, 0.005, [0.30, 0.34, 0.39], 0.5);
         }
       }
     }
