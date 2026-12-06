@@ -10838,13 +10838,26 @@
             const fwdX = Math.sin(kAnim.yaw), fwdZ = Math.cos(kAnim.yaw);
             const safeFwd = v3.norm([fwdX, clamp(-Math.sin(cam.pitch - 0.12), -0.65, 0.72), fwdZ]);
             if (ownerKey === state.playerRole && state.cameraMode === 'follow' && state.aim.worldPt) {
-              const toAim = v3.norm(v3.sub(state.aim.worldPt, rs.pos));
-              if (toAim[0] * fwdX + toAim[2] * fwdZ > 0.22) rd = toAim;
+              // Converge from Kiryu's center chest to prevent close-range left/right wrist parallax veer!
+              const ctr = kAnim.chestWorldPos || rs.pos;
+              const aimVec = v3.sub(state.aim.worldPt, ctr);
+              const aimDist = v3.len(aimVec);
+              if (aimDist >= 3.2) {
+                const toAim = v3.scale(aimVec, 1 / aimDist);
+                const hLen = Math.hypot(toAim[0], toAim[2]) || 1e-4;
+                if ((toAim[0] * fwdX + toAim[2] * fwdZ) / hLen > 0.82) rd = toAim;
+                else rd = safeFwd;
+              } else {
+                rd = safeFwd;
+              }
             } else if (ownerKey !== state.playerRole && foeAnim) {
               const toFoe = v3.norm(v3.sub(foeCtr, rs.pos));
-              if (toFoe[0] * fwdX + toFoe[2] * fwdZ > 0.22) rd = v3.norm(v3.lerp(rd, toFoe, 0.85));
+              const hLen = Math.hypot(toFoe[0], toFoe[2]) || 1e-4;
+              if ((toFoe[0] * fwdX + toFoe[2] * fwdZ) / hLen > 0.78) rd = v3.norm(v3.lerp(safeFwd, toFoe, 0.85));
+              else rd = safeFwd;
             }
-            if (rd[0] * fwdX + rd[2] * fwdZ < 0.20) rd = safeFwd;
+            const rdHLen = Math.hypot(rd[0], rd[2]) || 1e-4;
+            if ((rd[0] * fwdX + rd[2] * fwdZ) / rdHLen < 0.78) rd = safeFwd;
             let bestT = 28.0;
             let hitKind = null, hitNrm = [0, 1, 0], hitBld = null, hitTr = null;
             const surfR = raySurfaceHit(rs.pos, rd, bestT);
@@ -10919,15 +10932,22 @@
           if (ownerKey === state.playerRole && state.cameraMode === 'follow' && state.aim.worldPt) {
             const aimVec = v3.sub(state.aim.worldPt, ro);
             const aimDist = v3.len(aimVec);
-            const toAim = aimDist > 0.25 ? v3.scale(aimVec, 1 / aimDist) : safeFwd;
-            if (aimDist > 0.45 && toAim[0] * fwdX + toAim[2] * fwdZ > 0.22) rd = v3.norm(v3.lerp(safeFwd, toAim, 0.96));
-            else rd = safeFwd;
+            if (aimDist >= 3.2) {
+              const toAim = v3.scale(aimVec, 1 / aimDist);
+              const hLen = Math.hypot(toAim[0], toAim[2]) || 1e-4;
+              if ((toAim[0] * fwdX + toAim[2] * fwdZ) / hLen > 0.82) rd = v3.norm(v3.lerp(safeFwd, toAim, 0.96));
+              else rd = safeFwd;
+            } else {
+              rd = safeFwd;
+            }
           } else if (ownerKey !== state.playerRole && foeAnim) {
             const toFoe = v3.norm(v3.sub(foeCtr, ro));
-            if (toFoe[0] * fwdX + toFoe[2] * fwdZ > 0.22) rd = v3.norm(v3.lerp(safeFwd, toFoe, 0.85));
+            const hLen = Math.hypot(toFoe[0], toFoe[2]) || 1e-4;
+            if ((toFoe[0] * fwdX + toFoe[2] * fwdZ) / hLen > 0.78) rd = v3.norm(v3.lerp(safeFwd, toFoe, 0.85));
             else rd = safeFwd;
           }
-          if ((rd[0] * fwdX + rd[2] * fwdZ) < 0.20) rd = safeFwd;
+          const mHLen = Math.hypot(rd[0], rd[2]) || 1e-4;
+          if ((rd[0] * fwdX + rd[2] * fwdZ) / mHLen < 0.78) rd = safeFwd;
 
           let bestT = 28.0;
           let hitKind = null, hitNrm = [0, 1, 0], hitBld = null, hitTr = null;

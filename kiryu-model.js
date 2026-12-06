@@ -1245,35 +1245,31 @@
       const fwdX = Math.sin(this.yaw), fwdZ = Math.cos(this.yaw);
       const safeAimP = (typeof input.aimPitch === 'number') ? clamp(input.aimPitch, -0.55, 0.85) : 0;
       const safeFwd = norm3([fwdX * Math.cos(safeAimP), -Math.sin(safeAimP), fwdZ * Math.cos(safeAimP)]);
+      const clampBeamDir = (origin, targetPt) => {
+        if (!targetPt) return safeFwd;
+        const dx = targetPt[0] - origin[0], dy = targetPt[1] - origin[1], dz = targetPt[2] - origin[2];
+        const dist = Math.hypot(dx, dy, dz);
+        if (dist < 3.2) return safeFwd; // Prevent 0-distance over-the-shoulder parallax sideways deflection!
+        const dir = [dx / dist, dy / dist, dz / dist];
+        const hLen = Math.hypot(dir[0], dir[2]) || 1e-4;
+        const hDot = (dir[0] * fwdX + dir[2] * fwdZ) / hLen;
+        // Require target to stay inside a clean forward horizontal cone (<= ~35 deg) so beams never veer sideways!
+        if (hDot < 0.82) return safeFwd;
+        return dir;
+      };
       const mouthPos = xformPt(this.worldMats[BONE.HEAD], 0, -1.1 * S, 5.1 * S);
       this.oralMaser.muzzleWorldPos = mouthPos;
-      if (input.aimWorldPt) {
-        const toAim = norm3([
-          input.aimWorldPt[0] - mouthPos[0],
-          input.aimWorldPt[1] - mouthPos[1],
-          input.aimWorldPt[2] - mouthPos[2]
-        ]);
-        // Ironclad forward-hemisphere guard: NEVER flip backward at point-blank 0-distance!
-        this.oralMaser.beamDirWorld = (toAim[0] * fwdX + toAim[2] * fwdZ > 0.22) ? toAim : safeFwd;
-      } else {
-        this.oralMaser.beamDirWorld = safeFwd;
-      }
+      this.oralMaser.beamDirWorld = clampBeamDir(mouthPos, input.aimWorldPt);
 
-      // 2) Wrist Railgun Collinear Barrel Events (`rear -> muzzle` or directly toward `input.aimWorldPt` when in front hemisphere!)
+      // 2) Wrist Railgun Collinear Barrel Events (Uses center-chest convergence to prevent cross-eyed/0-distance veer!)
       if (pendingRailShot) {
         const isL = pendingRailShot.isLeft;
         const mEl = this.worldMats[isL ? BONE.ELBOW_L : BONE.ELBOW_R];
         const dirX = isL ? +1 : -1;
+        const sharedAxis = clampBeamDir(this.chestWorldPos, input.aimWorldPt);
         for (const bz of [-0.05, 3.05]) {
-          const rear = xformPt(mEl, dirX * 1.6 * S, 3.45 * S, bz * S);
-          const muz  = xformPt(mEl, dirX * 14.6 * S, 2.75 * S, bz * S);
-          let axis = norm3([muz[0] - rear[0], muz[1] - rear[1], muz[2] - rear[2]]);
-          if (input.aimWorldPt) {
-            const toAim = norm3([input.aimWorldPt[0] - muz[0], input.aimWorldPt[1] - muz[1], input.aimWorldPt[2] - muz[2]]);
-            if (toAim[0] * fwdX + toAim[2] * fwdZ > 0.22) axis = toAim;
-          }
-          if (axis[0] * fwdX + axis[2] * fwdZ < 0.18) axis = safeFwd;
-          ev.railShots.push({ pos: muz, dir: axis, dmg: 4.5 }); // 2 twin barrels per volley = 9 dmg/volley (4 volleys = 36 dmg)!
+          const muz = xformPt(mEl, dirX * 14.6 * S, 2.75 * S, bz * S);
+          ev.railShots.push({ pos: muz, dir: sharedAxis, dmg: 4.5 }); // 2 twin barrels per volley = 9 dmg/volley (4 volleys = 36 dmg)!
         }
       }
 
@@ -1289,16 +1285,7 @@
 
       // 4) Absolute Zero Chest Cannon Beam Event
       this.absZero.muzzleWorldPos = this.chestWorldPos;
-      if (input.aimWorldPt) {
-        const toAimAZ = norm3([
-          input.aimWorldPt[0] - this.chestWorldPos[0],
-          input.aimWorldPt[1] - this.chestWorldPos[1],
-          input.aimWorldPt[2] - this.chestWorldPos[2]
-        ]);
-        this.absZero.beamDirWorld = (toAimAZ[0] * fwdX + toAimAZ[2] * fwdZ > 0.22) ? toAimAZ : safeFwd;
-      } else {
-        this.absZero.beamDirWorld = safeFwd;
-      }
+      this.absZero.beamDirWorld = clampBeamDir(this.chestWorldPos, input.aimWorldPt);
       if (this.absZero.firingPower > 0.1) {
         ev.absZeroBeam = {
           pos: this.absZero.muzzleWorldPos,
