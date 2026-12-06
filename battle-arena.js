@@ -206,6 +206,7 @@
         splash: './audio/splash.mp3',
         wing_flap: './audio/wing_flap.mp3',
         bite: './audio/bite.mp3',
+        kiryu_railgun: './audio/kiryu_railgun.m4a',
         crash: './audio/crash.mp3',
         guard: './audio/guard.mp3',
         evade: './audio/evade.mp3',
@@ -393,11 +394,12 @@
         return;
       }
       const isKg = (role === 'ghidorah');
+      const isKiryu = (role === 'kiryu');
       const key = isKg ? 'kg_roar' : 'gz_roar';
-      // Synced to skyward roar animation duration (GZ 2.45s / KG 2.65s); KG keeps +10% volume boost!
-      this.playClip(key, isKg ? 1.015 : 0.92, isKg ? 1.12 : 1.18, {
+      // Synced to skyward roar animation duration (GZ 2.45s / KG 2.65s); Kiryu uses crisp metallic-pitched Godzilla roar!
+      this.playClip(key, isKiryu ? 1.24 : (isKg ? 1.015 : 0.92), isKg ? 1.12 : 1.18, {
         channel: key,
-        maxDur: isKg ? 2.75 : 2.60,
+        maxDur: isKiryu ? 1.85 : (isKg ? 2.75 : 2.60),
         fadeOut: 0.28
       });
     }
@@ -555,6 +557,182 @@
         ng.gain.exponentialRampToValueAtTime(0.001, now + 0.27);
         ns.connect(f); f.connect(ng); ng.connect(this.sfxOut || ctx.destination);
         ns.start(now);
+      }
+    }
+    playMechStomp(intensity = 0.9, inWater = false) {
+      // Heavy 36,000-ton Kaiju footstep thud + crisp metallic hydraulic piston clank!
+      this.playStomp(Math.min(1.35, intensity * 1.15), inWater);
+      if (!this.ensure()) return;
+      const nowMs = performance.now();
+      if (this._lastMechStompMs && nowMs - this._lastMechStompMs < 180) return;
+      this._lastMechStompMs = nowMs;
+      const ctx = this.ctx, now = ctx.currentTime;
+      const out = this.sfxOut || ctx.destination;
+      // 1) Deep sub-bass steel-concrete impact punch
+      const sub = ctx.createOscillator(), sg = ctx.createGain();
+      sub.type = 'triangle';
+      sub.frequency.setValueAtTime(78, now);
+      sub.frequency.exponentialRampToValueAtTime(24, now + 0.24);
+      sg.gain.setValueAtTime(0.001, now);
+      sg.gain.linearRampToValueAtTime(0.28 * intensity, now + 0.012);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      sub.connect(sg); sg.connect(out);
+      sub.start(now); sub.stop(now + 0.30);
+      // 2) Metallic chassis clank + hydraulic servo lock transient
+      const bLen = Math.floor(ctx.sampleRate * 0.14);
+      const buf = ctx.createBuffer(1, bLen, ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < bLen; i++) {
+        const t = i / ctx.sampleRate;
+        ch[i] = ((Math.random() * 2 - 1) * 0.55 + Math.sin(t * 2450) * 0.35 + Math.sin(t * 1120) * 0.35) * Math.exp(-t * 28.0);
+      }
+      const ns = ctx.createBufferSource(); ns.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(inWater ? 640 : 420, now);
+      bp.Q.setValueAtTime(2.4, now);
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.22 * intensity, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      ns.connect(bp); bp.connect(ng); ng.connect(out);
+      ns.start(now);
+    }
+    playLaserSlash(finisher = false) {
+      // Use classic metallic sword-like bite.mp3 clip as requested, with crisp sub-impact punch!
+      if (this.playClip(
+        'bite',
+        finisher ? 0.92 : 0.72,
+        (finisher ? 1.08 : 0.96) + Math.random() * 0.08,
+        { maxDur: finisher ? 0.55 : 0.42, fadeOut: 0.12 }
+      )) return;
+      if (!this.ensure()) return;
+      const ctx = this.ctx, now = ctx.currentTime;
+      const out = this.sfxOut || ctx.destination;
+      // Fallback procedural plasma sweep if bite.mp3 not loaded yet
+      const osc = ctx.createOscillator(), og = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(finisher ? 1180 : 880, now);
+      osc.frequency.exponentialRampToValueAtTime(finisher ? 165 : 210, now + (finisher ? 0.28 : 0.19));
+      const lp = ctx.createBiquadFilter(); lp.type = 'bandpass'; lp.frequency.setValueAtTime(1400, now); lp.Q.setValueAtTime(1.6, now);
+      og.gain.setValueAtTime(0.001, now);
+      og.gain.linearRampToValueAtTime(finisher ? 0.24 : 0.18, now + 0.015);
+      og.gain.exponentialRampToValueAtTime(0.001, now + (finisher ? 0.30 : 0.21));
+      osc.connect(lp); lp.connect(og); og.connect(out);
+      osc.start(now); osc.stop(now + (finisher ? 0.32 : 0.23));
+    }
+    playAbsZeroCannon() {
+      // Iconic 2002 MFS-3 Type-3 Absolute Zero:
+      // 0.00..0.74s: Rising cryo-turbine charge + accelerating ice-crystallization cracks
+      // 0.74..1.76s: Earth-shaking blast + rapid cascading ice-block shattering barrage (10x multi-pitch cryo.mp3 + crisp crystal fractures)!
+      if (!this.ensure()) {
+        this.playCryoBurst();
+        return;
+      }
+      const ctx = this.ctx, now = ctx.currentTime;
+      const out = this.sfxOut || ctx.destination;
+
+      // Helper: Schedule a crisp WebAudio ice-block crack / crystal splinter snap at exact time `at`
+      const scheduleIceCrack = (at, vol, pitchScale) => {
+        // Sharp brittle fracture transient (22-45ms)
+        const dur = 0.032 + Math.random() * 0.025;
+        const bLen = Math.max(64, Math.floor(ctx.sampleRate * dur));
+        const buf = ctx.createBuffer(1, bLen, ctx.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < bLen; i++) {
+          const u = i / bLen;
+          ch[i] = (Math.random() * 2 - 1) * Math.pow(1.0 - u, 2.6);
+        }
+        const ns = ctx.createBufferSource(); ns.buffer = buf;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'bandpass';
+        hp.frequency.setValueAtTime((2400 + Math.random() * 3200) * pitchScale, at);
+        hp.Q.setValueAtTime(2.6, at);
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(vol, at);
+        ng.gain.exponentialRampToValueAtTime(0.001, at + dur);
+        ns.connect(hp); hp.connect(ng); ng.connect(out);
+        ns.start(at);
+
+        // Resonant glassy crystal shard ping
+        const ping = ctx.createOscillator(), pg = ctx.createGain();
+        ping.type = 'triangle';
+        const f0 = (2900 + Math.random() * 3400) * pitchScale;
+        ping.frequency.setValueAtTime(f0, at);
+        ping.frequency.exponentialRampToValueAtTime(f0 * 0.62, at + 0.065);
+        pg.gain.setValueAtTime(vol * 0.45, at);
+        pg.gain.exponentialRampToValueAtTime(0.001, at + 0.070);
+        ping.connect(pg); pg.connect(out);
+        ping.start(at); ping.stop(at + 0.075);
+      };
+
+      // Helper: Schedule a preloaded clip buffer at exact WebAudio time `at`
+      const scheduleBuf = (key, at, vol, rate, maxDur) => {
+        const buf = this.buffers && this.buffers[key];
+        if (!buf) {
+          setTimeout(() => this.playClip(key, vol, rate, { maxDur, fadeOut: 0.10 }), Math.max(0, Math.round((at - now) * 1000)));
+          return;
+        }
+        try {
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.playbackRate.setValueAtTime(rate, at);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(vol, at);
+          const playDur = Math.min(maxDur, buf.duration / rate);
+          g.gain.setValueAtTime(vol, at + Math.max(0.02, playDur - 0.08));
+          g.gain.exponentialRampToValueAtTime(0.001, at + playDur);
+          src.connect(g); g.connect(out);
+          src.start(at);
+          src.stop(at + playDur + 0.02);
+        } catch (_) {}
+      };
+
+      // 1) Charge Phase (0.00 -> 0.74s): Rising Cryo Turbine + Accelerating Flash-Freeze Cracks!
+      const chg = ctx.createOscillator(), cg = ctx.createGain();
+      chg.type = 'sawtooth';
+      chg.frequency.setValueAtTime(150, now);
+      chg.frequency.exponentialRampToValueAtTime(1220, now + 0.72);
+      const cbp = ctx.createBiquadFilter();
+      cbp.type = 'bandpass';
+      cbp.frequency.setValueAtTime(420, now);
+      cbp.frequency.exponentialRampToValueAtTime(2800, now + 0.72);
+      cbp.Q.setValueAtTime(3.0, now);
+      cg.gain.setValueAtTime(0.001, now);
+      cg.gain.linearRampToValueAtTime(0.28, now + 0.66);
+      cg.gain.exponentialRampToValueAtTime(0.001, now + 0.76);
+      chg.connect(cbp); cbp.connect(cg); cg.connect(out);
+      chg.start(now); chg.stop(now + 0.78);
+
+      const chargeCracks = [0.16, 0.30, 0.42, 0.51, 0.58, 0.63, 0.67, 0.71];
+      for (let i = 0; i < chargeCracks.length; i++) {
+        scheduleIceCrack(now + chargeCracks[i], 0.22 + i * 0.03, 0.85 + i * 0.07);
+      }
+
+      // 2) Discharge Blast at t = +0.74s: Heavy Sub-Zero Cannon Boom + Glacial Shatter Crash!
+      const tFire = now + 0.74;
+      scheduleBuf('explosion', tFire, 0.96, 0.90, 1.05);
+      scheduleBuf('crash',     tFire + 0.02, 0.72, 1.28, 0.82);
+
+      const boom = ctx.createOscillator(), bg = ctx.createGain();
+      boom.type = 'triangle';
+      boom.frequency.setValueAtTime(150, tFire);
+      boom.frequency.exponentialRampToValueAtTime(22, tFire + 0.92);
+      bg.gain.setValueAtTime(0.001, tFire);
+      bg.gain.linearRampToValueAtTime(0.55, tFire + 0.02);
+      bg.gain.exponentialRampToValueAtTime(0.001, tFire + 1.02);
+      boom.connect(bg); bg.connect(out);
+      boom.start(tFire); boom.stop(tFire + 1.05);
+
+      // 3) Rapid Cascading Ice-Block Shattering Barrage (10x overlapping multi-pitch cryo.mp3 + 16x crisp crystal cracks!)
+      const cryoRates = [1.05, 1.38, 1.72, 0.92, 1.56, 1.24, 1.85, 1.12, 1.64, 0.88];
+      for (let i = 0; i < cryoRates.length; i++) {
+        const dtOff = i * 0.088;
+        const vol = (i === 0 ? 1.15 : 0.88) * (1.0 - i * 0.045);
+        scheduleBuf('cryo', tFire + dtOff, vol, cryoRates[i], 0.42);
+      }
+      for (let k = 0; k < 16; k++) {
+        const dtOff = k * 0.058 + Math.random() * 0.018;
+        scheduleIceCrack(tFire + dtOff, 0.48 * (1.0 - k * 0.035), 0.78 + (k % 5) * 0.18);
       }
     }
     playWingFlap() {
@@ -1977,6 +2155,231 @@
     outColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
   }`;
 
+
+  // 3d. MFS-3 Kiryu (三式機龍 2002 雙背包重裝) 24-Bone Skinned Metallic PBR + Backlit Amber Lens Eye Shader
+  const KIRYU_VS = `#version 300 es
+  precision highp float;
+  precision highp int;
+  layout(location = 0) in vec3 aPosition;
+  layout(location = 1) in vec3 aNormal;
+  layout(location = 2) in vec3 aMatData;
+  layout(location = 3) in vec2 aUV;
+  layout(location = 4) in vec4 aJoints;
+  layout(location = 5) in vec4 aWeights;
+  uniform mat4 uViewProj;
+  uniform mat4 uBones[24];
+  uniform int uShadowPass;
+  uniform float uShadowY;
+  uniform vec4 uShadowPlane;
+  uniform vec3 uSunDir;
+  out vec3 vWorldPos;
+  out vec3 vWorldNormal;
+  out vec3 vMatData;
+  out vec2 vUV;
+  void main() {
+    int j0 = int(aJoints.x + 0.5), j1 = int(aJoints.y + 0.5), j2 = int(aJoints.z + 0.5);
+    mat4 sm = uBones[j0] * aWeights.x + uBones[j1] * aWeights.y + uBones[j2] * aWeights.z;
+    vec4 wp = sm * vec4(aPosition, 1.0);
+    if (uShadowPass == 1) {
+      vec3 sn = uShadowPlane.xyz;
+      float denom = max(0.26, dot(uSunDir, sn));
+      float distToPlane = dot(wp.xyz, sn) - uShadowPlane.w;
+      float t = max(0.0, distToPlane) / denom;
+      vec3 sp = wp.xyz - uSunDir * t;
+      gl_Position = uViewProj * vec4(sp, 1.0);
+      vWorldPos = sp; vWorldNormal = sn; vMatData = aMatData; vUV = aUV;
+      return;
+    }
+    vWorldPos = wp.xyz;
+    vWorldNormal = normalize(mat3(sm) * normalize(aNormal));
+    vMatData = aMatData;
+    vUV = aUV;
+    gl_Position = uViewProj * wp;
+  }`;
+
+  const KIRYU_FS = `#version 300 es
+  precision highp float;
+  precision highp int;
+  in vec3 vWorldPos;
+  in vec3 vWorldNormal;
+  in vec3 vMatData;
+  in vec2 vUV;
+  uniform int uShadowPass;
+  uniform vec3 uCamPos;
+  uniform vec3 uSunDir;
+  uniform float uTime;
+  uniform float uHitFlash;
+  uniform float uFreezeLevel;
+  uniform float uCoreGlow;
+  uniform int uStudioMode;
+  uniform int uAltSkin;
+  uniform sampler2D uAlbedoTex;
+  uniform sampler2D uNormalTex;
+  uniform sampler2D uEyeTex;
+  uniform sampler2D uEyeRedTex;
+  uniform sampler2D uHdriTex;
+  uniform float uHdriReady;
+  uniform float uHdriExp;
+  uniform float uClipY;
+  out vec4 outColor;
+
+  vec3 sampleKiryuHdri(vec3 dir) {
+    vec3 d = normalize(dir);
+    float phi = atan(d.z, d.x);
+    float u = phi / (2.0 * 3.14159265) + 0.5;
+    float v = 0.5 - asin(clamp(d.y, -1.0, 1.0)) / 3.14159265;
+    return texture(uHdriTex, vec2(u, v)).rgb * uHdriExp;
+  }
+
+  void main() {
+    if (uClipY > -9000.0 && vWorldPos.y < uClipY) discard;
+    if (uShadowPass == 1) {
+      if (vMatData.x > 2.5) discard; // laser blades cast no shadow
+      outColor = vec4(0.0, 0.0, 0.0, uStudioMode == 1 ? 0.30 : 0.48);
+      return;
+    }
+
+    vec3 V = normalize(uCamPos - vWorldPos);
+    vec3 N = normalize(vWorldNormal);
+    if (!gl_FrontFacing) N = -N;
+    vec3 L = normalize(uSunDir);
+    float matId = vMatData.x;
+
+    // 3) Plasma Cyan-White Laser Blade
+    if (matId > 2.5) {
+      float tip = clamp(vMatData.z, 0.0, 1.0);
+      vec3 bCol = mix(vec3(0.28, 0.90, 1.35), vec3(1.15, 1.35, 1.45), pow(tip, 0.65));
+      outColor = vec4(bCol, 1.0);
+      return;
+    }
+
+    // 2) Chest Absolute Zero Cryo Core Prism
+    if (matId > 1.5) {
+      float pulse = 0.85 + 0.25 * sin(uTime * 16.0);
+      vec3 cCol = mix(vec3(0.45, 0.92, 1.15), vec3(1.15, 1.45, 1.60), clamp(uCoreGlow, 0.0, 1.0)) * pulse;
+      outColor = vec4(cCol, 1.0);
+      return;
+    }
+
+    // 1) Backlit Amber-Gold / Berserk-Red Fresnel Compound Eye Lens (Crisp Clearcoat Optical Lens!)
+    if (matId > 0.5) {
+      vec3 eyeSample = pow(max((uAltSkin == 1) ? texture(uEyeRedTex, vUV).rgb : texture(uEyeTex, vUV).rgb, vec3(0.0)), vec3(2.2));
+      vec3 H = normalize(L + V);
+      float spec = pow(max(dot(N, H), 0.0), 128.0) * 1.65;
+      float spec2 = pow(max(dot(N, normalize(normalize(vec3(-0.6, 0.7, 0.5)) + V)), 0.0), 48.0) * 0.45;
+      float fres = pow(1.0 - max(dot(N, V), 0.0), 3.4);
+      vec3 col = eyeSample * (uAltSkin == 1 ? 2.45 : 2.15) + vec3(1.0, 0.96, 0.88) * (spec + spec2) + vec3(0.65, 0.86, 1.0) * fres * 0.45;
+      col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+      outColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+      return;
+    }
+
+    // 0) High-Detail Linear Cook-Torrance GGX Brushed Titanium-Steel Armor (1K Albedo + Sharp 1K Normal + ACES Filmic!)
+    vec3 Ngeom = N;
+    #ifndef MOBILE_GPU
+    vec3 dp1 = dFdx(vWorldPos);
+    vec3 dp2 = dFdy(vWorldPos);
+    vec2 duv1 = dFdx(vUV);
+    vec2 duv2 = dFdy(vUV);
+    vec3 dp2perp = cross(dp2, N);
+    vec3 dp1perp = cross(N, dp1);
+    vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
+    vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;
+    float invmax = inversesqrt(max(dot(T, T), dot(B, B)) + 1e-8);
+    mat3 TBN = mat3(T * invmax, B * invmax, N);
+    vec3 nTex = texture(uNormalTex, vUV).xyz * 2.0 - 1.0;
+    nTex.xy *= vec2(0.88, -0.88);
+    N = normalize(TBN * normalize(nTex));
+    #endif
+
+    // Convert 1K albedo sRGB -> Linear & carve deep micro-panel contrast (Neutral Titanium-Steel Grey, controlled satin sheen!)
+    vec3 texLin = pow(max(texture(uAlbedoTex, vUV).rgb, vec3(0.001)), vec3(2.2));
+    float texLum = dot(texLin, vec3(0.299, 0.587, 0.114));
+    // Auto-derive material mask: dark gunmetal joints/cannons vs matte-satin neutral grey titanium plates
+    float plateMask = smoothstep(0.18, 0.52, texLum);
+    vec3 tintLin = (uAltSkin == 1) ? vec3(0.16, 0.16, 0.18) : vec3(0.44, 0.44, 0.45);
+    vec3 baseCol = texLin * tintLin * mix(0.82, 1.12, plateMask);
+    float metalness = mix(0.56, 0.40, plateMask);
+    float roughness = mix(0.48, 0.38, plateMask);
+    float a2 = roughness * roughness;
+    float a4 = a2 * a2;
+    vec3 F0 = mix(vec3(0.04), baseCol, metalness);
+
+    // Subtle panel-bevel cavity contrast from perturbed normal delta
+    float nDelta = clamp(1.0 - dot(N, Ngeom), 0.0, 0.35);
+    float microCavity = 1.0 - nDelta * 0.65;
+
+    float ndv = max(dot(N, V), 0.001);
+    vec3 kDiffColor = baseCol * (1.0 - metalness);
+
+    // Helper: Cook-Torrance GGX direct light contribution (Neutral Greyscale Studio & World Lighting)
+    vec3 L1 = L;
+    vec3 L2 = normalize(vec3(-L.x * 0.85 - 0.35, 0.45, -L.z * 0.75 + 0.40));
+    vec3 L3 = normalize(vec3(0.25, 0.30, -0.92));
+
+    vec3 direct = vec3(0.0);
+    for (int li = 0; li < 3; li++) {
+      vec3 Li = (li == 0) ? L1 : ((li == 1) ? L2 : L3);
+      vec3 lCol = (li == 0)
+        ? (uStudioMode == 1 ? vec3(2.35, 2.35, 2.34) : vec3(2.25, 2.24, 2.22))
+        : ((li == 1) ? vec3(0.76, 0.77, 0.79) : vec3(0.60, 0.61, 0.63));
+      float ndl = max(dot(N, Li), 0.0);
+      if (ndl > 0.0001) {
+        vec3 H = normalize(Li + V);
+        float ndh = max(dot(N, H), 0.0);
+        float hdv = max(dot(H, V), 0.0);
+        float denomD = ndh * ndh * (a4 - 1.0) + 1.0;
+        float D = a4 / (3.14159265 * denomD * denomD + 1e-5);
+        float kG = (roughness + 1.0); kG = (kG * kG) * 0.125;
+        float G = (ndv / (ndv * (1.0 - kG) + kG)) * (ndl / (ndl * (1.0 - kG) + kG));
+        vec3 F = F0 + (1.0 - F0) * pow(1.0 - hdv, 5.0);
+        vec3 spec = (D * G * F) / (4.0 * ndv * ndl + 0.001);
+        vec3 kD = (vec3(1.0) - F) * (1.0 - metalness);
+        direct += (kD * baseCol / 3.14159265 + spec * 0.78) * lCol * ndl;
+      }
+    }
+
+    // Controlled Neutral Satin Metallic IBL (reduced reflectivity + zero blue cast!)
+    vec3 R = reflect(-V, N);
+    vec3 envRefl;
+    if (uHdriReady > 0.5 && uStudioMode == 0) {
+      vec3 hdri = sampleKiryuHdri(R);
+      float hdriLum = dot(hdri, vec3(0.299, 0.587, 0.114));
+      envRefl = mix(hdri, vec3(hdriLum), 0.55) * 0.48;
+    } else {
+      float skyBand = smoothstep(-0.15, 0.55, R.y);
+      float topBox = smoothstep(0.62, 0.92, R.y) * 0.55;
+      float sideBox = pow(max(0.0, dot(R, normalize(vec3(0.65, 0.35, 0.68)))), 10.0) * 0.70;
+      float fillBox = pow(max(0.0, dot(R, normalize(vec3(-0.72, 0.28, -0.62)))), 8.0) * 0.42;
+      envRefl = mix(vec3(0.10, 0.10, 0.11), vec3(0.52, 0.53, 0.55), skyBand) + vec3(0.68, 0.69, 0.70) * (topBox + sideBox + fillBox);
+    }
+    vec3 F_ibl = F0 + (max(vec3(1.0 - roughness), F0) - F0) * pow(1.0 - ndv, 4.4);
+    vec3 hemiAmb = mix(vec3(0.11, 0.11, 0.12), vec3(0.48, 0.49, 0.50), N.y * 0.5 + 0.5);
+    vec3 ibl = (kDiffColor * hemiAmb * 0.85 + envRefl * F_ibl * mix(0.38, 0.58, metalness)) * microCavity;
+
+    // Subtle neutral silver edge silhouette rim
+    float fres = pow(1.0 - ndv, 3.8);
+    vec3 rimCol = vec3(0.54, 0.55, 0.56) * fres * (0.16 + 0.18 * plateMask);
+
+    vec3 col = direct * microCavity + ibl + rimCol;
+
+    // Hit Flash & Cryo Freeze Shell
+    col = mix(col, vec3(1.85, 1.45, 1.05), clamp(uHitFlash * 0.65, 0.0, 0.75));
+    if (uFreezeLevel > 0.01) {
+      vec3 iceCol = vec3(0.56, 0.95, 1.35) * (0.75 + 0.85 * fres);
+      col = mix(col, iceCol, clamp(uFreezeLevel * 0.72, 0.0, 0.78));
+    }
+
+    // Gentle distance fog (matching game maps, disabled in Studio)
+    if (uStudioMode == 0) {
+      float dist = length(uCamPos - vWorldPos);
+      float fogF = 1.0 - exp(-dist * 0.0036);
+      col = mix(col, vec3(0.24, 0.29, 0.36), clamp(fogF, 0.0, 0.38));
+    }
+    // ACES Filmic Tone Mapping + True sRGB Gamma (matching preview-kiryu.html!)
+    col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+    outColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+  }`;
 
   // 3c. Mothra Leo (摩斯拉 LEO / 綠の守護神) 16-Bone Skinned Volumetric Shell-Fur + UV Wing Shader
   const LEO_VS = `#version 300 es
@@ -3960,6 +4363,7 @@
     const KgEngine = opts.GhidorahEngine || window.GhidorahEngine;
     const MlEngine = opts.MothraLarvaModel || window.MothraLarvaModel;
     const LeoEngine = opts.MothraImagoModel || window.MothraImagoModel;
+    const KiryuEngine = opts.KiryuModel || window.KiryuModel;
     const EnvEngine = opts.Ginza1949Env || window.Ginza1949Env;
 
     const isTouchDevice = (typeof window !== 'undefined') && (
@@ -3987,7 +4391,8 @@
     const progKg = createProg(gl, KG_VS, mobFS(KG_FS));
     const progMl = MlEngine ? createProg(gl, ML_VS, mobFS(ML_FS)) : null;
     const progLeo = LeoEngine ? createProg(gl, LEO_VS, mobFS(LEO_FS)) : null;
-    const progLeoVfx = LeoEngine ? createProg(gl, LEO_VFX_VS, LEO_VFX_FS) : null;
+    const progKiryu = KiryuEngine ? createProg(gl, KIRYU_VS, mobFS(KIRYU_FS)) : null;
+    const progLeoVfx = (LeoEngine || KiryuEngine) ? createProg(gl, LEO_VFX_VS, LEO_VFX_FS) : null;
     const progLeoMirage = LeoEngine ? createProg(gl, LEO_MIRAGE_VS, LEO_MIRAGE_FS) : null;
     const progEnv = createProg(gl, ENV_VS, mobFS(ENV_FS));
     const progGrass = createProg(gl, GRASS_VS, mobFS(GRASS_FS));
@@ -4015,6 +4420,7 @@
     const uKg  = cacheUniforms(progKg,  ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uShadowPlane', 'uCamPos', 'uSunDir', 'uTime', 'uNeckProgress', 'uNeckIntensity', 'uMouthGlow', 'uBeamPower', 'uResidualSpark', 'uHitFlash', 'uFreezeLevel', 'uEvadeGlow', 'uBlueGravGlow', 'uStudioMode', 'uAltSkin', 'uMuzzle0', 'uMuzzle1', 'uMuzzle2', 'uHdriTex', 'uHdriReady', 'uHdriExp', 'uClipY']);
     const uMl  = progMl ? cacheUniforms(progMl, ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uShadowPlane', 'uCamPos', 'uSunDir', 'uTime', 'uSilkPower', 'uSilkArmorGlow', 'uHitFlash', 'uFreezeLevel', 'uStudioMode', 'uAltSkin', 'uHdriTex', 'uHdriReady', 'uHdriExp', 'uClipY']) : null;
     const uLeo = progLeo ? cacheUniforms(progLeo, ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uShadowPlane', 'uCamPos', 'uSunDir', 'uTime', 'uShellH', 'uFurLenScale', 'uScalePower', 'uMirrorGlow', 'uHitFlash', 'uFreezeLevel', 'uStudioMode', 'uAltSkin', 'uHdriTex', 'uHdriReady', 'uHdriExp', 'uClipY']) : null;
+    const uKiryu = progKiryu ? cacheUniforms(progKiryu, ['uViewProj', 'uBones[0]', 'uShadowPass', 'uShadowY', 'uShadowPlane', 'uCamPos', 'uSunDir', 'uTime', 'uHitFlash', 'uFreezeLevel', 'uCoreGlow', 'uStudioMode', 'uAltSkin', 'uAlbedoTex', 'uNormalTex', 'uEyeTex', 'uEyeRedTex', 'uHdriTex', 'uHdriReady', 'uHdriExp', 'uClipY']) : null;
     const uLeoVfx = progLeoVfx ? cacheUniforms(progLeoVfx, ['uViewProj', 'uCamPos']) : null;
     const uLeoMirage = progLeoMirage ? cacheUniforms(progLeoMirage, ['uViewProj', 'uCamPos']) : null;
     const uWat = cacheUniforms(progWater, ['uViewProj', 'uReflViewProj', 'uCamPos', 'uSunDir', 'uTime', 'uMapTheme', 'uWaterNormalTex', 'uReflTex', 'uHasPlanarRefl', 'uHdriTex', 'uHdriReady', 'uHdriExp', 'uGzPos', 'uGzVel', 'uKgPos', 'uKgVel', 'uRipples[0]', 'uGzBeamPwr', 'uGzHit', 'uKgBeamPwr', 'uKgHit0']);
@@ -4054,12 +4460,16 @@
     const leoAnim = leoData ? new LeoEngine.MothraImagoAnimator(leoData.skeleton) : null;
     if (leoAnim) leoAnim.worldScale = 0.88;
 
+    const kiryuSkel = KiryuEngine ? KiryuEngine.buildKiryuSkeleton() : null;
+    const kiryuAnim = kiryuSkel ? new KiryuEngine.KiryuAnimator(kiryuSkel) : null;
+
     // Independent Second Animator Pool for Alternate-Color Mirror Matches (zero extra GPU mesh memory!)
     const mirrorAnims = {
       godzilla: new GzEngine.GodzillaAnimator(gzData.skeleton),
       ghidorah: new KgEngine.GhidorahAnimator(kgData.skeleton),
       mothra: mlData ? new MlEngine.MothraLarvaAnimator(mlData.skeleton) : null,
-      leo: leoData ? (() => { const a = new LeoEngine.MothraImagoAnimator(leoData.skeleton); a.worldScale = 0.88; return a; })() : null
+      leo: leoData ? (() => { const a = new LeoEngine.MothraImagoAnimator(leoData.skeleton); a.worldScale = 0.88; return a; })() : null,
+      kiryu: kiryuSkel ? new KiryuEngine.KiryuAnimator(kiryuSkel) : null
     };
     // Dedicated Lightweight Animator for Mothra Larva's F-Ultimate Summoned Allied Mothra Imago (0 extra GPU VAO memory!)
     const allyImagoAnim = leoData ? (() => { const a = new LeoEngine.MothraImagoAnimator(leoData.skeleton); a.worldScale = 0.82; return a; })() : null;
@@ -4108,6 +4518,73 @@
       };
       return { base: mkVao(m.indices), fur: mkVao(m.furIndices) };
     })();
+
+    // Async Upload Kiryu 2002 Single-Draw-Call 24-Bone Skinned GLB Mesh + 4 Repeat-Wrapped Anisotropic PBR/Eye Textures
+    let kiryuGL = null;
+    const anisoExt = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic') || gl.getExtension('MOZ_EXT_texture_filter_anisotropic');
+    const maxAniso = anisoExt ? Math.min(16, gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4) : 1;
+    const createRepeatTex = (url, fallbackRGBA) => {
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(fallbackRGBA));
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      if (anisoExt && maxAniso > 1) gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+      const img = new Image();
+      img.onload = () => {
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        if (anisoExt && maxAniso > 1) gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+      };
+      img.src = url;
+      return tex;
+    };
+    const kiryuTex = KiryuEngine ? {
+      albedo: createRepeatTex('./public/models/kiryu_albedo_1k.jpg', [178, 184, 194, 255]),
+      normal: createRepeatTex('./public/models/kiryu_normal_1k.jpg', [128, 128, 255, 255]),
+      eyeAmber: createRepeatTex('./public/models/kiryu_eye_amber.png', [255, 196, 48, 255]),
+      eyeRed: createRepeatTex('./public/models/kiryu_eye_red.png', [255, 42, 42, 255])
+    } : null;
+
+    const tryInitKiryuGL = () => {
+      if (kiryuGL || !KiryuEngine || !window.GlbModelBank) return;
+      const raw = window.GlbModelBank.get('kiryu-2002');
+      if (!raw) return;
+      const m = KiryuEngine.buildKiryuMeshFromGLB(raw);
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      const mk = (loc, arr, sz) => {
+        const b = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, b);
+        gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, sz, gl.FLOAT, false, 0, 0);
+      };
+      mk(0, m.positions, 3);
+      mk(1, m.normals, 3);
+      mk(2, m.matData, 3);
+      mk(3, m.uvs, 2);
+      mk(4, new Float32Array(m.joints), 4);
+      mk(5, m.weights, 4);
+      const ib = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.indices, gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      kiryuGL = { vao, count: m.indices.length, type: m.indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+    };
+    if (KiryuEngine) {
+      if (window.GlbModelBank) {
+        window.GlbModelBank.onLoaded((n) => { if (n === 'kiryu-2002') tryInitKiryuGL(); });
+        window.GlbModelBank.loadModel('kiryu-2002').then(tryInitKiryuGL).catch(() => {});
+        tryInitKiryuGL();
+      } else {
+        window.__pendingGlbModels = (window.__pendingGlbModels || []).concat(['kiryu-2002']);
+      }
+    }
 
     // Ultra-lightweight 20-triangle GPU-Instanced Flapping Mini-Moth mesh (56+ tiny moths in 1 single draw call!)
     const MAX_LEO_MIRAGE_INST = 140;
@@ -4160,7 +4637,7 @@
     })();
 
     // Soft Volumetric 3D VFX Batch Buffer for Mothra Leo (Heavenly Solar Cross, Mach Cone, Mirror Prisms, Explosions!)
-    const MAX_LEO_VFX_VERTS = 20000;
+    const MAX_LEO_VFX_VERTS = 46000;
     const leoVfxData = new Float32Array(MAX_LEO_VFX_VERTS * 10);
     let leoVfxVertCount = 0;
     const leoVfxVAO = gl.createVertexArray();
@@ -4204,6 +4681,45 @@
         leoPushTriN(v00, n0, v01, n1, v10, n0, col[0], col[1], col[2], alpha);
         leoPushTriN(v01, n1, v11, n1, v10, n0, col[0], col[1], col[2], alpha);
       }
+    };
+    // Razor-Sharp Unblurred 3D Beam & Sphere Helpers (vWNrm = 0 skips LEO_VFX_FS Fresnel blur -> matches preview-kiryu.html!)
+    const kiryuSharpBeam = (p0, p1, r0, r1, segs, col, alpha) => {
+      const { r, u } = leoBasis([p1[0]-p0[0], p1[1]-p0[1], p1[2]-p0[2]]);
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i/segs)*6.283185, a1 = ((i+1)/segs)*6.283185;
+        const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+        const n0 = [r[0]*c0+u[0]*s0, r[1]*c0+u[1]*s0, r[2]*c0+u[2]*s0];
+        const n1 = [r[0]*c1+u[0]*s1, r[1]*c1+u[1]*s1, r[2]*c1+u[2]*s1];
+        const v00 = [p0[0]+n0[0]*r0, p0[1]+n0[1]*r0, p0[2]+n0[2]*r0];
+        const v01 = [p0[0]+n1[0]*r0, p0[1]+n1[1]*r0, p0[2]+n1[2]*r0];
+        const v10 = [p1[0]+n0[0]*r1, p1[1]+n0[1]*r1, p1[2]+n0[2]*r1];
+        const v11 = [p1[0]+n1[0]*r1, p1[1]+n1[1]*r1, p1[2]+n1[2]*r1];
+        leoPushTri(v00, v01, v10, col[0], col[1], col[2], alpha);
+        leoPushTri(v01, v11, v10, col[0], col[1], col[2], alpha);
+      }
+    };
+    const kiryuSharpSphere = (ctr, rad, col, alpha) => {
+      const rings = 7, segs = 12;
+      for (let r = 0; r < rings; r++) {
+        const p0 = (r/rings)*Math.PI, p1 = ((r+1)/rings)*Math.PI;
+        const sp0 = Math.sin(p0), cp0 = Math.cos(p0), sp1 = Math.sin(p1), cp1 = Math.cos(p1);
+        for (let s = 0; s < segs; s++) {
+          const t0 = (s/segs)*6.283185, t1 = ((s+1)/segs)*6.283185;
+          const n00 = [sp0*Math.cos(t0), cp0, sp0*Math.sin(t0)], n01 = [sp0*Math.cos(t1), cp0, sp0*Math.sin(t1)];
+          const n10 = [sp1*Math.cos(t0), cp1, sp1*Math.sin(t0)], n11 = [sp1*Math.cos(t1), cp1, sp1*Math.sin(t1)];
+          const pt = (n) => [ctr[0]+n[0]*rad, ctr[1]+n[1]*rad, ctr[2]+n[2]*rad];
+          leoPushTri(pt(n00), pt(n01), pt(n10), col[0], col[1], col[2], alpha);
+          leoPushTri(pt(n01), pt(n11), pt(n10), col[0], col[1], col[2], alpha);
+        }
+      }
+    };
+    const leoPushTriVertCol = (a, ca, b, cb, c, cc) => {
+      if (leoVfxVertCount + 3 > MAX_LEO_VFX_VERTS) return;
+      let o = leoVfxVertCount * 10;
+      leoVfxData[o]=a[0]; leoVfxData[o+1]=a[1]; leoVfxData[o+2]=a[2]; leoVfxData[o+3]=0; leoVfxData[o+4]=0; leoVfxData[o+5]=0; leoVfxData[o+6]=ca[0]; leoVfxData[o+7]=ca[1]; leoVfxData[o+8]=ca[2]; leoVfxData[o+9]=ca[3]; o+=10;
+      leoVfxData[o]=b[0]; leoVfxData[o+1]=b[1]; leoVfxData[o+2]=b[2]; leoVfxData[o+3]=0; leoVfxData[o+4]=0; leoVfxData[o+5]=0; leoVfxData[o+6]=cb[0]; leoVfxData[o+7]=cb[1]; leoVfxData[o+8]=cb[2]; leoVfxData[o+9]=cb[3]; o+=10;
+      leoVfxData[o]=c[0]; leoVfxData[o+1]=c[1]; leoVfxData[o+2]=c[2]; leoVfxData[o+3]=0; leoVfxData[o+4]=0; leoVfxData[o+5]=0; leoVfxData[o+6]=cc[0]; leoVfxData[o+7]=cc[1]; leoVfxData[o+8]=cc[2]; leoVfxData[o+9]=cc[3];
+      leoVfxVertCount += 3;
     };
     const leoVfxRing = (ctr, axis, radIn, radOut, segs, col, alpha) => {
       const { r, u } = leoBasis(axis);
@@ -5354,6 +5870,19 @@
           webSlow: { timer: 0, duration: 5.0 },
           anim: leoAnim
         },
+        kiryu: {
+          name: '三式機龍 MFS-3',
+          hp: 980,
+          maxHp: 980,
+          stagger: 0,
+          hitFlash: 0,
+          timeSinceHit: 99,
+          silkTrapMeter: 0,
+          cocoon: { active: false, timer: 0, duration: 0 },
+          shock: { active: false, timer: 0, duration: 2.0 },
+          webSlow: { timer: 0, duration: 5.0 },
+          anim: kiryuAnim
+        },
         mirror: {
           name: '紅蓮異色・哥吉拉',
           species: 'godzilla',
@@ -5383,7 +5912,8 @@
         lockedOnEnemy: false,
         hitMarker: 0,
         breathMode: 'normal',
-        pointerLocked: false
+        pointerLocked: false,
+        rocketLock: { active: false, progress: 0, targetInCone: false, beepTimer: 0 }
       },
       // Mothra Larva F-Ultimate Summoned Allied Mothra Imago (HP 240, -20% Beam Dmg Taken, Duration 20s!)
       allyImago: {
@@ -5419,16 +5949,24 @@
     const activeLeoMirages = [];
     const activeLeoCounters = [];
     const activeLeoLasers = [];
-    const ALL_ROLES = ['godzilla', 'ghidorah', 'mothra', 'leo'];
+    const activeKiryuRails = [];
+    const activeKiryuRockets = [];
+    const activeKiryuRibbons = [];
+    let kiryuOralHit = [0, 3.0, 12.0];
+    let kiryuAbsZeroHit = [0, 2.5, 12.0];
+    let mirrorKiryuOralHit = [0, 3.0, 12.0];
+    let mirrorKiryuAbsZeroHit = [0, 2.5, 12.0];
+    const ALL_ROLES = ['godzilla', 'ghidorah', 'mothra', 'leo', 'kiryu'];
     const ALT_ROLE_NAME = {
       godzilla: '紅蓮異色・哥吉拉',
       ghidorah: '黑銀異色・王者基多拉',
       mothra: '赤紋異色・摩斯拉幼蟲',
-      leo: '紫金異色・摩斯拉 LEO'
+      leo: '紫金異色・摩斯拉 LEO',
+      kiryu: '暴走紅瞳・三式機龍'
     };
     const getSpecies = (r) => (r === 'mirror' ? state.fighters.mirror.species : r);
     const configureMirrorSpecies = (sp) => {
-      const baseSp = (sp === 'ghidorah' || sp === 'mothra' || sp === 'leo') && mirrorAnims[sp] ? sp : 'godzilla';
+      const baseSp = (sp === 'ghidorah' || sp === 'mothra' || sp === 'leo' || sp === 'kiryu') && mirrorAnims[sp] ? sp : 'godzilla';
       const mf = state.fighters.mirror;
       const baseF = state.fighters[baseSp];
       mf.species = baseSp;
@@ -5438,7 +5976,7 @@
       mf.hp = baseF.maxHp;
       return mf;
     };
-    const isValidRole = (r) => r === 'godzilla' || r === 'ghidorah' || (r === 'mothra' && !!mlAnim) || (r === 'leo' && !!leoAnim);
+    const isValidRole = (r) => r === 'godzilla' || r === 'ghidorah' || (r === 'mothra' && !!mlAnim) || (r === 'leo' && !!leoAnim) || (r === 'kiryu' && !!kiryuAnim);
     const isValidOppRole = (r) => isValidRole(r) || (r === 'mirror' && !!state.fighters.mirror.anim);
     let lastAutoOpponent = null;
     const randomOpponentFor = (r) => {
@@ -5457,7 +5995,7 @@
     const getTargetCenter = (roleKey) => {
       const sp = getSpecies(roleKey);
       const a = state.fighters[roleKey].anim;
-      const h = sp === 'mothra' ? 0.65 : (sp === 'leo' ? 0.15 : (sp === 'ghidorah' ? 1.90 : 1.85));
+      const h = sp === 'mothra' ? 0.65 : (sp === 'leo' ? 0.15 : (sp === 'ghidorah' ? 1.90 : (sp === 'kiryu' ? 2.05 : 1.85)));
       return [a.pos[0], a.pos[1] + h, a.pos[2]];
     };
     const getTargetRadius = (roleKey) => {
@@ -6256,6 +6794,13 @@
         side:    { yaw: 1.57, pitch: 0.07, dist: 7.4,  off: [0.0, 0.55, 0.0] },
         special: { yaw: 0.28, pitch: 0.56, dist: 3.10, off: [0.0, 0.62, 2.05] },
         tail:    { yaw: 2.35, pitch: 0.22, dist: 3.30, off: [0.0, 0.38, -2.15] }
+      },
+      kiryu: {
+        hero:    { yaw: 0.48, pitch: 0.10, dist: 7.4,  off: [0.0, 2.05, 0.15] },
+        head:    { yaw: 0.42, pitch: 0.04, dist: 2.85, off: [0.0, 3.45, 0.45] },
+        side:    { yaw: 1.48, pitch: 0.08, dist: 6.8,  off: [0.0, 2.10, 0.0] },
+        special: { yaw: 0.18, pitch: 0.05, dist: 3.65, off: [0.0, 2.65, 0.35] },
+        tail:    { yaw: 2.45, pitch: 0.14, dist: 7.2,  off: [0.0, 1.50, -1.25] }
       }
     };
 
@@ -6305,6 +6850,9 @@
       activeLeoMirages.length = 0;
       activeLeoCounters.length = 0;
       activeLeoLasers.length = 0;
+      activeKiryuRails.length = 0;
+      activeKiryuRockets.length = 0;
+      activeKiryuRibbons.length = 0;
       state.allyImago.active = false;
       state.allyImago.ownerRole = null;
       state.allyImago.targetRole = null;
@@ -6332,6 +6880,12 @@
 
     function resetMatch(newRole, newOpponent) {
       if (newRole && isValidRole(newRole)) state.playerRole = newRole;
+      if (!userToggledCrosshair) state.showCrosshair = (state.playerRole === 'kiryu');
+      if (state.aim && state.aim.rocketLock) {
+        state.aim.rocketLock.active = false;
+        state.aim.rocketLock.progress = 0;
+        state.aim.rocketLock.targetInCone = false;
+      }
       if (newOpponent === 'auto') {
         state.autoOpponent = true;
         state.opponentRole = randomOpponentFor(state.playerRole);
@@ -6357,6 +6911,9 @@
       activeLeoMirages.length = 0;
       activeLeoCounters.length = 0;
       activeLeoLasers.length = 0;
+      activeKiryuRails.length = 0;
+      activeKiryuRockets.length = 0;
+      activeKiryuRibbons.length = 0;
       state.allyImago.active = false;
       state.allyImago.ownerRole = null;
       state.allyImago.targetRole = null;
@@ -6385,6 +6942,8 @@
       oAnim.yaw = oAnim.targetYaw = yawToOpp + Math.PI;
       if (leoAnim && state.gameMode === 'training') leoAnim.shineStrike.ultEnergy = 100;
       if (mlAnim && state.gameMode === 'training') mlAnim.summonUlt.ultEnergy = 100;
+      if (kiryuAnim) kiryuAnim.absZero.ultEnergy = (state.gameMode === 'training') ? 100 : 20;
+      if (mirrorAnims.kiryu) mirrorAnims.kiryu.absZero.ultEnergy = 20;
       kgAnim.wingsSpread = (state.playerRole === 'ghidorah');
       if (mirrorAnims.ghidorah) mirrorAnims.ghidorah.wingsSpread = false;
 
@@ -6442,6 +7001,10 @@
       } else if (state.playerRole === 'leo' && leoAnim) {
         const s = leoAnim.crossLaser.state;
         return s === 'firing' ? 'firing' : s === 'charging' ? 'charging' : 'normal';
+      } else if (state.playerRole === 'kiryu' && kiryuAnim) {
+        if (kiryuAnim.absZero.firingPower > 0.1 || kiryuAnim.oralMaser.state === 'firing') return 'firing';
+        if (kiryuAnim.absZero.chargePower > 0.1 || kiryuAnim.oralMaser.state === 'charging') return 'charging';
+        return 'normal';
       } else if (mlAnim) {
         const s = mlAnim.silk.state;
         return s === 'firing' ? 'firing' : s === 'charging' ? 'charging' : 'normal';
@@ -6501,6 +7064,11 @@
       }
     }
 
+    let touchJumpHeld = false;
+    function setTouchJumpHeld(flag) { touchJumpHeld = !!flag; }
+    let touchRocketHeld = false;
+    function setTouchRocketHeld(flag) { touchRocketHeld = !!flag; }
+    let userToggledCrosshair = false;
     function setSoftLockOn(flag) {
       state.softLockOn = !!flag;
       return state.softLockOn;
@@ -6592,13 +7160,15 @@
       } else if (e.code === 'KeyE') {
         triggerPlayerSkillE();
       } else if (e.code === 'KeyQ') {
-        triggerPlayerSkillQ();
+        if (state.playerRole !== 'kiryu' || state.gameMode === 'showcase') {
+          triggerPlayerSkillQ();
+        }
       } else if (e.code === 'KeyF') {
         if (state.playerRole === 'ghidorah') {
           kgAnim.toggleWingsSpread();
         } else if (state.playerRole === 'godzilla') {
           gzAnim.toggleEmberPreview();
-        } else if (state.playerRole === 'leo' || state.playerRole === 'mothra') {
+        } else if (state.playerRole === 'leo' || state.playerRole === 'mothra' || state.playerRole === 'kiryu') {
           triggerPlayerSkillF();
         }
       } else if (e.code === 'Tab' && (state.gameMode === 'training' || state.gameMode === 'showcase')) {
@@ -6798,6 +7368,16 @@
         leoAnim.flight.energy = leoAnim.flight.maxEnergy;
         leoAnim.shineStrike.ultEnergy = leoAnim.shineStrike.maxUltEnergy;
       }
+      if (kiryuAnim) {
+        kiryuAnim.slash.cooldownLeft = 0;
+        kiryuAnim.oralMaser.cooldownLeft = 0;
+        kiryuAnim.railgun.cooldownLeft = 0;
+        kiryuAnim.rockets.cooldownLeft = 0;
+        kiryuAnim.jump.cooldownLeft = 0;
+        kiryuAnim.thruster.fuel = kiryuAnim.thruster.maxFuel;
+        kiryuAnim.absZero.cooldownLeft = 0;
+        kiryuAnim.absZero.ultEnergy = kiryuAnim.absZero.maxUltEnergy;
+      }
     }
 
     // ======================== Player Actions ========================
@@ -6837,6 +7417,12 @@
           if (state.cameraMode === 'follow') leoAnim.yaw = cam.yaw + Math.PI;
           audio.playEvadeWhoosh();
           audio.playMothraWingFlap();
+          return true;
+        }
+      } else if (state.playerRole === 'kiryu' && kiryuAnim) {
+        if (kiryuAnim.triggerSlash()) {
+          if (state.cameraMode === 'follow') kiryuAnim.yaw = cam.yaw + Math.PI;
+          audio.playEvadeWhoosh();
           return true;
         }
       } else if (mlAnim) {
@@ -6879,6 +7465,14 @@
         if (leoAnim.triggerCrossLaser()) {
           if (state.cameraMode === 'follow') leoAnim.yaw = cam.yaw + Math.PI;
           audio.playCrossLaser();
+          return true;
+        }
+      } else if (state.playerRole === 'kiryu' && kiryuAnim) {
+        if (kiryuAnim.triggerRailgun()) {
+          if (state.cameraMode === 'follow') kiryuAnim.yaw = cam.yaw + Math.PI;
+          if (!audio.playClip('kiryu_railgun', 0.85, 0.98 + Math.random() * 0.05, { maxDur: 1.05, fadeOut: 0.12 })) {
+            audio.playCrossLaser();
+          }
           return true;
         }
       } else if (mlAnim) {
@@ -6936,6 +7530,12 @@
           audio.playMothraWingFlap();
           return true;
         }
+      } else if (state.playerRole === 'kiryu' && kiryuAnim) {
+        if (kiryuAnim.triggerJump()) {
+          audio.playStomp(0.95, state.gameMode !== 'showcase' && env.isWaterAt(kiryuAnim.pos[0], kiryuAnim.pos[2]));
+          audio.playEvadeWhoosh();
+          return true;
+        }
       } else if (mlAnim) {
         if (mlAnim.triggerJump()) {
           audio.playMothraJump();
@@ -6980,6 +7580,17 @@
         if (leoAnim.triggerMirror()) {
           audio.playGravityField();
           spawnShockRing([leoAnim.pos[0], leoAnim.pos[1], leoAnim.pos[2]], [0.55, 1.0, 0.85], 3.4, 0.36);
+          return true;
+        }
+      } else if (state.playerRole === 'kiryu' && kiryuAnim) {
+        // Kiryu E: 99式2連裝鎂射砲 (Oral Twin Lightning Maser + Reactor Energy Charge!)
+        if (state.gameMode === 'showcase' && kiryuAnim.oralMaser.state === 'cooling') {
+          kiryuAnim.oralMaser.state = 'idle';
+          kiryuAnim.oralMaser.timer = 0;
+        }
+        if (kiryuAnim.triggerOralMaser()) {
+          if (state.cameraMode === 'follow') kiryuAnim.yaw = cam.yaw + Math.PI;
+          audio.playGravityBeams(kiryuAnim.oralMaser.chargeDur, kiryuAnim.oralMaser.fireDur);
           return true;
         }
       } else if (mlAnim) {
@@ -7046,6 +7657,13 @@
           audio.playMothraWingFlap();
           return true;
         }
+      } else if (state.playerRole === 'kiryu' && kiryuAnim) {
+        // Kiryu Q: 肩部雙聯裝火箭砲 (1.2s rapid 3L+3R sleek gunmetal rockets!)
+        if (kiryuAnim.triggerRockets()) {
+          if (state.cameraMode === 'follow') kiryuAnim.yaw = cam.yaw + Math.PI;
+          audio.playEvadeWhoosh();
+          return true;
+        }
       } else if (mlAnim) {
         // Mothra Q: 蜘蛛網彈 (Launches spinning spiderweb -> 50% Slow for 5s!)
         if (mlAnim.triggerWebShot()) {
@@ -7082,11 +7700,21 @@
         }
         const forceAllow = (state.gameMode !== 'battle');
         return triggerLarvaSummon('mothra', forceAllow);
+      } else if (state.playerRole === 'kiryu' && kiryuAnim) {
+        const forceAllow = (state.gameMode === 'showcase');
+        if (kiryuAnim.triggerAbsZero(forceAllow)) {
+          if (state.cameraMode === 'follow') kiryuAnim.yaw = cam.yaw + Math.PI;
+          audio.playAbsZeroCannon();
+          state.shake = Math.max(state.shake, 0.36);
+          triggerUltCallout('三式絕對零度砲', 'ABSOLUTE ZERO CANNON', '#70f2ff');
+          return true;
+        }
       }
       return false;
     }
 
     function setShowCrosshair(flag) {
+      userToggledCrosshair = true;
       state.showCrosshair = !!flag;
       return state.showCrosshair;
     }
@@ -7213,6 +7841,16 @@
           anim.addUltEnergy(finalDmg * 0.11);
         }
       }
+      // MFS-3 Kiryu builds Reactor Energy (0..100%; 40% per Absolute Zero shot!)
+      if (!optsDmg.isEnvTrap && finalDmg > 0) {
+        if (aSp === 'kiryu' && atkAnim && atkAnim.addUltEnergy && !optsDmg.isUlt) {
+          const mul = optsDmg.isOralMaser ? 0.165 : 0.14;
+          atkAnim.addUltEnergy(finalDmg * mul);
+        }
+        if (tSp === 'kiryu' && anim && anim.addUltEnergy) {
+          anim.addUltEnergy(finalDmg * 0.10);
+        }
+      }
       target.hitFlash = superArmor ? 0.38 : 1.0;
       target.timeSinceHit = 0;
       if (targetKey !== state.playerRole && !optsDmg.isEnvTrap) {
@@ -7220,17 +7858,30 @@
       }
       state.shake = Math.min(1.0, state.shake + clamp(finalDmg / 95, 0.10, 0.65));
 
-      // Early Ice-Shatter Protection so frozen kaiju cannot be 100-to-0 comboed!
+      // Absolute Zero Ice-Shatter Combo (+65 Bonus Shatter Damage & Immediate Unfreeze!) + Early Ice-Shatter Protection
       if (anim.freeze && anim.freeze.active && !optsDmg.isCryoBurst) {
-        anim.freeze.dmgAccum = (anim.freeze.dmgAccum || 0) + finalDmg;
-        if (anim.freeze.dmgAccum >= 140) {
+        if (anim.freeze.isAbsoluteZero && finalDmg >= 14) {
           anim.breakFreeze();
+          target.hp = Math.max(0, target.hp - 65);
           audio.playCryoBurst();
-          spawnShockRing([anim.pos[0], anim.pos[1] + 1.6, anim.pos[2]], [0.55, 0.92, 1.0], 3.6, 0.32);
-          spawnPuff([anim.pos[0], anim.pos[1] + 1.6, anim.pos[2]], 14, {
-            kind: 'spark', speed: 5.2, upSpeed: 3.5, gravity: 6.5, size0: 0.26, size1: 0.06,
-            color: [0.70, 0.95, 1.0, 1.0], life: 0.50
+          audio.playExplosion(0.65);
+          state.shake = Math.min(1.0, state.shake + 0.42);
+          spawnShockRing([anim.pos[0], anim.pos[1] + 1.8, anim.pos[2]], [0.65, 0.96, 1.0], 5.2, 0.42);
+          spawnPuff([anim.pos[0], anim.pos[1] + 1.8, anim.pos[2]], 22, {
+            kind: 'spark', speed: 7.5, upSpeed: 5.2, gravity: 9.5, size0: 0.30, size1: 0.06,
+            color: [0.78, 0.98, 1.0, 1.0], life: 0.65
           });
+        } else {
+          anim.freeze.dmgAccum = (anim.freeze.dmgAccum || 0) + finalDmg;
+          if (anim.freeze.dmgAccum >= 140) {
+            anim.breakFreeze();
+            audio.playCryoBurst();
+            spawnShockRing([anim.pos[0], anim.pos[1] + 1.6, anim.pos[2]], [0.55, 0.92, 1.0], 3.6, 0.32);
+            spawnPuff([anim.pos[0], anim.pos[1] + 1.6, anim.pos[2]], 14, {
+              kind: 'spark', speed: 5.2, upSpeed: 3.5, gravity: 6.5, size0: 0.26, size1: 0.06,
+              color: [0.70, 0.95, 1.0, 1.0], life: 0.50
+            });
+          }
         }
       }
 
@@ -7795,8 +8446,9 @@
       const desiredYaw = Math.atan2(dx, dz);
       const yawErr = Math.atan2(Math.sin(desiredYaw - me.yaw), Math.cos(desiredYaw - me.yaw));
 
-      // Reactive Defensive AI Reflexes (including dodging / guarding Mothra Leo's Shine Strike Buster telegraph!)
-      const leoUltWarning = !!(foe.shineStrike && foe.shineStrike.active && foe.shineStrike.timer < foe.shineStrike.telegraphDur);
+      // Reactive Defensive AI Reflexes (including dodging / guarding Mothra Leo's Shine Strike Buster & Kiryu's Absolute Zero telegraph!)
+      const leoUltWarning = !!(foe.shineStrike && foe.shineStrike.active && foe.shineStrike.timer < foe.shineStrike.telegraphDur)
+                         || !!(foe.absZero && foe.absZero.active && foe.absZero.timer < foe.absZero.chargeDur);
       if (aiSp === 'godzilla') {
         const incomingDanger = leoUltWarning
                             || (foe.gravWave && foe.gravWave.active && foe.gravWave.phase === 'charging' && dist < 8.5)
@@ -7828,7 +8480,9 @@
         const incomingBeam = (foe.breath && (foe.breath.state === 'charging' || foe.breath.state === 'firing'))
                           || (foe.beam && (foe.beam.state === 'charging' || foe.beam.state === 'firing'))
                           || (foe.silk && foe.silk.state === 'firing')
-                          || (foe.crossLaser && foe.crossLaser.state === 'firing');
+                          || (foe.crossLaser && foe.crossLaser.state === 'firing')
+                          || (foe.oralMaser && (foe.oralMaser.state === 'charging' || foe.oralMaser.state === 'firing'))
+                          || (foe.absZero && foe.absZero.active);
         if (incomingBeam && me.mirror.cooldownLeft <= 0 && Math.random() < dt * 4.0) {
           if (me.triggerMirror()) audio.playGravityField();
         }
@@ -7879,6 +8533,28 @@
               if (me.triggerRam()) audio.playMothraRam();
             } else if (dist > 6.5 && me.jump.cooldownLeft <= 0 && Math.random() < 0.35) {
               if (me.triggerJump()) audio.playMothraJump();
+            }
+          }
+        } else if (aiSp === 'kiryu') {
+          const foeAir = (foe.pos[1] - (foe.groundY || 0)) > 1.8;
+          if (me.absZero.ultEnergy >= me.absZero.cost && me.absZero.cooldownLeft <= 0 && dist >= 4.5 && dist <= 20.5 && Math.abs(yawErr) < 0.45 && Math.random() < 0.58) {
+            if (me.triggerAbsZero(false)) {
+              audio.playAbsZeroCannon();
+              triggerUltCallout('三式絕對零度砲', 'ABSOLUTE ZERO CANNON', '#70f2ff');
+            }
+          } else if (Math.abs(yawErr) < 0.52) {
+            if (dist < 4.8 && !foeAir && me.slash.cooldownLeft <= 0 && Math.random() < 0.62) {
+              if (me.triggerSlash()) audio.playEvadeWhoosh();
+            } else if ((foeAir || (dist >= 7.0 && dist <= 22.0)) && me.railgun.cooldownLeft <= 0 && Math.random() < (foeAir ? 0.68 : 0.56)) {
+              if (me.triggerRailgun()) {
+                if (!audio.playClip('kiryu_railgun', 0.72, 0.98 + Math.random() * 0.05, { maxDur: 1.05, fadeOut: 0.12 })) audio.playCrossLaser();
+              }
+            } else if (dist >= 7.5 && dist <= 22.5 && me.rockets.cooldownLeft <= 0 && Math.random() < 0.45) {
+              if (me.triggerRockets()) audio.playEvadeWhoosh();
+            } else if (dist >= 5.0 && dist <= 24.5 && me.oralMaser.cooldownLeft <= 0 && Math.random() < 0.48) {
+              if (me.triggerOralMaser()) audio.playGravityBeams(me.oralMaser.chargeDur, me.oralMaser.fireDur);
+            } else if (dist > 8.5 && me.jump.cooldownLeft <= 0 && Math.random() < 0.34) {
+              if (me.triggerJump()) { audio.playStomp(0.95, false); audio.playEvadeWhoosh(); }
             }
           }
         } else if (aiSp === 'godzilla' && dist < 5.2 && Math.abs(foe.pos[1] - me.pos[1]) < 2.8 && me.tailWhip.cooldownLeft <= 0 && Math.random() < 0.42) {
@@ -7983,6 +8659,7 @@
         const isKg = (state.playerRole === 'ghidorah');
         const isMl = (state.playerRole === 'mothra' && !!mlAnim);
         const isLeo = (state.playerRole === 'leo' && !!leoAnim);
+        const isKiryu = (state.playerRole === 'kiryu' && !!kiryuAnim);
         const activeAnim = state.fighters[state.playerRole].anim;
 
         // Smooth camera preset transitions & optional 360° turntable auto-rotation
@@ -8016,7 +8693,9 @@
             ? (kgAnim.bite.active || kgAnim.flight.airborne)
             : isLeo
               ? (leoAnim.excelDash.active || leoAnim.shineStrike.active)
-              : (mlAnim && (mlAnim.ram.active || mlAnim.jump.airborne || mlAnim.jump.state === 'coil'));
+              : isKiryu
+                ? (kiryuAnim.slash.active || kiryuAnim.jump.airborne || kiryuAnim.jump.state === 'coil')
+                : (mlAnim && (mlAnim.ram.active || mlAnim.jump.airborne || mlAnim.jump.state === 'coil'));
         if (!isMovingBurst) {
           activeAnim.pos[0] = lerp(activeAnim.pos[0], SHOWCASE_ORIGIN[0], 1 - Math.exp(-3.8 * dt));
           activeAnim.pos[2] = lerp(activeAnim.pos[2], SHOWCASE_ORIGIN[2], 1 - Math.exp(-3.8 * dt));
@@ -8216,6 +8895,80 @@
             activeLeoMirages[i].age += effDt;
             if (activeLeoMirages[i].age >= activeLeoMirages[i].life) activeLeoMirages.splice(i, 1);
           }
+        } else if (isKiryu) {
+          const kEv = kiryuAnim.lastCombatEvents;
+          if (kEv) {
+            for (const st of kEv.stomps || []) {
+              const stInt = st.intensity || (st.heavy ? 1.0 : 0.85);
+              audio.playMechStomp(stInt, false);
+              if (state.showcase.envMode !== 'studio') handleSurfaceImpact(st.pos, stInt * 0.85);
+              state.shake = Math.max(state.shake, st.heavy ? 0.28 : 0.085);
+              if (st.heavy) spawnShockRing(st.pos, [0.55, 0.92, 1.0], 3.8, 0.36);
+            }
+            for (const sr of kEv.slashRibbons || []) {
+              activeKiryuRibbons.push({ pos: sr.pos.slice(), yaw: sr.yaw, tilt: sr.tilt, dirSign: sr.dirSign, radius: sr.radius, isFinisher: !!sr.isFinisher, age: 0, life: 0.34 });
+              audio.playLaserSlash(!!sr.isFinisher);
+              state.shake = Math.max(state.shake, sr.isFinisher ? 0.22 : 0.14);
+            }
+            for (const rs of kEv.railShots || []) {
+              activeKiryuRails.push({ owner: 'kiryu', p0: rs.pos.slice(), p1: v3.add(rs.pos, v3.scale(rs.dir, 18.0)), age: 0, life: 0.14 });
+            }
+            for (const rk of kEv.rocketShots || []) {
+              const spread = [(Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 1.4];
+              const fwdX = Math.sin(kiryuAnim.yaw), fwdZ = Math.cos(kiryuAnim.yaw);
+              const showTarget = [kiryuAnim.pos[0] + fwdX * 13.5 + spread[0], 1.8 + spread[1], kiryuAnim.pos[2] + fwdZ * 13.5 + spread[2]];
+              activeKiryuRockets.push({ owner: 'kiryu', pos: rk.pos.slice(), dir: rk.dir.slice(), speed: 22.0, dmg: rk.dmg, age: 0, life: 1.65, smokeAcc: 0, spread, showTarget });
+              audio.playExplosion(0.32);
+              spawnPuff(rk.pos, 4, { speed: 1.4, upSpeed: 1.8, spread: 0.35, gravity: -0.5, size0: 0.28, size1: 1.45, color: [0.92, 0.95, 0.98, 0.65], life: 0.72 });
+            }
+          }
+          if (kiryuAnim.oralMaser.beamPower > 0.05) {
+            kiryuOralHit = v3.add(kiryuAnim.oralMaser.muzzleWorldPos, v3.scale(kiryuAnim.oralMaser.beamDirWorld, 18.0));
+          }
+          if (kiryuAnim.absZero.chargePower > 0.05) {
+            state.shake = Math.max(state.shake, 0.06 + 0.12 * kiryuAnim.absZero.chargePower);
+          }
+          if (kiryuAnim.absZero.firingPower > 0.05) {
+            kiryuAbsZeroHit = v3.add(kiryuAnim.absZero.muzzleWorldPos, v3.scale(kiryuAnim.absZero.beamDirWorld, 15.0));
+            state.shake = Math.max(state.shake, 0.26 * kiryuAnim.absZero.firingPower);
+            if (Math.random() < effDt * 22.0) {
+              spawnPuff(kiryuAbsZeroHit, 2, { speed: 2.8, upSpeed: 2.2, spread: 0.9, gravity: -0.6, size0: 0.45, size1: 2.2, color: [0.76, 0.97, 1.0, 0.68], life: 0.58 });
+            }
+          }
+          if (kiryuAnim.thruster && kiryuAnim.thruster.active && Math.random() < effDt * 28.0) {
+            for (const np of [kiryuAnim.thruster.nozzleL, kiryuAnim.thruster.nozzleR]) {
+              spawnPuff(np, 1, { speed: 1.8, upSpeed: -1.4, spread: 0.22, gravity: -0.4, size0: 0.18, size1: 0.88, color: [0.80, 0.94, 1.0, 0.52], life: 0.42 });
+            }
+          }
+          for (let i = activeKiryuRails.length - 1; i >= 0; i--) { activeKiryuRails[i].age += effDt; if (activeKiryuRails[i].age >= activeKiryuRails[i].life) activeKiryuRails.splice(i, 1); }
+          for (let i = activeKiryuRibbons.length - 1; i >= 0; i--) { activeKiryuRibbons[i].age += effDt; if (activeKiryuRibbons[i].age >= activeKiryuRibbons[i].life) activeKiryuRibbons.splice(i, 1); }
+          for (let i = activeKiryuRockets.length - 1; i >= 0; i--) {
+            const rk = activeKiryuRockets[i];
+            rk.age += effDt;
+            // 2-Phase Homing in Showcase: Launch cleanly upward along barrel (0..0.22s) -> Curve & dive onto forward target zone!
+            if (rk.age >= 0.22 && rk.showTarget) {
+              rk.speed = Math.min(34.0, rk.speed + 28.0 * effDt);
+              const toT = v3.norm(v3.sub(rk.showTarget, rk.pos));
+              const turnK = Math.min(1.0, effDt * (5.0 + (rk.age - 0.22) * 8.5));
+              rk.dir = v3.norm(v3.lerp(rk.dir, toT, turnK));
+            }
+            rk.pos[0] += rk.dir[0] * rk.speed * effDt; rk.pos[1] += rk.dir[1] * rk.speed * effDt; rk.pos[2] += rk.dir[2] * rk.speed * effDt;
+            rk.smokeAcc += effDt;
+            if (rk.smokeAcc > 0.025) {
+              rk.smokeAcc = 0;
+              spawnPuff(rk.pos, 1, { speed: 0.4, upSpeed: 0.6, spread: 0.15, gravity: -0.2, size0: 0.14, size1: 0.68, color: [0.90, 0.93, 0.96, 0.50], life: 0.52 });
+            }
+            const hitDemo = rk.showTarget && v3.dist(rk.pos, rk.showTarget) < 1.1;
+            if (hitDemo || rk.age >= rk.life) {
+              if (hitDemo) {
+                audio.playExplosion(0.36);
+                spawnShockRing(rk.pos, [1.0, 0.72, 0.28], 2.4, 0.26);
+                spawnImpactFlare(rk.pos, [1.0, 0.85, 0.45], 0.8, 2.0, 0.18);
+                spawnPuff(rk.pos, 6, { kind: 'fireball', speed: 3.5, upSpeed: 3.2, spread: 0.4, gravity: -1.2, size0: 0.35, size1: 1.45, color: [1.1, 0.62, 0.18, 0.82], life: 0.45 });
+              }
+              activeKiryuRockets.splice(i, 1);
+            }
+          }
         }
         // Advance demo Spiderweb projectiles in Showcase Mode
         for (let w = activeWebs.length - 1; w >= 0; w--) {
@@ -8382,20 +9135,71 @@
       }
 
       const introLocked = !!state.battleIntro.active || !!(state.mapLoading && state.mapLoading.active);
-      const pInput = introLocked ? { worldMoveX: 0, worldMoveZ: 0, forward: 0, turn: 0 } : {
+      const pInput = introLocked ? { worldMoveX: 0, worldMoveZ: 0, forward: 0, turn: 0, hoverHeld: false } : {
         worldMoveX: wmx,
         worldMoveZ: wmz,
         forward: moveFwd,
         turn: 0,
+        hoverHeld: !!(keys['Space'] || touchJumpHeld),
         aimYaw: state.cameraMode === 'follow' ? playerAimYaw : undefined,
-        aimPitch: state.cameraMode === 'follow' ? playerAimPitch : 0
+        aimPitch: state.cameraMode === 'follow' ? playerAimPitch : 0,
+        aimWorldPt: (state.cameraMode === 'follow' && state.aim.worldPt) ? state.aim.worldPt : undefined
       };
+
+      // Kiryu Q Pre-Lock-On Mode: Hold Q while keeping enemy inside crosshair for 1.0s -> auto-fires 6 homing rockets!
+      if (state.aim && state.aim.rocketLock) {
+        const rl = state.aim.rocketLock;
+        const qHeld = !!(keys['KeyQ'] || touchRocketHeld);
+        if (!introLocked && state.playerRole === 'kiryu' && kiryuAnim && !state.winner && !state.paused && !isPlayerCocooned() &&
+            qHeld && kiryuAnim.rockets.cooldownLeft <= 0 && !kiryuAnim.rockets.active && !kiryuAnim.down.active && !kiryuAnim.freeze.active && !kiryuAnim.absZero.active) {
+          rl.active = true;
+          const foeCtr = getTargetCenter(state.opponentRole);
+          const aimRay = v3.norm(v3.sub(state.aim.worldPt || foeCtr, cam.pos || [0, 2, -5]));
+          const toFoe = v3.norm(v3.sub(foeCtr, cam.pos || [0, 2, -5]));
+          const inCone = !!state.aim.lockedOnEnemy || v3.dot(aimRay, toFoe) > 0.94;
+          rl.targetInCone = inCone;
+          if (inCone) {
+            rl.progress = Math.min(1.0, rl.progress + dt * 2.0);
+            rl.beepTimer = (rl.beepTimer || 0) - dt;
+            if (rl.beepTimer <= 0) {
+              rl.beepTimer = 0.14;
+              if (audio.ensure()) {
+                const ctx = audio.ctx, now = ctx.currentTime;
+                const osc = ctx.createOscillator(), g = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(rl.progress >= 0.98 ? 1760 : 920 + rl.progress * 420, now);
+                g.gain.setValueAtTime(0.08, now);
+                g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+                osc.connect(g); g.connect(audio.sfxOut || ctx.destination);
+                osc.start(now); osc.stop(now + 0.07);
+              }
+            }
+            if (rl.progress >= 1.0) {
+              if (kiryuAnim.triggerRockets()) {
+                if (state.cameraMode === 'follow') kiryuAnim.yaw = cam.yaw + Math.PI;
+                audio.playEvadeWhoosh();
+              }
+              rl.active = false;
+              rl.progress = 0;
+              rl.targetInCone = false;
+            }
+          } else {
+            rl.progress = Math.max(0, rl.progress - dt * 0.65);
+          }
+        } else {
+          rl.active = false;
+          rl.progress = 0;
+          rl.targetInCone = false;
+          rl.beepTimer = 0;
+        }
+      }
 
       const activeRoles = getActiveRoles();
       const gzActive = isRoleActive('godzilla');
       const kgActive = isRoleActive('ghidorah');
       const mlActive = isRoleActive('mothra') && !!mlAnim;
       const leoActive = isRoleActive('leo') && !!leoAnim;
+      const kiryuActive = isRoleActive('kiryu') && !!kiryuAnim;
       const mirrorActive = isRoleActive('mirror') && !!state.fighters.mirror.anim;
 
       // Advance Cocoon Trap (3-5s immobilized + struggling!) & Spiderweb Slow (50% slow for 5s!) for active fighters
@@ -8514,6 +9318,7 @@
       const kgInput = kgActive ? buildFighterInput('ghidorah') : { groundY: 0, waterDepth: 0 };
       const mlInput = mlActive ? buildFighterInput('mothra')   : { groundY: 0, waterDepth: 0 };
       const leoInput = leoActive ? buildFighterInput('leo')    : { groundY: 0, waterDepth: 0 };
+      const kiryuInput = kiryuActive ? buildFighterInput('kiryu') : { groundY: 0, waterDepth: 0 };
       const mirrorInput = mirrorActive ? buildFighterInput('mirror') : { groundY: 0, waterDepth: 0 };
 
       const gzPx0 = gzAnim.pos[0], gzPz0 = gzAnim.pos[2];
@@ -8522,6 +9327,7 @@
       if (kgActive) kgAnim.update(dt, kgInput, env.buildings);
       if (mlActive) mlAnim.update(dt, mlInput, env.buildings);
       if (leoActive) leoAnim.update(dt, leoInput, env.buildings);
+      if (kiryuActive) kiryuAnim.update(dt, kiryuInput, env.buildings);
       if (mirrorActive) state.fighters.mirror.anim.update(dt, mirrorInput, env.buildings);
       const invDt = 1.0 / Math.max(0.004, dt);
       gzVelXZ[0] = gzActive ? lerp(gzVelXZ[0], (gzAnim.pos[0] - gzPx0) * invDt, 0.35) : 0;
@@ -9960,6 +10766,352 @@
         }
       }
 
+      // Process MFS-3 Kiryu (Player / AI / Mirror) Combat Events, Oral Lightning Maser, Wrist Railguns, 3D Rockets & Absolute Zero Cannon!
+      const processKiryuCombat = (ownerKey, kAnim, isMir) => {
+        if (!kAnim) return;
+        const foeKey = getFoeKey(ownerKey);
+        const foeF = state.fighters[foeKey];
+        const foeAnim = foeF ? foeF.anim : null;
+        const foeCtr = getTargetCenter(foeKey);
+        const ev = kAnim.lastCombatEvents;
+        if (ev) {
+          for (const st of ev.stomps || []) {
+            const stInt = st.intensity || (st.heavy ? 1.05 : 0.88);
+            const inBay = env.isWaterAt(st.pos[0], st.pos[2]);
+            audio.playMechStomp(stInt, inBay);
+            handleSurfaceImpact(st.pos, stInt * 0.85);
+            state.shake = Math.max(state.shake, st.heavy ? 0.30 : 0.095);
+          }
+          for (const js of ev.jumpSlams || []) {
+            spawnShockRing(js.pos, [0.55, 0.92, 1.0], 4.2, 0.38);
+            state.shake = Math.max(state.shake, 0.36);
+            if (foeAnim && Math.hypot(foeAnim.pos[0] - js.pos[0], foeAnim.pos[2] - js.pos[2]) < js.radius + getTargetRadius(foeKey)) {
+              const kd = v3.norm([foeAnim.pos[0] - js.pos[0] + 0.01, 0.25, foeAnim.pos[2] - js.pos[2]]);
+              applyDamage(foeKey, js.dmg, js.stagger, foeCtr, kd, [0.55, 0.92, 1.0]);
+            }
+          }
+          for (const sr of ev.slashRibbons || []) {
+            activeKiryuRibbons.push({ pos: sr.pos.slice(), yaw: sr.yaw, tilt: sr.tilt, dirSign: sr.dirSign, radius: sr.radius, isFinisher: !!sr.isFinisher, age: 0, life: 0.34 });
+            audio.playLaserSlash(!!sr.isFinisher);
+            state.shake = Math.max(state.shake, sr.isFinisher ? 0.22 : 0.13);
+          }
+          for (const sh of ev.slashHits || []) {
+            if (foeAnim && Math.hypot(foeCtr[0] - sh.pos[0], foeCtr[2] - sh.pos[2]) < sh.radius + getTargetRadius(foeKey) * 0.75 && Math.abs(foeCtr[1] - sh.pos[1]) < 3.2) {
+              const kd = v3.norm([foeCtr[0] - kAnim.pos[0] + 0.01, 0.15, foeCtr[2] - kAnim.pos[2]]);
+              audio.playExplosion(sh.shock > 0 ? 0.62 : 0.42);
+              state.shake = Math.max(state.shake, sh.shock > 0 ? 0.34 : 0.20);
+              spawnImpactFlare(foeCtr, [0.55, 0.98, 1.0], 0.9, sh.shock > 0 ? 2.8 : 1.9, 0.18);
+              spawnPuff(foeCtr, sh.shock > 0 ? 12 : 7, { kind: 'spark', speed: 5.5, upSpeed: 3.0, gravity: 5.5, size0: 0.24, size1: 0.06, color: [0.52, 0.96, 1.0, 0.95], life: 0.38 });
+              applyDamage(foeKey, sh.dmg, sh.stagger, foeCtr, kd, [0.45, 0.96, 1.0]);
+              if (sh.shock > 0 && foeF && foeF.shock && !isRoleInvulnerable(foeKey) && !isRoleGuarding(foeKey)) {
+                foeF.shock.active = true; foeF.shock.timer = sh.shock; foeF.shock.duration = sh.shock;
+              }
+            }
+          }
+          // RMB: Type-0 Wrist Collinear Focused Railguns (Exact Godzilla-grade raySurfaceHit + rayBoxHitWithNormal + traps + sparks!)
+          for (const rs of ev.railShots || []) {
+            let rd = rs.dir;
+            const fwdX = Math.sin(kAnim.yaw), fwdZ = Math.cos(kAnim.yaw);
+            if (ownerKey === state.playerRole && state.cameraMode === 'follow' && state.aim.worldPt) {
+              const toAim = v3.norm(v3.sub(state.aim.worldPt, rs.pos));
+              if (toAim[0] * fwdX + toAim[2] * fwdZ > 0.08) rd = toAim;
+            } else if (ownerKey !== state.playerRole && foeAnim) {
+              const toFoe = v3.norm(v3.sub(foeCtr, rs.pos));
+              if (v3.dot(rd, toFoe) > 0.45) rd = v3.norm(v3.lerp(rd, toFoe, 0.85));
+            }
+            let bestT = 28.0;
+            let hitKind = null, hitNrm = [0, 1, 0], hitBld = null, hitTr = null;
+            const surfR = raySurfaceHit(rs.pos, rd, bestT);
+            if (surfR) { bestT = surfR.t; hitKind = surfR.kind; hitNrm = surfR.normal; }
+            for (const b of env.buildings || []) {
+              if (b.destroyed) continue;
+              const bY = b.baseY || 0.0;
+              const tb = rayBoxHitWithNormal(rs.pos, rd, [b.x - b.halfX, bY, b.z - b.halfZ], [b.x + b.halfX, bY + b.h, b.z + b.halfZ], bestT);
+              if (tb !== null && tb.t < bestT) { bestT = tb.t; hitBld = b; hitTr = null; hitKind = 'building'; hitNrm = tb.normal; }
+            }
+            if (env.traps) {
+              for (const tr of env.traps) {
+                if (tr.triggered) continue;
+                const tt = rayBoxHit(rs.pos, rd, [tr.x - tr.radius, 0, tr.z - tr.radius], [tr.x + tr.radius, tr.h, tr.z + tr.radius], bestT);
+                if (tt !== null && tt < bestT) { bestT = tt; hitTr = tr; hitBld = null; hitKind = null; }
+              }
+            }
+            const tFoe = foeAnim ? raySphereHit(rs.pos, rd, foeCtr, getTargetRadius(foeKey) + 0.40, bestT) : null;
+            const alK = state.allyImago;
+            const tAllyK = (alK.active && alK.ownerRole !== ownerKey && alK.anim)
+              ? raySphereHit(rs.pos, rd, [alK.anim.pos[0], alK.anim.pos[1] + 0.2, alK.anim.pos[2]], 2.05, tFoe !== null ? tFoe : bestT)
+              : null;
+            if (tAllyK !== null) {
+              bestT = tAllyK; hitBld = null; hitTr = null; hitKind = null;
+              const hp = v3.add(rs.pos, v3.scale(rd, bestT));
+              spawnImpactFlare(hp, [1.0, 0.62, 0.86], 0.55, 1.35, 0.14);
+              damageAllyImago(rs.dmg, hp, [1.0, 0.58, 0.78], true);
+            } else if (tFoe !== null) {
+              bestT = tFoe; hitBld = null; hitTr = null; hitKind = null;
+              const hp = v3.add(rs.pos, v3.scale(rd, bestT));
+              spawnImpactFlare(hp, [1.0, 0.62, 0.86], 0.55, 1.35, 0.14);
+              spawnPuff(hp, 5, { kind: 'streak', speed: 8.5, upSpeed: 4.0, gravity: 14.0, bounce: 0.4, size0: 0.20, size1: 0.05, color: [1.35, 0.52, 0.88, 1.0], life: 0.32 });
+              applyDamage(foeKey, rs.dmg, 6, hp, [rd[0], 0, rd[2]], [1.0, 0.58, 0.78], { isBeam: true, beamOrigin: rs.pos });
+            } else if (hitTr) {
+              detonateTrap(hitTr);
+            } else if (hitBld) {
+              damageBuilding(hitBld, 16, true, false);
+            }
+            const endPt = v3.add(rs.pos, v3.scale(rd, bestT));
+            // Crisp ground / building / water sparks & debris whenever railgun impacts!
+            if (hitKind || hitBld) {
+              spawnImpactFlare(endPt, [1.0, 0.66, 0.86], 0.50, 1.25, 0.15);
+              spawnPuff(endPt, 6, {
+                kind: 'streak', speed: 8.2, upSpeed: 4.5, dir: hitNrm, dirSpeed: 6.2,
+                gravity: 16.0, bounce: 0.42, size0: 0.20, size1: 0.05,
+                color: [1.45, 0.58, 0.90, 1.0], life: 0.36
+              });
+              spawnPuff(endPt, 3, {
+                speed: 2.2, upSpeed: 1.8, spread: 0.25, gravity: 2.2,
+                size0: 0.22, size1: 0.85, color: hitKind === 'water' ? [0.85, 0.94, 1.0, 0.60] : [0.48, 0.45, 0.42, 0.52], life: 0.48
+              });
+              recordBeamSurfaceImpact(endPt, hitKind || 'building', hitNrm, hitBld, 0.08, 0.95, 'magenta');
+            }
+            activeKiryuRails.push({ owner: ownerKey, p0: rs.pos.slice(), p1: endPt, age: 0, life: 0.14 });
+          }
+          // Q: Shoulder Lifted Collinear 2-Phase Homing 3D Rockets (launches upward along barrel -> auto-tracks enemy!)
+          for (const rk of ev.rocketShots || []) {
+            const spread = [(Math.random() - 0.5) * 1.1, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 1.1];
+            activeKiryuRockets.push({ owner: ownerKey, pos: rk.pos.slice(), dir: rk.dir.slice(), speed: 21.5, dmg: rk.dmg, age: 0, life: 2.25, smokeAcc: 0, spread });
+            audio.playExplosion(0.32);
+            spawnPuff(rk.pos, 4, { speed: 1.4, upSpeed: 1.8, spread: 0.35, gravity: -0.5, size0: 0.26, size1: 1.35, color: [0.92, 0.95, 0.98, 0.65], life: 0.70 });
+          }
+        }
+
+        // E: 99-Type Oral Twin Lightning Maser (Exact Godzilla-grade raycast + surface sparks + climactic finale explosion!)
+        if (kAnim.oralMaser.beamPower > 0.05) {
+          const ro = kAnim.oralMaser.muzzleWorldPos;
+          const origRd = kAnim.oralMaser.beamDirWorld;
+          let rd = origRd;
+          const fwdX = Math.sin(kAnim.yaw), fwdZ = Math.cos(kAnim.yaw);
+          if (ownerKey === state.playerRole && state.cameraMode === 'follow' && state.aim.worldPt) {
+            const aimVec = v3.sub(state.aim.worldPt, ro);
+            const aimDist = v3.len(aimVec);
+            const toAim = aimDist > 0.25 ? v3.scale(aimVec, 1 / aimDist) : origRd;
+            if (toAim[0] * fwdX + toAim[2] * fwdZ > 0.12) rd = v3.norm(v3.lerp(origRd, toAim, 0.96));
+          } else if (ownerKey !== state.playerRole && foeAnim) {
+            const toFoe = v3.norm(v3.sub(foeCtr, ro));
+            if (v3.dot(rd, toFoe) > 0.45) rd = v3.norm(v3.lerp(rd, toFoe, 0.85));
+          }
+          if ((rd[0] * fwdX + rd[2] * fwdZ) < 0.12) rd = origRd;
+
+          let bestT = 28.0;
+          let hitKind = null, hitNrm = [0, 1, 0], hitBld = null, hitTr = null;
+          const surfM = raySurfaceHit(ro, rd, bestT);
+          if (surfM) { bestT = surfM.t; hitKind = surfM.kind; hitNrm = surfM.normal; }
+          for (const b of env.buildings || []) {
+            if (b.destroyed) continue;
+            const bY = b.baseY || 0.0;
+            const tb = rayBoxHitWithNormal(ro, rd, [b.x - b.halfX, bY, b.z - b.halfZ], [b.x + b.halfX, bY + b.h, b.z + b.halfZ], bestT);
+            if (tb !== null && tb.t < bestT) { bestT = tb.t; hitBld = b; hitTr = null; hitKind = 'building'; hitNrm = tb.normal; }
+          }
+          if (env.traps) {
+            for (const tr of env.traps) {
+              if (tr.triggered) continue;
+              const tt = rayBoxHit(ro, rd, [tr.x - tr.radius, 0, tr.z - tr.radius], [tr.x + tr.radius, tr.h, tr.z + tr.radius], bestT);
+              if (tt !== null && tt < bestT) { bestT = tt; hitTr = tr; hitBld = null; hitKind = null; }
+            }
+          }
+          const tFoe = foeAnim ? raySphereHit(ro, rd, foeCtr, getTargetRadius(foeKey) + 0.35, bestT) : null;
+          const alK = state.allyImago;
+          const tAllyK = (alK.active && alK.ownerRole !== ownerKey && alK.anim)
+            ? raySphereHit(ro, rd, [alK.anim.pos[0], alK.anim.pos[1] + 0.2, alK.anim.pos[2]], 2.05, tFoe !== null ? tFoe : bestT)
+            : null;
+          if (tAllyK !== null) {
+            bestT = tAllyK; hitBld = null; hitTr = null; hitKind = null;
+            const hp = v3.add(ro, v3.scale(rd, bestT));
+            damageAllyImago(54 * dt * kAnim.oralMaser.beamPower, hp, [1.0, 0.55, 0.85], true);
+          } else if (tFoe !== null) {
+            bestT = tFoe; hitBld = null; hitTr = null; hitKind = null;
+            const hp = v3.add(ro, v3.scale(rd, bestT));
+            applyDamage(foeKey, 54 * dt * kAnim.oralMaser.beamPower, 22 * dt, Math.random() < 0.30 ? hp : null, [rd[0], 0, rd[2]], [1.0, 0.55, 0.85], { isBeam: true, isOralMaser: true, beamOrigin: ro });
+          } else if (hitTr) {
+            detonateTrap(hitTr);
+          } else if (hitBld) {
+            damageBuilding(hitBld, 68 * dt * kAnim.oralMaser.beamPower, false, false);
+          }
+          const hitPt = v3.add(ro, v3.scale(rd, bestT));
+          if (isMir) mirrorKiryuOralHit = hitPt; else kiryuOralHit = hitPt;
+          kAnim.oralMaser._wasFiring = true;
+          kAnim.oralMaser._lastHit = hitPt.slice();
+          if (hitKind) {
+            recordBeamSurfaceImpact(hitPt, hitKind, hitNrm, hitBld, dt, kAnim.oralMaser.beamPower, 'magenta');
+          }
+          // Continuous bouncing plasma sparks & periodic blast pulses (just like Godzilla Atomic Breath!)
+          kAnim.oralMaser._pulseT = (kAnim.oralMaser._pulseT || 0) - dt;
+          if (kAnim.oralMaser._pulseT <= 0 && (tFoe !== null || hitBld || hitKind)) {
+            kAnim.oralMaser._pulseT = 0.44;
+            spawnShockRing(hitPt, [1.0, 0.48, 0.84], 3.0, 0.28);
+            spawnImpactFlare(hitPt, [1.0, 0.62, 0.92], 1.2, 2.8, 0.20);
+            spawnPuff(hitPt, 6, {
+              kind: 'fireball', speed: 3.8, upSpeed: 3.2, spread: 0.6, gravity: -1.6,
+              size0: 0.65, size1: 2.1, color: [1.1, 0.34, 0.72, 0.82], life: 0.50
+            });
+          }
+          if ((tFoe !== null || hitBld || hitKind) && Math.random() < 0.85) {
+            spawnPuff(hitPt, 2, {
+              kind: 'streak', speed: 9.2, upSpeed: 5.0, dir: hitNrm, dirSpeed: 6.4,
+              gravity: 16.0, bounce: 0.44, size0: 0.24, size1: 0.06,
+              color: [1.45, 0.48, 0.92, 1.0], life: 0.42
+            });
+          }
+        } else if (kAnim.oralMaser._wasFiring) {
+          // Climactic End-of-Oral-Maser Explosion right at the final hit point (matching Godzilla's Atomic Breath!)
+          kAnim.oralMaser._wasFiring = false;
+          kAnim.oralMaser._pulseT = 0;
+          const bp = kAnim.oralMaser._lastHit || (isMir ? mirrorKiryuOralHit : kiryuOralHit);
+          audio.playExplosion(0.78);
+          state.shake = Math.min(1.0, state.shake + 0.46);
+          spawnShockRing(bp, [1.0, 0.46, 0.84], 5.2, 0.40);
+          spawnShockRing([bp[0], bp[1] + 0.3, bp[2]], [1.0, 0.84, 0.52], 3.9, 0.34);
+          spawnImpactFlare(bp, [1.0, 0.62, 0.94], 1.8, 4.6, 0.30);
+          spawnPuff(bp, 14, {
+            kind: 'fireball', speed: 5.8, upSpeed: 5.6, spread: 1.0, gravity: -1.9,
+            size0: 0.95, size1: 3.2, color: [1.15, 0.36, 0.72, 0.90], life: 0.78
+          });
+          spawnPuff(bp, 10, {
+            kind: 'puff', speed: 4.0, upSpeed: 4.6, spread: 1.2, gravity: -0.9,
+            size0: 1.0, size1: 3.6, color: [0.16, 0.15, 0.16, 0.55], life: 1.30
+          });
+          spawnPuff(bp, 18, {
+            kind: 'streak', speed: 11.5, upSpeed: 7.8, spread: 0.9, gravity: 15.0, bounce: 0.42,
+            size0: 0.25, size1: 0.07, color: [1.5, 0.52, 0.96, 1.0], life: 0.56
+          });
+          if (foeAnim && Math.hypot(foeCtr[0] - bp[0], foeCtr[2] - bp[2]) < 4.8 && state.gameMode !== 'showcase') {
+            const kd = v3.norm([foeCtr[0] - bp[0] + 0.01, 0.22, foeCtr[2] - bp[2]]);
+            applyDamage(foeKey, 24, 18, foeCtr, kd, [1.0, 0.52, 0.86], { isBeam: true });
+          }
+        }
+
+        if (kAnim.thruster && kAnim.thruster.active && Math.random() < dt * 28.0) {
+          for (const np of [kAnim.thruster.nozzleL, kAnim.thruster.nozzleR]) {
+            spawnPuff(np, 1, { speed: 1.8, upSpeed: -1.4, spread: 0.22, gravity: -0.4, size0: 0.18, size1: 0.88, color: [0.80, 0.94, 1.0, 0.52], life: 0.42 });
+          }
+        }
+        // F: Type-3 Absolute Zero Cannon (22m range, exact surface/building/trap raycast + 75 direct dmg + 2.2s Freeze!)
+        if (kAnim.absZero.chargePower > 0.05) {
+          state.shake = Math.max(state.shake, 0.06 + 0.14 * kAnim.absZero.chargePower);
+        }
+        if (kAnim.absZero.firingPower > 0.08) {
+          const ro = kAnim.absZero.muzzleWorldPos;
+          let rd = kAnim.absZero.beamDirWorld;
+          if (ownerKey !== state.playerRole && foeAnim) {
+            const toFoe = v3.norm(v3.sub(foeCtr, ro));
+            if (v3.dot(rd, toFoe) > 0.40) rd = v3.norm(v3.lerp(rd, toFoe, 0.88));
+          }
+          state.shake = Math.max(state.shake, 0.28 * kAnim.absZero.firingPower);
+          let bestT = 22.0;
+          const surfAZ = raySurfaceHit(ro, rd, bestT);
+          if (surfAZ) bestT = surfAZ.t;
+          for (const b of env.buildings || []) {
+            if (b.destroyed) continue;
+            const bY = b.baseY || 0.0;
+            const tb = rayBoxHitWithNormal(ro, rd, [b.x - b.halfX, bY, b.z - b.halfZ], [b.x + b.halfX, bY + b.h, b.z + b.halfZ], bestT);
+            if (tb !== null && tb.t < bestT) { bestT = tb.t; damageBuilding(b, 140 * dt, true, false); }
+          }
+          if (env.traps) {
+            for (const tr of env.traps) {
+              if (tr.triggered) continue;
+              const tt = rayBoxHit(ro, rd, [tr.x - tr.radius, 0, tr.z - tr.radius], [tr.x + tr.radius, tr.h, tr.z + tr.radius], bestT);
+              if (tt !== null && tt < bestT) { bestT = tt; detonateTrap(tr); }
+            }
+          }
+          if (foeAnim) {
+            const tFoe = raySphereHit(ro, rd, foeCtr, getTargetRadius(foeKey) + 0.85, bestT);
+            if (tFoe !== null) {
+              bestT = tFoe;
+              const hp = v3.add(ro, v3.scale(rd, bestT));
+              if (!kAnim.absZero.hitApplied) {
+                kAnim.absZero.hitApplied = true;
+                const foeInv = isRoleInvulnerable(foeKey);
+                applyDamage(foeKey, 75, 42, hp, [rd[0], 0.1, rd[2]], [0.55, 0.96, 1.0], { isBeam: true, isUlt: true, isCryoBurst: true, beamOrigin: ro });
+                if (!foeInv && typeof foeAnim.triggerFreeze === 'function') {
+                  if (foeAnim.triggerFreeze(2.2)) {
+                    foeAnim.freeze.isAbsoluteZero = true;
+                    audio.playCryoBurst();
+                    spawnShockRing(hp, [0.65, 0.96, 1.0], 6.4, 0.48);
+                    spawnImpactFlare(hp, [0.80, 0.98, 1.0], 1.8, 5.2, 0.34);
+                  }
+                }
+              }
+            }
+          }
+          const hitPt = v3.add(ro, v3.scale(rd, bestT));
+          if (Math.random() < dt * 24.0) {
+            spawnPuff(hitPt, 2, { speed: 3.2, upSpeed: 2.6, spread: 1.0, gravity: -0.6, size0: 0.50, size1: 2.5, color: [0.76, 0.97, 1.0, 0.72], life: 0.60 });
+          }
+          if (isMir) mirrorKiryuAbsZeroHit = hitPt; else kiryuAbsZeroHit = hitPt;
+        }
+      };
+
+      if (kiryuActive) processKiryuCombat('kiryu', kiryuAnim, false);
+      if (mirrorActive && state.fighters.mirror.species === 'kiryu') processKiryuCombat('mirror', state.fighters.mirror.anim, true);
+
+      // Step Active Kiryu Projectiles & Slash Ribbons
+      for (let i = activeKiryuRails.length - 1; i >= 0; i--) {
+        activeKiryuRails[i].age += dt;
+        if (activeKiryuRails[i].age >= activeKiryuRails[i].life) activeKiryuRails.splice(i, 1);
+      }
+      for (let i = activeKiryuRibbons.length - 1; i >= 0; i--) {
+        activeKiryuRibbons[i].age += dt;
+        if (activeKiryuRibbons[i].age >= activeKiryuRibbons[i].life) activeKiryuRibbons.splice(i, 1);
+      }
+      for (let i = activeKiryuRockets.length - 1; i >= 0; i--) {
+        const rk = activeKiryuRockets[i];
+        rk.age += dt;
+        const foeKey = getFoeKey(rk.owner);
+        const foeF = state.fighters[foeKey];
+        const foeCtr = getTargetCenter(foeKey);
+        // 2-Phase Auto-Homing Guidance: Launch cleanly upward along barrel (0..0.20s) -> Ignite booster & curve directly onto enemy!
+        if (rk.age >= 0.20 && foeF && foeF.hp > 0) {
+          rk.speed = Math.min(34.5, rk.speed + 28.0 * dt);
+          const sp = rk.spread || [0, 0, 0];
+          const aimPt = [foeCtr[0] + sp[0], foeCtr[1] + sp[1], foeCtr[2] + sp[2]];
+          const toFoe = v3.norm(v3.sub(aimPt, rk.pos));
+          const turnRate = Math.min(1.0, dt * (4.8 + (rk.age - 0.20) * 11.0));
+          rk.dir = v3.norm(v3.lerp(rk.dir, toFoe, turnRate));
+        }
+        const step = rk.speed * dt;
+        rk.pos[0] += rk.dir[0] * step; rk.pos[1] += rk.dir[1] * step; rk.pos[2] += rk.dir[2] * step;
+        rk.smokeAcc += dt;
+        if (rk.smokeAcc > 0.024) {
+          rk.smokeAcc = 0;
+          spawnPuff(rk.pos, 1, { speed: 0.35, upSpeed: 0.55, spread: 0.14, gravity: -0.2, size0: 0.14, size1: 0.68, color: [0.90, 0.93, 0.96, 0.52], life: 0.52 });
+        }
+        let exploded = false;
+        if (v3.dist(rk.pos, foeCtr) < getTargetRadius(foeKey) + 0.95) {
+          exploded = true;
+          applyDamage(foeKey, rk.dmg, 12, rk.pos.slice(), [rk.dir[0], 0.12, rk.dir[2]], [1.0, 0.68, 0.25]);
+        }
+        if (!exploded) {
+          for (const b of env.buildings || []) {
+            if (b.destroyed) continue;
+            if (Math.abs(rk.pos[0] - b.x) < b.halfX + 0.5 && Math.abs(rk.pos[2] - b.z) < b.halfZ + 0.5 && rk.pos[1] < (b.baseY || 0) + b.h + 0.4) {
+              exploded = true;
+              damageBuilding(b, 42, true, false);
+              break;
+            }
+          }
+        }
+        if (!exploded && rk.pos[1] <= (env.getGroundHeight ? env.getGroundHeight(rk.pos[0], rk.pos[2]) : 0) + 0.15) {
+          exploded = true;
+        }
+        if (exploded || rk.age >= rk.life) {
+          if (exploded) {
+            audio.playExplosion(0.42);
+            spawnShockRing(rk.pos, [1.0, 0.72, 0.28], 2.4, 0.26);
+            spawnImpactFlare(rk.pos, [1.0, 0.85, 0.45], 0.8, 2.0, 0.18);
+            spawnPuff(rk.pos, 6, { kind: 'fireball', speed: 3.5, upSpeed: 3.2, spread: 0.4, gravity: -1.2, size0: 0.35, size1: 1.45, color: [1.1, 0.62, 0.18, 0.82], life: 0.45 });
+          }
+          activeKiryuRockets.splice(i, 1);
+        }
+      }
+
       // Ambient 1949 Ginza War-Smoke Columns (only on Ginza war-torn map!)
       if ((env.theme || 0) === 0 && env.craters && env.craters.length > 0) {
         smokeTimer -= dt;
@@ -10357,6 +11509,8 @@
       const showKg = isRoleActive('ghidorah');
       const showMl = isRoleActive('mothra') && !!mlAnim && !!progMl;
       const showLeo = isRoleActive('leo') && !!leoAnim && !!progLeo && !!leoGL;
+      if (!kiryuGL) tryInitKiryuGL();
+      const showKiryu = isRoleActive('kiryu') && !!kiryuAnim && !!progKiryu && !!kiryuGL;
       const showMirror = isRoleActive('mirror') && !!state.fighters.mirror.anim;
       const mirrorSp = state.fighters.mirror.species;
       const mirrorF = state.fighters.mirror;
@@ -10468,16 +11622,43 @@
         }
       };
 
+      const drawKiryuSolid = (anim, ft, altFlag, passVP, passEye) => {
+        if (!progKiryu || !kiryuGL || !kiryuTex) return;
+        gl.disable(gl.CULL_FACE);
+        gl.useProgram(progKiryu);
+        gl.uniformMatrix4fv(uKiryu.uViewProj, false, passVP);
+        gl.uniformMatrix4fv(uKiryu['uBones[0]'], false, anim.skinMatrices);
+        gl.uniform1i(uKiryu.uShadowPass, 0);
+        gl.uniform1f(uKiryu.uShadowY, isStudio ? 0.012 : (anim.groundY + 0.032));
+        gl.uniform3fv(uKiryu.uCamPos, passEye);
+        gl.uniform3fv(uKiryu.uSunDir, sunDir);
+        gl.uniform1f(uKiryu.uTime, nowSec);
+        gl.uniform1f(uKiryu.uHitFlash, ft.hitFlash);
+        gl.uniform1f(uKiryu.uFreezeLevel, anim.freeze && anim.freeze.active ? 1.0 : 0.0);
+        gl.uniform1f(uKiryu.uCoreGlow, Math.max(anim.absZero.chargePower || 0, anim.absZero.firingPower || 0));
+        gl.uniform1i(uKiryu.uStudioMode, isStudio ? 1 : 0);
+        gl.uniform1i(uKiryu.uAltSkin, altFlag);
+        gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, kiryuTex.albedo); gl.uniform1i(uKiryu.uAlbedoTex, 4);
+        gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, kiryuTex.normal); gl.uniform1i(uKiryu.uNormalTex, 5);
+        gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, kiryuTex.eyeAmber); gl.uniform1i(uKiryu.uEyeTex, 6);
+        gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, kiryuTex.eyeRed); gl.uniform1i(uKiryu.uEyeRedTex, 7);
+        bindHdriUniforms(uKiryu);
+        gl.bindVertexArray(kiryuGL.vao);
+        gl.drawElements(gl.TRIANGLES, kiryuGL.count, kiryuGL.type, 0);
+      };
+
       const drawAllKaiju = (passVP, passEye, isRefl) => {
         if (showGz) drawGzSolid(gzAnim, state.fighters.godzilla, 0, passVP, passEye);
         if (showKg) drawKgSolid(kgAnim, state.fighters.ghidorah, 0, passVP, passEye);
         if (showMl) drawMlSolid(mlAnim, state.fighters.mothra, 0, passVP, passEye);
         if (showLeo) drawLeoSolid(leoAnim, state.fighters.leo, 0, passVP, passEye, isRefl, false);
+        if (showKiryu) drawKiryuSolid(kiryuAnim, state.fighters.kiryu, 0, passVP, passEye);
         if (showMirror) {
           if (mirrorSp === 'godzilla') drawGzSolid(mirrorA, mirrorF, 1, passVP, passEye);
           else if (mirrorSp === 'ghidorah') drawKgSolid(mirrorA, mirrorF, 1, passVP, passEye);
           else if (mirrorSp === 'mothra' && progMl) drawMlSolid(mirrorA, mirrorF, 1, passVP, passEye);
           else if (mirrorSp === 'leo' && progLeo && leoGL) drawLeoSolid(mirrorA, mirrorF, 1, passVP, passEye, isRefl, false);
+          else if (mirrorSp === 'kiryu' && progKiryu && kiryuGL) drawKiryuSolid(mirrorA, mirrorF, 1, passVP, passEye);
         }
         if (state.allyImago.active && state.allyImago.anim && !isRefl && progLeo && leoGL) {
           // Auto-flip alt skin if opponent is also Mothra Leo so player instantly distinguishes Ally vs Enemy!
@@ -10651,6 +11832,15 @@
         gl.bindVertexArray(leoGL.base.vao);
         gl.drawElements(gl.TRIANGLES, leoGL.base.count, leoGL.base.type, 0);
       }
+      if (showKiryu) {
+        gl.useProgram(progKiryu);
+        gl.uniformMatrix4fv(uKiryu['uBones[0]'], false, kiryuAnim.skinMatrices);
+        gl.uniform1f(uKiryu.uShadowY, isStudio ? 0.012 : (kiryuAnim.groundY + 0.038));
+        gl.uniform4fv(uKiryu.uShadowPlane, computeShadowPlane(kiryuAnim));
+        gl.uniform1i(uKiryu.uShadowPass, 1);
+        gl.bindVertexArray(kiryuGL.vao);
+        gl.drawElements(gl.TRIANGLES, kiryuGL.count, kiryuGL.type, 0);
+      }
       if (state.allyImago.active && state.allyImago.anim && progLeo && leoGL) {
         gl.useProgram(progLeo);
         gl.uniformMatrix4fv(uLeo['uBones[0]'], false, state.allyImago.anim.skinMatrices);
@@ -10680,6 +11870,10 @@
           gl.useProgram(progLeo); gl.uniformMatrix4fv(uLeo['uBones[0]'], false, mirrorA.skinMatrices);
           gl.uniform1f(uLeo.uShadowY, isStudio ? 0.012 : (mirrorA.groundY + 0.038)); gl.uniform4fv(uLeo.uShadowPlane, spM); gl.uniform1i(uLeo.uShadowPass, 1);
           gl.uniform1f(uLeo.uShellH, 0.0); gl.bindVertexArray(leoGL.base.vao); gl.drawElements(gl.TRIANGLES, leoGL.base.count, leoGL.base.type, 0);
+        } else if (mirrorSp === 'kiryu' && progKiryu && kiryuGL) {
+          gl.useProgram(progKiryu); gl.uniformMatrix4fv(uKiryu['uBones[0]'], false, mirrorA.skinMatrices);
+          gl.uniform1f(uKiryu.uShadowY, isStudio ? 0.012 : (mirrorA.groundY + 0.038)); gl.uniform4fv(uKiryu.uShadowPlane, spM); gl.uniform1i(uKiryu.uShadowPass, 1);
+          gl.bindVertexArray(kiryuGL.vao); gl.drawElements(gl.TRIANGLES, kiryuGL.count, kiryuGL.type, 0);
         }
       }
 
@@ -10981,8 +12175,9 @@
         }
       }
 
-      // 4c-1b) Mothra Leo Tri-Node Rainbow Laser Shots, Mach Cone, Scale Dust, Mirage Swarm & Heavenly Shine Strike Buster!
-      if (progLeoVfx && (showLeo || activeLeoLasers.length > 0 || activeLeoMirages.length > 0 || activeLeoCounters.length > 0)) {
+      // 4c-1b) Mothra Leo & MFS-3 Kiryu Volumetric VFX (Beams, Lightning Maser, Wrist Railguns, 3D Rockets, Slash Ribbons & Absolute Zero!)
+      const hasKiryuVfx = showKiryu || (showMirror && mirrorSp === 'kiryu') || activeKiryuRails.length > 0 || activeKiryuRockets.length > 0 || activeKiryuRibbons.length > 0;
+      if (progLeoVfx && (showLeo || hasKiryuVfx || activeLeoLasers.length > 0 || activeLeoMirages.length > 0 || activeLeoCounters.length > 0)) {
         leoVfxVertCount = 0;
         // 0a) Forehead 3 Triangular Golden-White Glowing Emitter Nodes (▲) while firing Cross Heat Laser!
         if (showLeo && leoAnim.crossLaser && (leoAnim.crossLaser.state === 'charging' || leoAnim.crossLaser.state === 'firing')) {
@@ -11191,6 +12386,217 @@
             gl.drawArraysInstanced(gl.TRIANGLES, 0, leoMirageGL.count, mInstCount);
           }
         }
+        // 6) MFS-3 Kiryu Razor-Sharp Tokusatsu VFX: Oral Lightning Maser, Slightly Thicker Wrist Railguns, 3D Homing Rockets, Crisp Flat Crescent Slashes & Cinema Absolute Zero!
+        const renderKiryuBeams = (kAnim, oralEnd, azEnd) => {
+          if (!kAnim) return;
+          // 6a) 99-Type Oral Jagged Double-Helix Lightning Maser (24-Seg Razor-Sharp White-Hot Core + Rose-Pink Glow + Dual Jagged Electric Filaments!)
+          if (kAnim.oralMaser && kAnim.oralMaser.beamPower > 0.05) {
+            const p0 = kAnim.oralMaser.muzzleWorldPos;
+            const p1 = oralEnd;
+            const dir = v3.norm(v3.sub(p1, p0));
+            const { r: br, u: bu } = leoBasis(dir);
+            const pwr = kAnim.oralMaser.beamPower;
+            kiryuSharpSphere(p0, 0.095 * pwr, [1.0, 0.98, 1.0], 0.95 * pwr);
+            leoVfxSphere(p0, 0.21 * pwr, [1.0, 0.44, 0.76], 0.46 * pwr);
+            const segs = 24;
+            let prevC = p0, prevH1 = p0, prevH2 = p0;
+            for (let s = 1; s <= segs; s++) {
+              const u = s / segs;
+              const env = Math.sin(u * Math.PI);
+              const base = v3.lerp(p0, p1, u);
+              const ampC = 0.15 * (0.40 + 0.60 * env);
+              const jx = Math.sin(nowSec * 52 + s * 19.3) * ampC;
+              const jy = Math.cos(nowSec * 57 + s * 23.7) * ampC;
+              const curC = (s === segs) ? p1 : [base[0] + br[0]*jx + bu[0]*jy, base[1] + br[1]*jx + bu[1]*jy, base[2] + br[2]*jx + bu[2]*jy];
+              // Crisp unblurred white-hot inner lightning + soft magenta plasma jacket
+              kiryuSharpBeam(prevC, curC, 0.088 * pwr, 0.088 * pwr, 6, [1.0, 0.99, 1.0], 0.98 * pwr);
+              leoVfxBeam(prevC, curC, 0.245 * pwr, 0.245 * pwr, 7, [1.0, 0.42, 0.72], 0.52 * pwr);
+              // Twin crisp jagged helical electric plasma strands (exact preview-kiryu.html look!)
+              const a1 = u * 18.0 - nowSec * 24.0;
+              const a2 = a1 + Math.PI;
+              const j1x = Math.sin(nowSec * 46 + s * 13.1) * 0.14 * env;
+              const j1y = Math.cos(nowSec * 49 + s * 17.9) * 0.14 * env;
+              const curH1 = (s === segs) ? p1 : [base[0] + (br[0]*Math.cos(a1) + bu[0]*Math.sin(a1)) * 0.28 * env + br[0]*j1x + bu[0]*j1y, base[1] + (br[1]*Math.cos(a1) + bu[1]*Math.sin(a1)) * 0.28 * env + br[1]*j1x + bu[1]*j1y, base[2] + (br[2]*Math.cos(a1) + bu[2]*Math.sin(a1)) * 0.28 * env + br[2]*j1x + bu[2]*j1y];
+              const curH2 = (s === segs) ? p1 : [base[0] + (br[0]*Math.cos(a2) + bu[0]*Math.sin(a2)) * 0.28 * env - br[0]*j1x - bu[0]*j1y, base[1] + (br[1]*Math.cos(a2) + bu[1]*Math.sin(a2)) * 0.28 * env - br[1]*j1x - bu[1]*j1y, base[2] + (br[2]*Math.cos(a2) + bu[2]*Math.sin(a2)) * 0.28 * env - br[2]*j1x - bu[2]*j1y];
+              kiryuSharpBeam(prevH1, curH1, 0.044 * pwr, 0.044 * pwr, 5, [1.0, 0.92, 0.98], 0.96 * pwr);
+              kiryuSharpBeam(prevH2, curH2, 0.042 * pwr, 0.042 * pwr, 5, [1.0, 0.56, 0.86], 0.92 * pwr);
+              prevC = curC; prevH1 = curH1; prevH2 = curH2;
+            }
+            kiryuSharpSphere(p1, 0.32 * pwr, [1.0, 0.94, 0.98], 0.92 * pwr);
+            leoVfxSphere(p1, 0.72 * pwr, [1.0, 0.46, 0.78], 0.45 * pwr);
+          }
+          // 6b) F Type-3 Absolute Zero Cannon (Cinema Cryo Intake Vortex + Blinding Razor-Sharp Glacial Beam + Helical Frost Ribbons + Traveling Shock Rings!)
+          if (kAnim.absZero && kAnim.absZero.chargePower > 0.05) {
+            const cp = kAnim.absZero.muzzleWorldPos;
+            const ch = kAnim.absZero.chargePower;
+            const fwd = kAnim.absZero.beamDirWorld;
+            // Blazing internal cryo prism core + expanding lens rings
+            kiryuSharpSphere(cp, (0.24 + 0.36 * ch), [0.95, 1.0, 1.0], 0.98 * ch);
+            leoVfxSphere(cp, (0.55 + 0.75 * ch), [0.35, 0.92, 1.0], 0.52 * ch);
+            leoVfxRing(cp, fwd, (0.35 + 0.55 * (1.0 - ch)), (0.45 + 0.65 * (1.0 - ch)), 22, [0.75, 0.98, 1.0], 0.85 * ch);
+            leoVfxRing([kAnim.pos[0], kAnim.groundY + 0.14, kAnim.pos[2]], [0, 1, 0], 1.2 + (1.0 - ch) * 3.0, 1.55 + (1.0 - ch) * 3.2, 26, [0.48, 0.94, 1.0], 0.65 * ch);
+            // 30 Sharp Crystalline Ice Shards + Radial Cryo Intake Streaks rushing into chest core!
+            for (let k = 0; k < 30; k++) {
+              const cyc = (nowSec * 3.1 + k * 0.0333) % 1.0;
+              const rad = (1.0 - cyc) * 3.4 + 0.15;
+              const ang = k * 2.39996 + nowSec * 5.8;
+              const elev = Math.sin(k * 1.91 + nowSec * 3.6) * 0.72;
+              const dx = Math.cos(ang) * Math.cos(elev), dy = Math.sin(elev), dz = Math.sin(ang) * Math.cos(elev);
+              const pt = [cp[0] + dx * rad, cp[1] + dy * rad, cp[2] + dz * rad];
+              const ptIn = [cp[0] + dx * Math.max(0.05, rad - 0.55), cp[1] + dy * Math.max(0.05, rad - 0.55), cp[2] + dz * Math.max(0.05, rad - 0.55)];
+              leoVfxDiamond(pt, [dx, dy, dz], 0.12 * (0.4 + 0.6 * cyc), [0.82, 0.99, 1.0], 0.96 * cyc * ch);
+              if (k % 2 === 0) {
+                kiryuSharpBeam(pt, ptIn, 0.018, 0.004, 4, [0.65, 0.96, 1.0], 0.78 * cyc * ch);
+              }
+            }
+          }
+          if (kAnim.absZero && kAnim.absZero.firingPower > 0.05) {
+            const p0 = kAnim.absZero.muzzleWorldPos;
+            const p1 = azEnd;
+            const dir = v3.norm(v3.sub(p1, p0));
+            const { r: br, u: bu } = leoBasis(dir);
+            const fp = kAnim.absZero.firingPower;
+            const pulse = 0.92 + 0.12 * Math.sin(nowSec * 38.0);
+            // 1) Blinding Chest Muzzle Core + Muzzle Starburst Shock Ring
+            kiryuSharpSphere(p0, 0.68 * fp * pulse, [0.98, 1.0, 1.0], 1.0 * fp);
+            leoVfxSphere(p0, 1.45 * fp * pulse, [0.36, 0.92, 1.0], 0.58 * fp);
+            leoVfxRing(p0, dir, 0.65 * fp, 1.15 * fp, 24, [0.85, 0.99, 1.0], 0.88 * fp);
+            // 2) Triple-Layered Cinema Cryo Beam (Razor-Sharp White Core + Crisp Ice-Cyan Conduit + Volumetric Glacial Aura!)
+            kiryuSharpBeam(p0, p1, 0.30 * fp * pulse, 0.42 * fp * pulse, 12, [0.98, 1.0, 1.0], 1.0 * fp);
+            kiryuSharpBeam(p0, p1, 0.54 * fp * pulse, 0.72 * fp * pulse, 12, [0.46, 0.96, 1.0], 0.64 * fp);
+            leoVfxBeam(p0, p1, 1.02 * fp * pulse, 1.38 * fp * pulse, 14, [0.22, 0.86, 1.0], 0.38 * fp);
+            // 3) Dual Counter-Rotating Helical Cryo Energy Ribbons spiraling down the beam!
+            const hSegs = 20;
+            let pH1 = p0, pH2 = p0;
+            for (let s = 1; s <= hSegs; s++) {
+              const u = s / hSegs;
+              const base = v3.lerp(p0, p1, u);
+              const env = Math.sin(Math.min(1, u * 4.0) * Math.PI * 0.5);
+              const rH = (0.62 + 0.28 * u) * fp * env;
+              const a1 = u * 16.0 - nowSec * 22.0;
+              const a2 = -u * 14.0 + nowSec * 19.0 + Math.PI;
+              const c1 = [base[0] + (br[0]*Math.cos(a1) + bu[0]*Math.sin(a1)) * rH, base[1] + (br[1]*Math.cos(a1) + bu[1]*Math.sin(a1)) * rH, base[2] + (br[2]*Math.cos(a1) + bu[2]*Math.sin(a1)) * rH];
+              const c2 = [base[0] + (br[0]*Math.cos(a2) + bu[0]*Math.sin(a2)) * rH, base[1] + (br[1]*Math.cos(a2) + bu[1]*Math.sin(a2)) * rH, base[2] + (br[2]*Math.cos(a2) + bu[2]*Math.sin(a2)) * rH];
+              kiryuSharpBeam(pH1, c1, 0.068 * fp, 0.068 * fp, 5, [0.92, 1.0, 1.0], 0.92 * fp);
+              kiryuSharpBeam(pH2, c2, 0.058 * fp, 0.058 * fp, 5, [0.48, 0.94, 1.0], 0.86 * fp);
+              pH1 = c1; pH2 = c2;
+            }
+            // 4) 6 Rapidly Traveling Cryo Compression Shockwave Rings rushing from chest -> target!
+            for (let ri = 0; ri < 6; ri++) {
+              const ru = (nowSec * 3.8 + ri / 6.0) % 1.0;
+              const rp = v3.lerp(p0, p1, ru);
+              const rRad = (0.58 + ru * 0.72) * fp;
+              leoVfxRing(rp, dir, rRad * 0.82, rRad * 1.08, 18, [0.82, 0.99, 1.0], (1.0 - ru * 0.45) * 0.85 * fp);
+            }
+            // 5) Catastrophic Sub-Zero Impact Detonation (Blinding Ice Core + Expanding Crystalline Rings + Flying Frost Shards!)
+            kiryuSharpSphere(p1, 1.05 * fp * pulse, [0.96, 1.0, 1.0], 0.96 * fp);
+            leoVfxSphere(p1, 2.35 * fp * pulse, [0.42, 0.94, 1.0], 0.54 * fp);
+            for (let ei = 0; ei < 3; ei++) {
+              const eu = (nowSec * 2.8 + ei * 0.333) % 1.0;
+              const er = (0.8 + eu * 3.1) * fp;
+              const eAxis = ei === 0 ? dir : (ei === 1 ? [0, 1, 0] : br);
+              leoVfxRing(p1, eAxis, er * 0.86, er, 22, [0.76, 0.98, 1.0], (1.0 - eu) * 0.92 * fp);
+            }
+            for (let si = 0; si < 14; si++) {
+              const su = (nowSec * 3.5 + si * 0.071) % 1.0;
+              const sang = si * 2.39996 + nowSec * 2.2;
+              const selev = Math.sin(si * 1.7) * 0.85;
+              const srad = (0.6 + su * 2.8) * fp;
+              const sp = [p1[0] + Math.cos(sang)*Math.cos(selev)*srad, p1[1] + Math.sin(selev)*srad, p1[2] + Math.sin(sang)*Math.cos(selev)*srad];
+              leoVfxDiamond(sp, [Math.cos(sang), 0.4, Math.sin(sang)], 0.16 * (1.0 - su * 0.4), [0.85, 0.99, 1.0], (1.0 - su) * 0.95 * fp);
+            }
+          }
+        };
+        if (showKiryu) renderKiryuBeams(kiryuAnim, kiryuOralHit, kiryuAbsZeroHit);
+        if (showMirror && mirrorSp === 'kiryu') renderKiryuBeams(mirrorA, mirrorKiryuOralHit, mirrorKiryuAbsZeroHit);
+
+        // Twin Backpack Thruster Cyan-White Jet Cones (Every jump takeoff & mid-air hover!)
+        const renderKiryuThrusters = (kAnim) => {
+          if (!kAnim || !kAnim.thruster || !kAnim.thruster.active) return;
+          const d = kAnim.thruster.nozzleDir || [0, -0.7, -0.7];
+          const fl = 1.05 + Math.sin(nowSec * 46.0) * 0.20;
+          for (const np of [kAnim.thruster.nozzleL, kAnim.thruster.nozzleR]) {
+            const pIn  = [np[0] + d[0] * (fl * 0.65), np[1] + d[1] * (fl * 0.65), np[2] + d[2] * (fl * 0.65)];
+            const pOut = [np[0] + d[0] * fl,          np[1] + d[1] * fl,          np[2] + d[2] * fl];
+            kiryuSharpSphere(np, 0.14, [0.95, 1.0, 1.0], 0.98);
+            kiryuSharpBeam(np, pIn,  0.11, 0.008, 7, [0.96, 1.0, 1.0], 0.98);
+            leoVfxBeam(np, pOut, 0.22, 0.02, 8, [0.35, 0.90, 1.0], 0.62);
+          }
+        };
+        if (showKiryu) renderKiryuThrusters(kiryuAnim);
+        if (showMirror && mirrorSp === 'kiryu') renderKiryuThrusters(mirrorA);
+
+        // 6c) E Type-0 Wrist Collinear Focused Railgun Bolts (Razor-Sharp + Slightly Thicker per user feedback!)
+        for (let i = 0; i < activeKiryuRails.length; i++) {
+          const rb = activeKiryuRails[i];
+          const fade = Math.max(0, 1.0 - rb.age / rb.life);
+          const wScale = 0.55 + 0.45 * fade;
+          kiryuSharpSphere(rb.p0, 0.18 * wScale, [1.0, 0.98, 1.0], 0.98 * fade);
+          leoVfxSphere(rb.p0, 0.36 * wScale, [1.0, 0.46, 0.68], 0.55 * fade);
+          kiryuSharpBeam(rb.p0, rb.p1, 0.048 * wScale, 0.052 * wScale, 7, [1.0, 0.99, 1.0], 1.0 * fade);
+          kiryuSharpBeam(rb.p0, rb.p1, 0.092 * wScale, 0.102 * wScale, 7, [1.0, 0.52, 0.74], 0.64 * fade);
+          leoVfxBeam(rb.p0, rb.p1, 0.168 * wScale, 0.185 * wScale, 8, [1.0, 0.36, 0.64], 0.36 * fade);
+          kiryuSharpSphere(rb.p1, 0.22 * wScale, [1.0, 0.90, 0.96], 0.88 * fade);
+        }
+
+        // 6d) Q Sleek 3D Gunmetal Homing Shoulder Rockets (Crisp Unblurred 3D Metallic Nose + Shaft + Blazing Plume!)
+        for (let i = 0; i < activeKiryuRockets.length; i++) {
+          const rk = activeKiryuRockets[i];
+          const nose = [rk.pos[0] + rk.dir[0] * 0.25, rk.pos[1] + rk.dir[1] * 0.25, rk.pos[2] + rk.dir[2] * 0.25];
+          const tail = [rk.pos[0] - rk.dir[0] * 0.26, rk.pos[1] - rk.dir[1] * 0.26, rk.pos[2] - rk.dir[2] * 0.26];
+          const flm  = [rk.pos[0] - rk.dir[0] * 0.85, rk.pos[1] - rk.dir[1] * 0.85, rk.pos[2] - rk.dir[2] * 0.85];
+          const flmIn = [rk.pos[0] - rk.dir[0] * 0.56, rk.pos[1] - rk.dir[1] * 0.56, rk.pos[2] - rk.dir[2] * 0.56];
+          kiryuSharpBeam(nose, rk.pos, 0.004, 0.028, 7, [0.80, 0.84, 0.90], 1.0);
+          kiryuSharpBeam(rk.pos, tail, 0.028, 0.030, 7, [0.58, 0.64, 0.72], 1.0);
+          kiryuSharpBeam(tail, flm, 0.036, 0.004, 6, [1.0, 0.68, 0.22], 0.96);
+          kiryuSharpBeam(tail, flmIn, 0.022, 0.002, 5, [1.0, 0.99, 0.90], 1.0);
+          leoVfxSphere(tail, 0.11, [1.0, 0.72, 0.26], 0.55);
+        }
+
+        // 6e) LMB Razor-Sharp Tapered Horizontal Crescent Laser Blade Slash Ribbons (Exact preview-kiryu.html Flat Blade Ribbon!)
+        for (let i = 0; i < activeKiryuRibbons.length; i++) {
+          const sr = activeKiryuRibbons[i];
+          const p = Math.min(1, sr.age / sr.life);
+          const fade = Math.max(0, 1.0 - p * p);
+          const segs = 28;
+          const sweep = Math.PI * 0.94;
+          const headS = Math.min(segs, Math.ceil(Math.min(1, p / 0.42) * segs));
+          const tailS = Math.min(headS, Math.floor(Math.max(0, (p - 0.28) / 0.72) * segs));
+          const rotY = sr.yaw + sr.dirSign * p * 0.46;
+          const maxW = sr.isFinisher ? 0.72 : 0.60;
+          let prevOut = null, prevIn = null, prevCOut = null, prevCIn = null;
+          for (let s = tailS; s <= headS; s++) {
+            const u = s / segs;
+            const ang = (-sweep * 0.5 + u * sweep) * sr.dirSign + rotY;
+            const headTailTaper = Math.pow(Math.sin(u * Math.PI), 0.76);
+            const w = maxW * headTailTaper * (0.28 + 0.72 * u);
+            const rOut = sr.radius;
+            const rIn  = Math.max(0.25, sr.radius - w);
+            const sx = Math.sin(ang), cz = Math.cos(ang);
+            const tiltY = Math.sin(ang - rotY) * Math.sin(sr.tilt);
+            const pOut = [sr.pos[0] + sx * rOut, sr.pos[1] + tiltY * rOut, sr.pos[2] + cz * rOut];
+            const pIn  = [sr.pos[0] + sx * rIn,  sr.pos[1] + tiltY * rIn,  sr.pos[2] + cz * rIn];
+            const tailFade = Math.pow(u, 1.25) * Math.sin(Math.min(1, u * 6.0) * Math.PI * 0.5) * fade;
+            const tipHot = Math.pow(u, 2.0);
+            const cOut = [
+              (0.32 + 0.68 * tipHot) * 1.15,
+              (0.92 + 0.08 * tipHot) * 1.12,
+              1.18,
+              Math.min(1.0, tailFade * 1.05)
+            ];
+            const cIn = [0.22, 0.84, 1.0, tailFade * 0.06];
+            if (prevOut) {
+              leoPushTriVertCol(prevOut, prevCOut, prevIn, prevCIn, pOut, cOut);
+              leoPushTriVertCol(prevIn, prevCIn, pIn, cIn, pOut, cOut);
+              // Razor-hot white leading spine along outer blade edge
+              if (u > 0.35 && fade > 0.1) {
+                kiryuSharpBeam(prevOut, pOut, 0.036 * headTailTaper, 0.036 * headTailTaper, 4, [0.96, 1.0, 1.0], Math.min(1.0, tailFade * 1.1));
+              }
+            }
+            prevOut = pOut; prevIn = pIn; prevCOut = cOut; prevCIn = cIn;
+          }
+        }
+
         // Flush all soft volumetric Leo VFX triangles in 1 draw call!
         if (leoVfxVertCount > 0) {
           gl.useProgram(progLeoVfx);
@@ -12017,6 +13423,7 @@
       kgAnim,
       mlAnim,
       leoAnim,
+      kiryuAnim,
       env,
       getEnv: () => env,
       setMap,
@@ -12034,6 +13441,8 @@
       setAIEnabled,
       setShowCrosshair,
       setSoftLockOn,
+      setTouchJumpHeld,
+      setTouchRocketHeld,
       setTouchMove,
       applyTouchLook,
       applyTouchZoom,
@@ -12062,7 +13471,7 @@
       toggleWingsOrEmber: () => {
         if (state.playerRole === 'ghidorah') return kgAnim.toggleWingsSpread();
         if (state.playerRole === 'godzilla') return gzAnim.toggleEmberPreview();
-        if (state.playerRole === 'leo' || state.playerRole === 'mothra') return triggerPlayerSkillF();
+        if (state.playerRole === 'leo' || state.playerRole === 'mothra' || state.playerRole === 'kiryu') return triggerPlayerSkillF();
         return false;
       },
       triggerTestKnockdown: (targetKey) => {

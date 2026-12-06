@@ -94,6 +94,7 @@ function extractModelParts(root) {
     }
 
     rawParts.push({
+      name: obj.name || '',
       positions: posArr,
       normals: nrmArr,
       colors: colArr,
@@ -118,7 +119,7 @@ function extractModelParts(root) {
   const halfX = Math.max(0.1, (maxX - minX) * 0.5);
   const halfZ = Math.max(0.1, (maxZ - minZ) * 0.5);
 
-  return { parts: rawParts, height, halfX, halfZ };
+  return { parts: rawParts, height, halfX, halfZ, offset: [cx, minY, cz] };
 }
 
 function loadModel(name) {
