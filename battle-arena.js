@@ -10812,13 +10812,15 @@
           for (const rs of ev.railShots || []) {
             let rd = rs.dir;
             const fwdX = Math.sin(kAnim.yaw), fwdZ = Math.cos(kAnim.yaw);
+            const safeFwd = v3.norm([fwdX, clamp(-Math.sin(cam.pitch - 0.12), -0.65, 0.72), fwdZ]);
             if (ownerKey === state.playerRole && state.cameraMode === 'follow' && state.aim.worldPt) {
               const toAim = v3.norm(v3.sub(state.aim.worldPt, rs.pos));
-              if (toAim[0] * fwdX + toAim[2] * fwdZ > 0.08) rd = toAim;
+              if (toAim[0] * fwdX + toAim[2] * fwdZ > 0.22) rd = toAim;
             } else if (ownerKey !== state.playerRole && foeAnim) {
               const toFoe = v3.norm(v3.sub(foeCtr, rs.pos));
-              if (v3.dot(rd, toFoe) > 0.45) rd = v3.norm(v3.lerp(rd, toFoe, 0.85));
+              if (toFoe[0] * fwdX + toFoe[2] * fwdZ > 0.22) rd = v3.norm(v3.lerp(rd, toFoe, 0.85));
             }
+            if (rd[0] * fwdX + rd[2] * fwdZ < 0.20) rd = safeFwd;
             let bestT = 28.0;
             let hitKind = null, hitNrm = [0, 1, 0], hitBld = null, hitTr = null;
             const surfR = raySurfaceHit(rs.pos, rd, bestT);
@@ -10889,16 +10891,19 @@
           const origRd = kAnim.oralMaser.beamDirWorld;
           let rd = origRd;
           const fwdX = Math.sin(kAnim.yaw), fwdZ = Math.cos(kAnim.yaw);
+          const safeFwd = v3.norm([fwdX, clamp(-Math.sin(cam.pitch - 0.12), -0.65, 0.72), fwdZ]);
           if (ownerKey === state.playerRole && state.cameraMode === 'follow' && state.aim.worldPt) {
             const aimVec = v3.sub(state.aim.worldPt, ro);
             const aimDist = v3.len(aimVec);
-            const toAim = aimDist > 0.25 ? v3.scale(aimVec, 1 / aimDist) : origRd;
-            if (toAim[0] * fwdX + toAim[2] * fwdZ > 0.12) rd = v3.norm(v3.lerp(origRd, toAim, 0.96));
+            const toAim = aimDist > 0.25 ? v3.scale(aimVec, 1 / aimDist) : safeFwd;
+            if (aimDist > 0.45 && toAim[0] * fwdX + toAim[2] * fwdZ > 0.22) rd = v3.norm(v3.lerp(safeFwd, toAim, 0.96));
+            else rd = safeFwd;
           } else if (ownerKey !== state.playerRole && foeAnim) {
             const toFoe = v3.norm(v3.sub(foeCtr, ro));
-            if (v3.dot(rd, toFoe) > 0.45) rd = v3.norm(v3.lerp(rd, toFoe, 0.85));
+            if (toFoe[0] * fwdX + toFoe[2] * fwdZ > 0.22) rd = v3.norm(v3.lerp(safeFwd, toFoe, 0.85));
+            else rd = safeFwd;
           }
-          if ((rd[0] * fwdX + rd[2] * fwdZ) < 0.12) rd = origRd;
+          if ((rd[0] * fwdX + rd[2] * fwdZ) < 0.20) rd = safeFwd;
 
           let bestT = 28.0;
           let hitKind = null, hitNrm = [0, 1, 0], hitBld = null, hitTr = null;
