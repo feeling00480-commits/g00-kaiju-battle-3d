@@ -1146,14 +1146,14 @@
       border: 2px solid rgba(255, 220, 120, 0.55); flex-shrink: 0; background: #1b2029;
     }
     .ladder-row {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+      display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px;
     }
     .stage-card {
-      position: relative;
+      position: relative; min-width: 0;
       background: rgba(20, 25, 35, 0.86);
       border: 1.5px solid rgba(255, 255, 255, 0.15);
-      border-radius: 10px; overflow: hidden; padding: 8px;
-      display: flex; flex-direction: column; gap: 6px; text-align: center;
+      border-radius: 10px; overflow: hidden; padding: 7px;
+      display: flex; flex-direction: column; gap: 5px; text-align: center;
       opacity: 0.62; transition: all 0.18s;
     }
     .stage-card.done { opacity: 0.82; border-color: rgba(110, 240, 160, 0.55); }
@@ -1171,9 +1171,9 @@
       color: #fff; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
       letter-spacing: 0.08em; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
     }
-    .stage-badge { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; color: #ffe27a; }
-    .stage-opp { font-size: 14px; font-weight: 700; color: #fff; }
-    .stage-map { font-size: 12px; color: #9be0ff; }
+    .stage-badge { font-size: 11px; font-weight: 800; letter-spacing: 0.12em; color: #ffe27a; }
+    .stage-opp { font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .stage-map { font-size: 11.5px; color: #9be0ff; }
     .arcade-cta {
       background: linear-gradient(100deg, var(--k-accent-2, #f59e0b), var(--k-accent, #fbbf24));
       color: #090c12; border: none; border-radius: 7px;
@@ -1660,17 +1660,17 @@
     </div>
   </div>
 
-  <script type="module" src="./glb-loader.js?v=20261205-55"></script>
-  <script src="./title-asset.js?v=20261205-55"></script>
-  <script src="./title-screen.js?v=20261205-55"></script>
-  <script src="./godzilla-model.js?v=20261205-55"></script>
-  <script src="./ghidorah-model.js?v=20261205-55"></script>
-  <script src="./mothra-larva-model.js?v=20261205-55"></script>
-  <script src="./mothra-imago-model.js?v=20261205-55"></script>
-  <script src="./kiryu-model.js?v=20261205-55"></script>
-  <script src="./ginza-1949-env.js?v=20261205-55"></script>
-  <script src="./arena-maps.js?v=20261205-55"></script>
-  <script src="./battle-arena.js?v=20261205-55"></script>
+  <script type="module" src="./glb-loader.js?v=20261205-56"></script>
+  <script src="./title-asset.js?v=20261205-56"></script>
+  <script src="./title-screen.js?v=20261205-56"></script>
+  <script src="./godzilla-model.js?v=20261205-56"></script>
+  <script src="./ghidorah-model.js?v=20261205-56"></script>
+  <script src="./mothra-larva-model.js?v=20261205-56"></script>
+  <script src="./mothra-imago-model.js?v=20261205-56"></script>
+  <script src="./kiryu-model.js?v=20261205-56"></script>
+  <script src="./ginza-1949-env.js?v=20261205-56"></script>
+  <script src="./arena-maps.js?v=20261205-56"></script>
+  <script src="./battle-arena.js?v=20261205-56"></script>
   <script>
     (function () {
       const titleScreen = document.getElementById('titleScreen');
@@ -3092,10 +3092,11 @@
         pendingArcadeStageIdx = stageIdx;
         pendingArcadeCarryHp = (typeof carryHp === 'number') ? carryHp : null;
         const pProf = KAIJU_PROFILES[arc.playerRole] || KAIJU_PROFILES.godzilla;
-        if (ladderTitle) ladderTitle.textContent = `★ 怪獸爭霸戰 — ${pProf.shortName} 4 連戰階梯`;
+        const totalStages = (arc.stages && arc.stages.length) || 5;
+        if (ladderTitle) ladderTitle.textContent = `★ 怪獸爭霸戰 — ${pProf.shortName} ${totalStages} 連戰階梯`;
         if (ladderSub) {
           ladderSub.textContent = stageIdx === 0
-            ? '已隨機排定 4 位對手（含異色鏡像）與 4 座戰場！每勝一場僅回復 +50% 最大血量。'
+            ? `已隨機排定 ${totalStages} 位對手（含異色鏡像）與戰場！每勝一場僅回復 +50% 最大血量。`
             : `已連勝 ${stageIdx} 場！準備迎接第 ${stageIdx + 1} 戰！`;
         }
         if (ladderCards) {
