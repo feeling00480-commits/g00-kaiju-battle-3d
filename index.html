@@ -234,13 +234,95 @@
     .ghost-btn.active { background: rgba(255, 255, 255, 0.92); color: #0e1014; border-color: #ffffff; font-weight: 700; }
     .ghost-btn.ai-on { background: rgba(255, 178, 56, 0.28); border-color: #ffca63; color: #ffe8a3; font-weight: 700; }
 
-    /* Victory Banner */
-    #winBanner {
-      display: none; position: fixed; top: 96px; left: 50%; transform: translateX(-50%);
-      background: rgba(12, 13, 16, 0.88); border: 1px solid rgba(255, 255, 255, 0.45);
-      border-radius: 8px; padding: 14px 28px; text-align: center; z-index: 25;
+    /* Independent Win / Lose Result Overlay (勝 / 負) */
+    #resultOverlay {
+      display: none; position: fixed; inset: 0; z-index: 30;
+      align-items: center; justify-content: center; flex-direction: column;
+      backdrop-filter: blur(6px);
+      animation: resultFadeIn 0.36s ease-out both;
     }
-    #winBanner h2 { font-size: 19px; letter-spacing: 0.18em; margin-bottom: 10px; color: #ffffff; }
+    #resultOverlay.open { display: flex; }
+    #resultOverlay.is-win {
+      background: radial-gradient(circle at 50% 42%, rgba(18, 26, 40, 0.56) 0%, rgba(5, 7, 12, 0.90) 74%);
+    }
+    #resultOverlay.is-lose {
+      background: radial-gradient(circle at 50% 42%, rgba(46, 10, 12, 0.58) 0%, rgba(7, 4, 5, 0.92) 74%);
+    }
+    @keyframes resultFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes resultKanjiSlam {
+      0% { opacity: 0; transform: scale(1.34) translateY(-10px); }
+      65% { opacity: 1; transform: scale(0.97) translateY(2px); }
+      100% { opacity: 1; transform: scale(1.0) translateY(0); }
+    }
+    .result-stage {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 16px; padding: 24px 28px; max-width: 92vw;
+    }
+    .result-kanji-wrap {
+      width: clamp(176px, 34vh, 268px);
+      height: clamp(176px, 34vh, 268px);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    #resultKanjiImg {
+      width: 100%; height: 100%; object-fit: contain;
+      pointer-events: none; user-select: none;
+      animation: resultKanjiSlam 0.44s cubic-bezier(0.18, 0.89, 0.32, 1.12) both;
+    }
+    #resultOverlay.is-win #resultKanjiImg {
+      filter: drop-shadow(0 0 26px rgba(255, 255, 255, 0.44)) drop-shadow(0 10px 28px rgba(0, 0, 0, 0.92));
+    }
+    #resultOverlay.is-lose #resultKanjiImg {
+      filter: drop-shadow(0 0 28px rgba(228, 28, 22, 0.54)) drop-shadow(0 10px 28px rgba(0, 0, 0, 0.95));
+    }
+    .result-sub {
+      font-size: 13.5px; letter-spacing: 0.14em; color: rgba(218, 228, 242, 0.84);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.92);
+      min-height: 20px; text-align: center;
+    }
+    .result-actions {
+      display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+      gap: 14px; margin-top: 8px;
+    }
+    .result-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+      min-width: 158px; padding: 13px 26px; border-radius: 9px;
+      background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #ffffff; font-size: 16px; font-weight: 700; letter-spacing: 0.12em;
+      cursor: pointer; font-family: inherit; transition: 0.16s; white-space: nowrap;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    .result-btn:hover {
+      background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.62);
+      transform: translateY(-1px);
+    }
+    .result-btn.primary-win {
+      background: rgba(255, 255, 255, 0.95); color: #0c0e13; border-color: #ffffff;
+      box-shadow: 0 0 24px rgba(255, 255, 255, 0.28), 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+    .result-btn.primary-win:hover {
+      background: #ffffff; color: #06080c;
+    }
+    .result-btn.primary-lose {
+      background: linear-gradient(135deg, rgba(212, 34, 28, 0.94), rgba(154, 18, 16, 0.96));
+      color: #fff6f6; border-color: rgba(255, 130, 120, 0.72);
+      box-shadow: 0 0 24px rgba(215, 36, 26, 0.36), 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+    .result-btn.primary-lose:hover {
+      background: linear-gradient(135deg, rgba(232, 44, 36, 0.98), rgba(176, 22, 18, 0.98));
+      border-color: rgba(255, 165, 155, 0.92);
+    }
+    .result-cd-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 38px; padding: 2px 8px; border-radius: 999px;
+      background: rgba(12, 14, 19, 0.14); color: #0c0e13;
+      font-size: 13px; font-weight: 800; letter-spacing: 0.04em;
+      font-variant-numeric: tabular-nums;
+    }
+    .result-cd-badge.hidden-el { display: none !important; }
 
     /* ESC In-Game Pause Menu — Single-Page Horizontal Landscape Layout (Proportionally Scaled to ~70% PC / ~94% Mobile, ZERO Scrolling!) */
     #pauseOverlay {
@@ -304,11 +386,47 @@
     .pause-toggles-inline { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; }
     .pause-toggles-inline .pause-btn { padding: 8px 12px; font-size: 13.5px; }
     .pause-vol-pair {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: center;
+      display: flex; align-items: center; gap: 20px;
     }
     .pause-vol-row {
-      display: flex; align-items: center; gap: 10px;
+      flex: 1; display: flex; align-items: center; gap: 10px;
       font-size: 14.5px; font-weight: 600; color: rgba(255,255,255,0.92);
+      transition: opacity 0.18s ease;
+    }
+    .pause-vol-pair.is-muted .pause-vol-row { opacity: 0.42; }
+    .audio-capsule-toggle {
+      display: inline-flex; align-items: center; gap: 9px; flex-shrink: 0;
+      padding: 5px 12px 5px 6px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.20);
+      color: rgba(203, 213, 225, 0.82); font-size: 13px; font-weight: 700;
+      letter-spacing: 0.06em; cursor: pointer; font-family: inherit;
+      transition: background 0.18s, border-color 0.18s, color 0.18s, box-shadow 0.18s;
+      white-space: nowrap;
+    }
+    .audio-capsule-toggle:hover {
+      background: rgba(255, 255, 255, 0.13); border-color: rgba(255, 255, 255, 0.42);
+    }
+    .audio-capsule-toggle.is-on {
+      background: rgba(255, 226, 138, 0.14); border-color: rgba(255, 226, 138, 0.58);
+      color: #ffe8a3; box-shadow: 0 0 12px rgba(255, 210, 90, 0.16);
+    }
+    .capsule-track {
+      position: relative; width: 36px; height: 20px; border-radius: 999px;
+      background: rgba(148, 163, 184, 0.30); transition: background 0.2s ease;
+      display: inline-block; flex-shrink: 0;
+    }
+    .audio-capsule-toggle.is-on .capsule-track {
+      background: linear-gradient(90deg, #f6c453, #ffe28a);
+      box-shadow: 0 0 8px rgba(255, 214, 102, 0.45);
+    }
+    .capsule-thumb {
+      position: absolute; top: 3px; left: 3px; width: 14px; height: 14px;
+      border-radius: 50%; background: #e2e8f0;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease;
+    }
+    .audio-capsule-toggle.is-on .capsule-thumb {
+      transform: translateX(16px); background: #0d1118;
     }
     .menu-link.is-active {
       color: #ffe28a;
@@ -466,26 +584,28 @@
 
     /* ==================== Pause Key-Settings Sub-Panel ==================== */
     #pauseControlsPanel {
-      width: 760px; flex-shrink: 0; transform-origin: center center;
-      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      width: 1080px; flex-shrink: 0; transform-origin: center center;
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
       background: linear-gradient(150deg, rgba(15, 20, 30, 0.96), rgba(9, 12, 18, 0.98));
       border: 1.5px solid rgba(255, 255, 255, 0.22); border-radius: 16px;
-      padding: 18px 24px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.84);
+      padding: 20px 26px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.84);
     }
     .key-grid {
-      display: grid; grid-template-columns: repeat(2, minmax(220px, 280px)); gap: 10px;
-      margin: 6px 0; text-align: left;
+      width: 100%;
+      display: grid; grid-template-columns: 1.18fr 1fr; gap: 14px;
+      margin: 4px 0; text-align: left;
     }
     .key-card {
       background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14);
-      border-radius: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.75; color: rgba(255,255,255,0.88);
+      border-radius: 10px; padding: 12px 16px; font-size: 12.5px; line-height: 1.9; color: rgba(255,255,255,0.88);
     }
     .key-card h4 {
-      font-size: 12px; letter-spacing: 0.14em; color: #ffe28a; margin-bottom: 6px;
-      border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 4px;
+      font-size: 13px; letter-spacing: 0.14em; color: #ffe28a; margin-bottom: 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 5px;
     }
-    .key-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .key-row span:last-child { color: rgba(255,255,255,0.72); text-align: right; }
+    .key-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; white-space: nowrap; }
+    .key-row span:first-child { flex-shrink: 0; white-space: nowrap; }
+    .key-row span:last-child { color: rgba(255,255,255,0.74); text-align: right; white-space: nowrap; }
 
     /* ==================== Mobile Translucent Graphical SVG Touch HUD ==================== */
     #touchControls {
@@ -649,7 +769,7 @@
 
     @media (pointer: coarse) {
       /* Disable expensive CSS backdrop-filter blur passes on mobile GPUs for smoother WebGL2 FPS! */
-      .fighter-strip, .tbtn, .mshow-pill, #joyBase, #pauseOverlay { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+      .fighter-strip, .tbtn, .mshow-pill, #joyBase, #pauseOverlay, #resultOverlay { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
     }
     @media (max-width: 820px) {
       .hud-top { top: 8px; left: 10px; right: 10px; gap: 8px; }
@@ -1117,7 +1237,7 @@
       display: flex; flex-direction: column; gap: 5.5px; flex: 1; overflow-y: auto;
     }
     .iskill-row {
-      display: grid; grid-template-columns: auto 1fr; gap: 9px; align-items: start;
+      display: grid; grid-template-columns: auto 1fr; gap: 9px; align-items: center;
       background: rgba(6, 10, 16, 0.62);
       border: 1px solid rgba(255, 255, 255, 0.08);
       border-left: 3px solid var(--k-accent);
@@ -1132,7 +1252,10 @@
       font-size: 11px; font-weight: 800; letter-spacing: 0.06em;
       white-space: nowrap;
     }
-    .iskill-body { font-size: 12.5px; line-height: 1.40; color: rgba(226, 234, 245, 0.90); }
+    .iskill-body {
+      font-size: 12.5px; line-height: 1.40; color: rgba(226, 234, 245, 0.90);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
     .iskill-body b { color: #ffffff; font-size: 13px; }
 
     .intel-footer {
@@ -1442,15 +1565,21 @@
       </div>
     </div>
 
-    <!-- Victory Banner -->
-    <div id="winBanner">
-      <h2 id="winTitle">決戰結束</h2>
-      <div id="winSubInfo" style="font-size:12px; color:#b8d4ee; margin-bottom:10px;"></div>
-      <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
-        <button id="btnArcadeNext" class="arcade-cta hidden-el" style="padding:8px 18px; font-size:13px;">進入下一關（回復 +50% HP）▶</button>
-        <button id="btnArcadeRetry" class="ghost-btn active hidden-el">續關重戰本關</button>
-        <button id="btnRematch" class="ghost-btn active">再戰一場 (R)</button>
-        <button id="btnWinTitle" class="ghost-btn">返回標題</button>
+    <!-- Independent Win / Lose Result Overlay (勝 / 負) -->
+    <div id="resultOverlay">
+      <div class="result-stage">
+        <div class="result-kanji-wrap">
+          <img id="resultKanjiImg" src="./win-text.png" alt="勝" />
+        </div>
+        <div id="resultSubInfo" class="result-sub"></div>
+        <div class="result-actions">
+          <button id="btnResultPrimary" class="result-btn primary-win" type="button">
+            <span id="resultPrimaryLabel">繼續遊戲</span>
+            <span id="resultCountdownBadge" class="result-cd-badge">30s</span>
+          </button>
+          <button id="btnResultSettings" class="result-btn" type="button">設定</button>
+          <button id="btnResultTitle" class="result-btn" type="button">回到主選單</button>
+        </div>
       </div>
     </div>
 
@@ -1465,7 +1594,6 @@
           <div class="pause-head-actions">
             <button id="btnPauseResume" class="pause-btn primary">繼續遊戲</button>
             <button id="btnPauseRestart" class="pause-btn">重新開局</button>
-            <button id="btnMute" class="pause-btn">🔊 音效開</button>
             <button id="btnPauseToTitle" class="pause-btn">回主選單</button>
             <button id="btnPauseCloseX" class="wheel-close-btn" style="width:42px; height:42px; font-size:22px;" type="button" title="繼續遊戲 (ESC)" aria-label="繼續遊戲">✕</button>
           </div>
@@ -1526,7 +1654,11 @@
 
           <div class="pause-row">
             <div class="pause-sec-lbl">音量控制</div>
-            <div class="pause-vol-pair">
+            <div id="pauseVolPair" class="pause-vol-pair">
+              <button id="btnMute" class="audio-capsule-toggle is-on" type="button" role="switch" aria-checked="true" title="一鍵開關音效與音樂">
+                <span class="capsule-track"><span class="capsule-thumb"></span></span>
+                <span id="lblMuteCapsule">音效 開</span>
+              </button>
               <label class="pause-vol-row">
                 <span style="min-width:40px;">BGM</span>
                 <input id="rngBgmVol" type="range" min="0" max="100" value="20" style="flex:1; accent-color:#ffe28a; cursor:pointer;" />
@@ -1772,12 +1904,17 @@
       const kgStateTag = document.getElementById('kgStateTag');
       const cardGz = document.getElementById('cardGz');
       const cardKg = document.getElementById('cardKg');
-      const winBanner = document.getElementById('winBanner');
-      const winTitle = document.getElementById('winTitle');
-      const winSubInfo = document.getElementById('winSubInfo');
-      const btnArcadeNext = document.getElementById('btnArcadeNext');
-      const btnArcadeRetry = document.getElementById('btnArcadeRetry');
-      const btnRematch = document.getElementById('btnRematch');
+      const resultOverlay = document.getElementById('resultOverlay');
+      const resultKanjiImg = document.getElementById('resultKanjiImg');
+      const resultSubInfo = document.getElementById('resultSubInfo');
+      const btnResultPrimary = document.getElementById('btnResultPrimary');
+      const resultPrimaryLabel = document.getElementById('resultPrimaryLabel');
+      const resultCountdownBadge = document.getElementById('resultCountdownBadge');
+      const btnResultSettings = document.getElementById('btnResultSettings');
+      const btnResultTitle = document.getElementById('btnResultTitle');
+      const btnPauseResume = document.getElementById('btnPauseResume');
+      const pauseVolPair = document.getElementById('pauseVolPair');
+      const lblMuteCapsule = document.getElementById('lblMuteCapsule');
       const introStageMain = introStageTitle ? introStageTitle.querySelector('.intro-main') : null;
       const crosshairLayer = document.getElementById('crosshairLayer');
       const mouseLeadRing = document.getElementById('mouseLeadRing');
@@ -1881,7 +2018,12 @@
       let selectedArcadeRole = 'godzilla';
       let arcadeChampionShown = false;
       let winBannerUnlockDone = false;
-      const arcadeAutoNextState = { active: false, stageIndex: -1, remain: 5.0, lastMs: 0 };
+      const resultMenuState = { active: false, key: '', isWin: false, remain: 30.0, lastMs: 0 };
+      const hideResultOverlay = () => {
+        resultMenuState.active = false;
+        resultMenuState.key = '';
+        if (resultOverlay) resultOverlay.classList.remove('open', 'is-win', 'is-lose');
+      };
       let pendingArcadeStageIdx = 0;
       let pendingArcadeCarryHp = null;
       let touchPref = 'auto'; // 'auto' | 'on' | 'off'
@@ -1904,11 +2046,11 @@
           tag: '重裝核能怪獸王 ｜ HP 1150 ｜ 霸體反制＆遠距熱線',
           portrait: './portraits/godzilla.png',
           skills: [
-            { key: '左鍵', title: '霸體啃咬', desc: '近距離高傷撕咬，附帶短暫霸體硬扛反擊' },
-            { key: '右鍵', title: '原子吐息', desc: '超遠距 38m 藍白核能光束（F 切換紫紅過載收束）' },
-            { key: 'E 技', title: '舉臂捲尾格擋', desc: '雙手舉高縮頭捲尾護全身：-80% 減傷＋霸體免控＋精準震退' },
-            { key: 'Q 技', title: '重型迴旋甩尾', desc: '360° 擊飛範圍重擊，瞬間瓦解近身圍攻' },
-            { key: 'Space', title: '巨獸前衝突進', desc: '高速前衝拉近身位（冷卻 5 秒）' }
+            { key: '左鍵', title: '霸體啃咬', desc: '近距高傷撕咬，附帶短暫霸體硬扛反擊' },
+            { key: '右鍵', title: '原子吐息', desc: '遠距核能光束，F 鍵切換過載收束' },
+            { key: 'E 技', title: '舉臂格擋', desc: '大幅減傷、霸體免控並震退近敵' },
+            { key: 'Q 技', title: '迴旋甩尾', desc: '360° 擊飛重擊，瓦解近身圍攻' },
+            { key: 'Space', title: '巨獸突進', desc: '高速前衝，迅速拉近對戰距離' }
           ]
         },
         ghidorah: {
@@ -1926,11 +2068,11 @@
           tag: '宇宙三頭黃金龍 ｜ HP 1100 ｜ 空戰壓制＆無敵側閃',
           portrait: './portraits/ghidorah.png',
           skills: [
-            { key: '左鍵', title: '三頭蛇撲', desc: '三首連咬突進（收翼趴地時攻速 +15%、終結咬附帶短霸體）' },
-            { key: '右鍵', title: '三道引力射線', desc: '36m 遠距三道金色閃電光束集中掃射（支援高打低）' },
-            { key: 'E 技', title: '高速側閃', desc: '前段絕對無敵閃避所有攻擊，尾段煞車附帶 -45% 減傷' },
-            { key: 'Q 技', title: '藍色引力場', desc: '將敵人浮空牽引壓制並重摔造成持續傷害' },
-            { key: 'Space', title: '展翅飛行 / 伏地疾撲', desc: '展翅時拍翼升空滑翔；收翼趴地時高速四足前撲突進' }
+            { key: '左鍵', title: '三頭蛇撲', desc: '三首連咬突進，趴地時攻速更快' },
+            { key: '右鍵', title: '引力射線', desc: '遠距三道閃電光束掃射，支援高打低' },
+            { key: 'E 技', title: '高速側閃', desc: '前段無敵閃避攻擊，收尾附帶減傷' },
+            { key: 'Q 技', title: '藍色引力場', desc: '浮空牽引壓制敵人並重摔傷敵' },
+            { key: 'Space', title: '展翅飛行', desc: '展翅升空滑翔，趴地改為四足疾撲' }
           ]
         },
         leo: {
@@ -1948,11 +2090,11 @@
           tag: '高機動空戰聖獸 ｜ HP 600 ｜ 鱗粉反彈＆必殺爆裂',
           portrait: './portraits/leo.png',
           skills: [
-            { key: '左鍵', title: '超越突擊', desc: '馬赫衝擊錐高速翼斬突進，空中可連段追擊' },
-            { key: '右鍵', title: '十字熱光線', desc: '中距 18.5m 單發三點七彩雷射高頻射擊' },
-            { key: 'E 技', title: '反光鱗粉鏡壁', desc: '周身翡翠鱗粉減傷 70%，成功格擋光線即時折射反擊' },
-            { key: 'Q 技', title: '蜃樓幻影蛾群', desc: '召喚海量金色微蛾衝擊干擾視野並持續削血控場' },
-            { key: 'F 必殺', title: '閃耀強襲爆裂', desc: '集滿必殺能量召喚天降太陽神光大十字毀滅打擊！' }
+            { key: '左鍵', title: '超越突擊', desc: '高速翼斬突進，空中可連段追擊' },
+            { key: '右鍵', title: '十字熱光線', desc: '中距三點七彩雷射高頻射擊' },
+            { key: 'E 技', title: '鱗粉鏡壁', desc: '大幅減傷並折射反擊敵方光線' },
+            { key: 'Q 技', title: '幻影蛾群', desc: '召喚金色微蛾干擾視野並持續控場' },
+            { key: 'F 必殺', title: '閃耀強襲', desc: '集滿能量召喚天降大十字毀滅打擊' }
           ]
         },
         mothra: {
@@ -1970,11 +2112,11 @@
           tag: '奇蹟逆襲挑釁者 ｜ HP 550 ｜ 白絲纏繞控場',
           portrait: './portraits/mothra.png',
           skills: [
-            { key: '左鍵', title: '猛力衝撞', desc: '貼地高速衝撞，靈活打斷大型怪獸蓄力節奏' },
-            { key: '右鍵', title: '連發白絲噴射', desc: '長按連發疊加受困值並拚機率即時觸發 3 秒白絲繭封鎖' },
-            { key: 'E 技', title: '白絲防禦護甲', desc: '全身包覆白絲條紋，10 秒內防禦力大幅提升 +30%' },
-            { key: 'Q 技', title: '懸鏈蜘蛛網彈', desc: '遠距射出 12 輻巨網，命中降低敵人 50% 移速長達 5 秒' },
-            { key: 'F 必殺', title: '聖蛾降臨援護', desc: '集滿必殺能量召喚摩斯拉成蟲助戰（HP 240／持續 20 秒）' }
+            { key: '左鍵', title: '猛力衝撞', desc: '貼地高速衝撞，打斷敵方蓄力節奏' },
+            { key: '右鍵', title: '白絲噴射', desc: '長按連發疊加受困值，觸發白絲繭封鎖' },
+            { key: 'E 技', title: '白絲護甲', desc: '全身包覆白絲，短時間大幅提升防禦' },
+            { key: 'Q 技', title: '蜘蛛網彈', desc: '遠距射出巨網，命中大幅降低敵方移速' },
+            { key: 'F 必殺', title: '聖蛾援護', desc: '集滿能量召喚摩斯拉成蟲登場助戰' }
           ]
         },
         kiryu: {
@@ -1992,11 +2134,11 @@
           tag: '中距離全能戰術兵器 ｜ HP 980 ｜ 重裝彈幕＆絕對零度砲',
           portrait: './portraits/kiryu.png',
           skills: [
-            { key: '左鍵', title: '鐳射刃連斬', desc: '三段電刃連擊，終結段附帶短暫麻痺' },
-            { key: '右鍵', title: '0式電磁砲', desc: '短冷卻 4 連射收束雷射，防空與牽制主力' },
-            { key: 'E 技', title: '99式鎂射砲', desc: '口部閃電光束與收尾爆破，命中加速充能' },
-            { key: 'Q 技', title: '誘導火箭砲', desc: '按住 0.5 秒鎖定準心目標，齊射 6 發追蹤彈' },
-            { key: 'F 決戰', title: '3式絕對零度砲', desc: '耗能 40% 凍結重擊碎冰（Space 按住懸停）' }
+            { key: '左鍵', title: '鐳射刃連斬', desc: '三段電刃連擊，終結段附帶麻痺' },
+            { key: '右鍵', title: '0式電磁砲', desc: '短冷卻連射收束雷射，防空與牽制主力' },
+            { key: 'E 技', title: '99式鎂射砲', desc: '口部閃電光束與爆破，命中加速充能' },
+            { key: 'Q 技', title: '誘導火箭砲', desc: '按住鎖定準心目標，齊射追蹤火箭彈' },
+            { key: 'F 必殺', title: '絕對零度砲', desc: '消耗能量凍結碎冰（Space 長按懸停）' }
           ]
         }
       };
@@ -2013,9 +2155,9 @@
         statPcts: [75, 75, 75, 75],
         portrait: './portraits/g-emblem.png',
         skills: [
-          { key: '機制', title: '宿命隨機配對', desc: '自動從其餘怪獸陣容中挑選出戰宿敵，每場都是全新考驗' },
-          { key: '切換', title: '隨時變更對手', desc: '進入戰場後仍可按 ESC 於設定選單單鍵切換敵方怪獸' },
-          { key: '戰術', title: '全能應變訓練', desc: '適合想挑戰不同空戰／陸戰／控場節奏的怪獸指揮官' }
+          { key: '機制', title: '隨機配對', desc: '從其餘怪獸中隨機指派宿敵出戰' },
+          { key: '切換', title: '隨時更換', desc: '對戰中可按 ESC 於設定隨時切換對手' },
+          { key: '戰術', title: '全能訓練', desc: '體驗空戰、陸戰與控場等多元節奏' }
         ]
       };
 
@@ -2032,10 +2174,10 @@
           statPcts: [88, 55, 70, 82],
           portrait: './portraits/map_ginza.jpg',
           skills: [
-            { key: '地形', title: '戰後銀座焦土街區', desc: '高樓磚瓦與和光鐘樓林立，可攀爬登頂搶佔高打低優勢' },
-            { key: '海域', title: '東京灣臨海波濤', desc: '寫實動態水波與平面反射，大型陸地怪獸涉水將受阻力影響' },
-            { key: '互動', title: '高壓電塔與全可破壞建築', desc: '撞碎建築瓦礫四濺，高壓設施受擊將觸發大範圍麻痺電擊' },
-            { key: '氛圍', title: '硝煙陰雲經典怪獸片濾鏡', desc: '致敬 1949 戰後東京電影級灰霧光影與劇院比例尺' }
+            { key: '地形', title: '銀座焦土街區', desc: '高樓與鐘樓林立，可登頂搶佔高打低優勢' },
+            { key: '海域', title: '東京灣波濤', desc: '臨海動態水域，陸戰怪獸涉水會受阻力' },
+            { key: '互動', title: '高壓電塔破壞', desc: '撞毀建築瓦礫四濺，擊中電塔觸發麻痺' },
+            { key: '氛圍', title: '經典硝煙光影', desc: '戰後東京灰霧濾鏡與特攝電影比例尺' }
           ]
         },
         forest: {
@@ -2050,10 +2192,10 @@
           statPcts: [25, 30, 96, 78],
           portrait: './portraits/map_forest.jpg',
           skills: [
-            { key: '地形', title: '開闊丘陵與針葉林海', desc: '極寬廣的空中迴旋空間，最適合基多拉與摩斯拉 LEO 高速纏鬥' },
-            { key: '景致', title: '晴空 HDRI 與柔和自然光', desc: '明亮藍天、連綿山嵐與清澈溪谷，呈現最高清的怪獸鱗片與翼紋' },
-            { key: '互動', title: '大面積林木與巨岩破壞', desc: '巨獸衝撞與光線掃射將夷平整片森林並激起泥土飛濺' },
-            { key: '戰術', title: '遠程對射與高速追擊', desc: '少遮蔽物的正面對決，考驗無敵側閃與反光鱗粉的時機掌控' }
+            { key: '地形', title: '開闊丘陵林海', desc: '寬廣空中迴旋空間，適合飛行怪獸纏鬥' },
+            { key: '景致', title: '晴空自然光照', desc: '明亮藍天與溪谷，清晰呈現鱗片與翼紋' },
+            { key: '互動', title: '林木巨岩破壞', desc: '衝撞與光線可夷平樹林並激起土石' },
+            { key: '戰術', title: '遠程高速對決', desc: '低遮蔽正面交鋒，考驗閃避與反擊時機' }
           ]
         },
         himeji: {
@@ -2068,10 +2210,10 @@
           statPcts: [95, 48, 94, 86],
           portrait: './portraits/map_osaka.jpg',
           skills: [
-            { key: '地標', title: '高耐久天守閣＆ミライザ大阪城', desc: '五層白堊綠瓦天守聳立本丸中央，可登頂俯瞰並向下方開火' },
-            { key: '水景', title: '360° 護城河與西南日式庭園池', desc: '清澈碧波環繞巨石垣與極樂橋，真實水波倒映城郭與巨獸' },
-            { key: '互動', title: '可撞毀櫻門與本丸石垣', desc: '實體物理大門與石牆可被巨獸撞裂破門突圍，充滿特攝破壞爽感' },
-            { key: '戰術', title: '立體城郭攻防戰', desc: '善用天守制高點與飛越城樓優勢，主宰多層次立體戰場' }
+            { key: '地標', title: '大阪城天守閣', desc: '高耐久五層天守聳立，可登頂俯瞰開火' },
+            { key: '水景', title: '二重護城河', desc: '碧波環繞巨石垣與極樂橋，真實水面倒映' },
+            { key: '互動', title: '櫻門石垣破壞', desc: '大門與石牆可撞裂破門，展現特攝爽感' },
+            { key: '戰術', title: '立體城郭攻防', desc: '善用制高點與飛越城樓主宰多層戰場' }
           ]
         }
       };
@@ -2199,6 +2341,14 @@
           pauseModeInfo.textContent = `${mName} ｜ 目前怪獸：${ROLE_NAME[role] || role}`;
           pauseRoleHeading.textContent = isArcade ? '爭霸戰鎖定角色' : (isShowcase ? '切換展示怪獸' : '切換操縱角色');
           btnPauseRestart.textContent = isArcade ? '重戰本關' : (isShowcase ? '重置姿勢' : '重新開局');
+          if (btnPauseResume) {
+            btnPauseResume.textContent = st.winner ? '返回勝負頁' : '繼續遊戲';
+          }
+          const closeXEl = document.getElementById('btnPauseCloseX');
+          if (closeXEl) {
+            closeXEl.title = st.winner ? '返回勝負頁 (ESC)' : '繼續遊戲 (ESC)';
+            closeXEl.setAttribute('aria-label', st.winner ? '返回勝負頁' : '繼續遊戲');
+          }
 
           btnPauseCrosshair.classList.toggle('hidden-el', isShowcase);
           btnPauseCrosshair.textContent = st.showCrosshair
@@ -2297,7 +2447,7 @@
 
           if (isShowcase) {
             crosshairLayer.style.display = 'none';
-            winBanner.style.display = 'none';
+            hideResultOverlay();
             if (battleIntroOverlay) battleIntroOverlay.classList.remove('active');
             const isStudioEnv = st.showcase.envMode === 'studio';
 
@@ -2619,81 +2769,87 @@
 
           if (st.winner) {
             const isArcade = !!(st.arcade && st.arcade.active);
-            if (isArcade) {
-              if (st.winner === st.playerRole) {
-                if (st.arcade.cleared) {
-                  arcadeAutoNextState.active = false;
-                  winBanner.style.display = 'none';
-                  if (!arcadeChampionShown) {
-                    arcadeChampionShown = true;
-                    if (document.pointerLockElement === canvas && document.exitPointerLock) {
-                      try { document.exitPointerLock(); } catch (_) {}
-                    }
-                    openArcadeChampion();
-                  }
-                } else {
-                  const pf = st.fighters[st.playerRole];
-                  const curHp = Math.ceil(pf.hp);
-                  const nextHp = Math.min(pf.maxHp, Math.round(pf.hp + pf.maxHp * 0.50));
-                  const healAmt = Math.max(0, nextHp - curHp);
-                  const nowMs = performance.now();
-                  if (!arcadeAutoNextState.active || arcadeAutoNextState.stageIndex !== st.arcade.stageIndex) {
-                    arcadeAutoNextState.active = true;
-                    arcadeAutoNextState.stageIndex = st.arcade.stageIndex;
-                    arcadeAutoNextState.remain = 5.0;
-                    arcadeAutoNextState.lastMs = nowMs;
-                  } else if (!st.paused) {
-                    arcadeAutoNextState.remain = Math.max(0, arcadeAutoNextState.remain - Math.min(0.25, (nowMs - arcadeAutoNextState.lastMs) / 1000));
-                    arcadeAutoNextState.lastMs = nowMs;
-                  } else {
-                    arcadeAutoNextState.lastMs = nowMs;
-                  }
-                  const secLeft = Math.max(1, Math.ceil(arcadeAutoNextState.remain));
-                  winBanner.style.display = 'block';
-                  winTitle.textContent = `STAGE ${st.arcade.stageIndex + 1} CLEAR!`;
-                  if (winSubInfo) winSubInfo.textContent = `剩餘 HP ${curHp} → 下關回復 +${healAmt}（進入第 ${st.arcade.stageIndex + 2} 關 HP：${nextHp} / ${pf.maxHp}）｜ ${secLeft} 秒後自動前進`;
-                  if (btnArcadeNext) {
-                    btnArcadeNext.classList.remove('hidden-el');
-                    btnArcadeNext.textContent = `立即進入第 ${st.arcade.stageIndex + 2} 關（Enter / Space · ${secLeft}s）▶`;
-                  }
-                  if (btnArcadeRetry) btnArcadeRetry.classList.add('hidden-el');
-                  if (btnRematch) btnRematch.classList.add('hidden-el');
-                  if (arcadeAutoNextState.remain <= 0.01 && !st.paused) {
-                    advanceArcadeStageSeamless();
-                  }
-                }
-              } else {
-                arcadeAutoNextState.active = false;
-                if (!winBannerUnlockDone && document.pointerLockElement === canvas && document.exitPointerLock) {
-                  winBannerUnlockDone = true;
+            const isWin = (st.winner === st.playerRole);
+            const koWaitDone = !(st.koSlowMoTimer > 0);
+            if (!koWaitDone) {
+              hideResultOverlay();
+            } else if (isArcade && isWin && st.arcade.cleared) {
+              hideResultOverlay();
+              if (!arcadeChampionShown) {
+                arcadeChampionShown = true;
+                if (document.pointerLockElement === canvas && document.exitPointerLock) {
                   try { document.exitPointerLock(); } catch (_) {}
                 }
-                const oppName = (st.fighters[st.winner] && st.fighters[st.winner].name) || (ROLE_NAME[st.winner] || '對手');
-                winBanner.style.display = 'block';
-                winTitle.textContent = `第 ${st.arcade.stageIndex + 1} 關敗北 — ${oppName} 獲勝`;
-                if (winSubInfo) winSubInfo.textContent = `可使用本關進場血量（${Math.ceil(st.arcade.stageEntryHp)} HP）續關再戰（按 Enter 續關）`;
-                if (btnArcadeNext) btnArcadeNext.classList.add('hidden-el');
-                if (btnArcadeRetry) btnArcadeRetry.classList.remove('hidden-el');
-                if (btnRematch) btnRematch.classList.add('hidden-el');
+                openArcadeChampion();
               }
             } else {
-              arcadeAutoNextState.active = false;
               if (!winBannerUnlockDone && document.pointerLockElement === canvas && document.exitPointerLock) {
                 winBannerUnlockDone = true;
                 try { document.exitPointerLock(); } catch (_) {}
               }
-              const winName = (st.fighters[st.winner] && st.fighters[st.winner].name) || (ROLE_NAME[st.winner] || st.winner);
-              winBanner.style.display = 'block';
-              winTitle.textContent = `${winName} 稱霸 ${curMapMeta.shortName}！`;
-              if (winSubInfo) winSubInfo.textContent = '';
-              if (btnArcadeNext) btnArcadeNext.classList.add('hidden-el');
-              if (btnArcadeRetry) btnArcadeRetry.classList.add('hidden-el');
-              if (btnRematch) btnRematch.classList.remove('hidden-el');
+              const resKey = `${st.gameMode}:${isArcade ? st.arcade.stageIndex : 0}:${st.winner}:${st.playerRole}`;
+              const nowMs = performance.now();
+              if (!resultMenuState.active || resultMenuState.key !== resKey) {
+                resultMenuState.active = true;
+                resultMenuState.key = resKey;
+                resultMenuState.isWin = isWin;
+                resultMenuState.remain = 30.0;
+                resultMenuState.lastMs = nowMs;
+                if (resultKanjiImg) {
+                  resultKanjiImg.src = isWin ? './win-text.png' : './lose-text.png';
+                  resultKanjiImg.alt = isWin ? '勝' : '負';
+                  resultKanjiImg.style.animation = 'none';
+                  void resultKanjiImg.offsetWidth;
+                  resultKanjiImg.style.animation = '';
+                }
+                if (resultOverlay) {
+                  resultOverlay.classList.remove('is-win', 'is-lose');
+                  resultOverlay.classList.add('open', isWin ? 'is-win' : 'is-lose');
+                }
+                if (btnResultPrimary) {
+                  btnResultPrimary.classList.toggle('primary-win', isWin);
+                  btnResultPrimary.classList.toggle('primary-lose', !isWin);
+                }
+                if (resultPrimaryLabel) {
+                  resultPrimaryLabel.textContent = isWin ? '繼續遊戲' : '重新開局';
+                }
+                if (resultCountdownBadge) {
+                  resultCountdownBadge.classList.toggle('hidden-el', !isWin);
+                  resultCountdownBadge.textContent = '30s';
+                }
+                if (resultSubInfo) {
+                  if (isArcade && isWin) {
+                    const pf = st.fighters[st.playerRole];
+                    const curHp = Math.ceil(pf.hp);
+                    const nextHp = Math.min(pf.maxHp, Math.round(pf.hp + pf.maxHp * 0.50));
+                    const healAmt = Math.max(0, nextHp - curHp);
+                    resultSubInfo.textContent = `STAGE ${st.arcade.stageIndex + 1} CLEAR ｜ 剩餘 HP ${curHp} → 下關回復 +${healAmt}（${nextHp} / ${pf.maxHp}）`;
+                  } else if (isArcade && !isWin) {
+                    const oppName = (st.fighters[st.winner] && st.fighters[st.winner].name) || (ROLE_NAME[st.winner] || '對手');
+                    resultSubInfo.textContent = `第 ${st.arcade.stageIndex + 1} 關敗北 — ${oppName} 獲勝 ｜ 續關保留 ${Math.ceil(st.arcade.stageEntryHp)} HP`;
+                  } else {
+                    const winName = (st.fighters[st.winner] && st.fighters[st.winner].name) || (ROLE_NAME[st.winner] || st.winner);
+                    resultSubInfo.textContent = isWin
+                      ? `${winName} 稱霸 ${curMapMeta.shortName}！`
+                      : `${winName} 獲勝 — ${curMapMeta.shortName}`;
+                  }
+                }
+              }
+              if (isWin) {
+                if (!st.paused) {
+                  resultMenuState.remain = Math.max(0, resultMenuState.remain - Math.min(0.25, (nowMs - resultMenuState.lastMs) / 1000));
+                }
+                resultMenuState.lastMs = nowMs;
+                const secLeft = Math.max(0, Math.ceil(resultMenuState.remain));
+                if (resultCountdownBadge) resultCountdownBadge.textContent = `${secLeft}s`;
+                if (resultMenuState.remain <= 0.01 && !st.paused) {
+                  handleResultPrimaryAction();
+                }
+              }
             }
           } else {
-            winBanner.style.display = 'none';
+            hideResultOverlay();
             arcadeChampionShown = false;
-            arcadeAutoNextState.active = false;
             winBannerUnlockDone = false;
           }
 
@@ -3056,7 +3212,7 @@
         if (arcadeChampionView) arcadeChampionView.style.transform = `scale(${panScale.toFixed(4)})`;
         const pauseScale = Math.min((vw * fillW) / 1040, (vh * fillH) / 530);
         if (pauseMainView) pauseMainView.style.transform = `scale(${pauseScale.toFixed(4)})`;
-        const ctrlScale = Math.min((vw * fillW) / 760, (vh * fillH) / 520);
+        const ctrlScale = Math.min((vw * fillW) / 1080, (vh * fillH) / 480);
         if (pauseControlsPanel) pauseControlsPanel.style.transform = `scale(${ctrlScale.toFixed(4)})`;
       }
       syncArcadeScale();
@@ -3194,28 +3350,12 @@
         }, { passive: true });
       }
       window.addEventListener('keydown', (e) => {
-        // 1) Win / Stage Clear Banner shortcuts (works seamlessly even while PC Pointer Lock is active!)
-        if (winBanner && winBanner.style.display === 'block' && !arena.state.paused) {
-          const arc = arena.state.arcade;
-          const isArcade = !!(arc && arc.active);
-          if (isArcade && arena.state.winner === arena.state.playerRole && !arc.cleared) {
-            if (e.code === 'Enter' || e.code === 'Space') {
-              e.preventDefault();
-              advanceArcadeStageSeamless();
-              return;
-            }
-          } else if (isArcade && arena.state.winner && arena.state.winner !== arena.state.playerRole) {
-            if (e.code === 'Enter' && btnArcadeRetry) {
-              e.preventDefault();
-              btnArcadeRetry.click();
-              return;
-            }
-          } else if (!isArcade && arena.state.winner) {
-            if (e.code === 'Enter' && btnRematch) {
-              e.preventDefault();
-              btnRematch.click();
-              return;
-            }
+        // 1) Independent Win / Lose Result Overlay shortcuts
+        if (resultOverlay && resultOverlay.classList.contains('open') && !arena.state.paused) {
+          if (e.code === 'Enter' || (resultMenuState.isWin && e.code === 'Space')) {
+            e.preventDefault();
+            handleResultPrimaryAction();
+            return;
           }
         }
 
@@ -3297,7 +3437,7 @@
           arena.audio.unlock();
           if (arena.state.isTouchDevice) tryLockMobileLandscape();
           showArcadeView('none');
-          winBanner.style.display = 'none';
+          hideResultOverlay();
           arena.launchArcadeStage(pendingArcadeStageIdx, pendingArcadeCarryHp === null ? undefined : pendingArcadeCarryHp);
           syncScreens(arena.state.gameMode);
           requestBattlePointerLock();
@@ -3347,7 +3487,7 @@
 
       const goTitle = () => {
         showArcadeView('none');
-        winBanner.style.display = 'none';
+        hideResultOverlay();
         arena.returnToTitle();
         menuCharPick.classList.add('hidden-el');
         menuMain.classList.remove('hidden-el');
@@ -3359,8 +3499,19 @@
         syncScreens(arena.state.gameMode);
       };
 
-      document.getElementById('btnOpenPause').onclick = () => arena.setPaused(!arena.state.paused);
-      const resumeFromPause = () => { arena.setPaused(false); canvas.focus(); requestBattlePointerLock(); };
+      document.getElementById('btnOpenPause').onclick = () => {
+        if (arena.state.winner) return;
+        arena.setPaused(!arena.state.paused);
+      };
+      const resumeFromPause = () => {
+        if (arena.state.winner) {
+          arena.setPaused(false);
+          return;
+        }
+        arena.setPaused(false);
+        canvas.focus();
+        requestBattlePointerLock();
+      };
       document.getElementById('btnPauseResume').onclick = resumeFromPause;
       const btnPauseCloseX = document.getElementById('btnPauseCloseX');
       if (btnPauseCloseX) btnPauseCloseX.onclick = resumeFromPause;
@@ -3574,8 +3725,6 @@
       btnPauseModeTraining.onclick = () => switchGameMode('training');
       btnPauseModeShowcase.onclick = () => switchGameMode('showcase');
       document.getElementById('btnPauseToTitle').onclick = goTitle;
-      document.getElementById('btnWinTitle').onclick = goTitle;
-      if (btnRematch) btnRematch.onclick = () => { arena.resetMatch(); canvas.focus(); requestBattlePointerLock(); };
       const advanceArcadeStageSeamless = () => {
         const arc = arena.state.arcade;
         if (!arc || !arc.active) return;
@@ -3583,32 +3732,48 @@
         if (nextIdx >= arc.stages.length) return;
         const pf = arena.state.fighters[arc.playerRole];
         const nextHp = Math.min(pf.maxHp, Math.round(pf.hp + pf.maxHp * 0.50));
-        arcadeAutoNextState.active = false;
-        winBanner.style.display = 'none';
+        hideResultOverlay();
         showArcadeView('none');
         arena.launchArcadeStage(nextIdx, nextHp);
         syncScreens(arena.state.gameMode);
         canvas.focus();
       };
-      if (btnArcadeNext) {
-        btnArcadeNext.onclick = () => {
+      const handleResultPrimaryAction = () => {
+        const st = arena.state;
+        if (!st.winner) return;
+        const isArcade = !!(st.arcade && st.arcade.active);
+        const isWin = (st.winner === st.playerRole);
+        hideResultOverlay();
+        if (isArcade && isWin && !st.arcade.cleared) {
           advanceArcadeStageSeamless();
           requestBattlePointerLock();
-        };
-      }
-      if (btnArcadeRetry) {
-        btnArcadeRetry.onclick = () => {
-          winBanner.style.display = 'none';
+        } else if (isArcade && !isWin) {
           arena.retryArcadeStage();
           canvas.focus();
           requestBattlePointerLock();
+        } else {
+          arena.resetMatch();
+          canvas.focus();
+          requestBattlePointerLock();
+        }
+      };
+      if (btnResultPrimary) btnResultPrimary.onclick = handleResultPrimaryAction;
+      if (btnResultSettings) {
+        btnResultSettings.onclick = () => {
+          arena.setPaused(true);
         };
       }
+      if (btnResultTitle) btnResultTitle.onclick = goTitle;
       const btnMute = document.getElementById('btnMute');
       const btnTitleMute = document.getElementById('btnTitleMute');
       const syncMuteButtons = () => {
         const on = arena.audio.enabled;
-        if (btnMute) btnMute.textContent = on ? '🔊 音效開' : '🔇 已靜音';
+        if (btnMute) {
+          btnMute.classList.toggle('is-on', on);
+          btnMute.setAttribute('aria-checked', on ? 'true' : 'false');
+        }
+        if (lblMuteCapsule) lblMuteCapsule.textContent = on ? '音效 開' : '已靜音';
+        if (pauseVolPair) pauseVolPair.classList.toggle('is-muted', !on);
         if (btnTitleMute) btnTitleMute.textContent = on ? '🔊 音樂' : '🔇 靜音';
       };
       const toggleAudioMute = () => {
@@ -3616,10 +3781,11 @@
         if (arena.audio.enabled) arena.audio.unlock();
         syncMuteButtons();
       };
-      btnMute.onclick = () => {
-        toggleAudioMute();
-        canvas.focus();
-      };
+      if (btnMute) {
+        btnMute.onclick = () => {
+          toggleAudioMute();
+        };
+      }
       if (btnTitleMute) {
         btnTitleMute.onclick = (e) => {
           e.stopPropagation();

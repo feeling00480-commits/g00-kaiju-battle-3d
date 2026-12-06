@@ -5795,6 +5795,7 @@
       aiEnabled: opts.aiEnabled !== undefined ? opts.aiEnabled : true,
       cameraMode: opts.cameraMode || 'follow', // 'follow' | 'free' | 'cinematic'
       winner: null,
+      koSlowMoTimer: 0,
       shake: 0,
       mapId: env.mapId || 'ginza',
       mapTheme: env.theme || 0,
@@ -6843,6 +6844,7 @@
       if (newRole && isValidRole(newRole)) state.playerRole = newRole;
       if (state.opponentRole === state.playerRole) state.opponentRole = defaultOpponentFor(state.playerRole);
       state.winner = null;
+      state.koSlowMoTimer = 0;
       state.shake = 0;
       particles.length = 0;
       debrisShards.length = 0;
@@ -6904,6 +6906,7 @@
         return;
       }
       state.winner = null;
+      state.koSlowMoTimer = 0;
       state.shake = 0;
       particles.length = 0;
       debrisShards.length = 0;
@@ -7144,6 +7147,12 @@
       if (state.gameMode === 'title') return;
       if (e.code === 'Escape' && !e.repeat) {
         e.preventDefault();
+        if (state.winner) {
+          if (state.koSlowMoTimer <= 0 && state.paused) {
+            setPaused(false);
+          }
+          return;
+        }
         setPaused(!state.paused);
         return;
       }
@@ -7211,7 +7220,7 @@
       hoverTrack.hasPrev = false;
       hoverTrack.edgeTurn = 0;
       // In browsers where ESC exits pointer lock and consumes the keydown, automatically pop open the Pause Menu!
-      if (wasLocked && !state.aim.pointerLocked && state.gameMode !== 'title' && !state.paused && !suppressUnlockPause) {
+      if (wasLocked && !state.aim.pointerLocked && state.gameMode !== 'title' && !state.paused && !suppressUnlockPause && !state.winner) {
         setPaused(true);
       }
     });
@@ -7950,6 +7959,7 @@
         anim.triggerKnockdown(true);
         audio.playCrashCollapse();
         state.winner = attackerKey;
+        state.koSlowMoTimer = 3.8;
         if (state.arcade.active && state.winner === state.playerRole && state.arcade.stageIndex >= state.arcade.stages.length - 1) {
           state.arcade.cleared = true;
           state.arcade.elapsedSec = (performance.now() - state.arcade.startTimeMs) / 1000;
@@ -13360,8 +13370,13 @@
               adaptiveDprScale = Math.min(1.0, Math.round((adaptiveDprScale + 0.04) * 25) / 25);
             }
           }
-          simTime += dt;
-          stepSimulation(dt);
+          let simDt = dt;
+          if (state.winner && state.koSlowMoTimer > 0) {
+            state.koSlowMoTimer = Math.max(0, state.koSlowMoTimer - dt);
+            simDt = dt * 0.5;
+          }
+          simTime += simDt;
+          stepSimulation(simDt);
         }
         renderFrame(simTime);
       }
