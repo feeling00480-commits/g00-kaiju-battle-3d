@@ -5793,6 +5793,7 @@
       opponentRole: opts.initialRole === 'ghidorah' ? 'godzilla' : (opts.initialRole === 'mothra' ? 'godzilla' : 'ghidorah'),
       autoOpponent: true,
       aiEnabled: opts.aiEnabled !== undefined ? opts.aiEnabled : true,
+      playerAutoPilot: false,
       cameraMode: opts.cameraMode || 'follow', // 'follow' | 'free' | 'cinematic'
       winner: null,
       koSlowMoTimer: 0,
@@ -6945,8 +6946,8 @@
       oAnim.yaw = oAnim.targetYaw = yawToOpp + Math.PI;
       if (leoAnim && state.gameMode === 'training') leoAnim.shineStrike.ultEnergy = 100;
       if (mlAnim && state.gameMode === 'training') mlAnim.summonUlt.ultEnergy = 100;
-      if (kiryuAnim) kiryuAnim.absZero.ultEnergy = (state.gameMode === 'training') ? 100 : 20;
-      if (mirrorAnims.kiryu) mirrorAnims.kiryu.absZero.ultEnergy = 20;
+      if (kiryuAnim) kiryuAnim.absZero.ultEnergy = (state.gameMode === 'training') ? 100 : 10;
+      if (mirrorAnims.kiryu) mirrorAnims.kiryu.absZero.ultEnergy = 10;
       kgAnim.wingsSpread = (state.playerRole === 'ghidorah');
       if (mirrorAnims.ghidorah) mirrorAnims.ghidorah.wingsSpread = false;
 
@@ -7541,31 +7542,20 @@
           return true;
         }
       } else if (state.playerRole === 'kiryu' && kiryuAnim) {
-        const nowMs = performance.now();
-        if (nowMs - kiryuLastSpaceTapMs <= 300) {
-          kiryuLastSpaceTapMs = 0;
-          const fwdYaw = (state.cameraMode === 'follow') ? (cam.yaw + Math.PI) : kiryuAnim.yaw;
-          let dx = Math.sin(fwdYaw), dz = Math.cos(fwdYaw);
-          // Allow directional thruster dash if player is holding WASD / touch joystick!
-          const kF = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0) + (touchMove.fwd || 0);
-          const kR = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) + (touchMove.right || 0);
-          if (Math.hypot(kF, kR) > 0.15) {
-            const cFwdX = Math.sin(fwdYaw), cFwdZ = Math.cos(fwdYaw);
-            const cRgtX = -Math.cos(fwdYaw), cRgtZ = Math.sin(fwdYaw);
-            dx = cFwdX * kF + cRgtX * kR;
-            dz = cFwdZ * kF + cRgtZ * kR;
-          }
-          if (kiryuAnim.triggerThrusterDash(dx, dz)) {
-            audio.playEvadeWhoosh();
-            state.shake = Math.max(state.shake, 0.16);
-            spawnShockRing([kiryuAnim.pos[0], kiryuAnim.pos[1] + 1.8, kiryuAnim.pos[2]], [0.55, 0.94, 1.0], 2.8, 0.28);
-            return true;
-          }
+        const fwdYaw = (state.cameraMode === 'follow') ? (cam.yaw + Math.PI) : kiryuAnim.yaw;
+        let dx = Math.sin(fwdYaw), dz = Math.cos(fwdYaw);
+        const kF = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0) + (touchMove.fwd || 0);
+        const kR = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) + (touchMove.right || 0);
+        if (Math.hypot(kF, kR) > 0.15) {
+          const cFwdX = Math.sin(fwdYaw), cFwdZ = Math.cos(fwdYaw);
+          const cRgtX = -Math.cos(fwdYaw), cRgtZ = Math.sin(fwdYaw);
+          dx = cFwdX * kF + cRgtX * kR;
+          dz = cFwdZ * kF + cRgtZ * kR;
         }
-        kiryuLastSpaceTapMs = nowMs;
-        if (kiryuAnim.triggerJump()) {
+        if (kiryuAnim.triggerJump(dx, dz)) {
           audio.playStomp(0.95, state.gameMode !== 'showcase' && env.isWaterAt(kiryuAnim.pos[0], kiryuAnim.pos[2]));
           audio.playEvadeWhoosh();
+          spawnShockRing([kiryuAnim.pos[0], kiryuAnim.pos[1] + 1.4, kiryuAnim.pos[2]], [0.55, 0.94, 1.0], 2.5, 0.24);
           return true;
         }
       } else if (mlAnim) {
@@ -7834,7 +7824,7 @@
       const gzGuardDef = gzGuarding ? 0.20 : 1.0;
       const combinedGzDef = Math.max(0.16, gzStanceDef * gzGuardDef);
       const gzStagDef = (tSp === 'godzilla' && !anim.overheatMode) ? 0.75 : 1.0;
-      const kgAirStag = ((tSp === 'ghidorah' && anim.flight && anim.flight.airborne) || (tSp === 'leo' && (anim.pos[1] - anim.groundY) > 2.2)) ? 1.20 : 1.0;
+      const kgAirStag = ((tSp === 'ghidorah' && anim.flight && anim.flight.airborne) || (tSp === 'leo' && (anim.pos[1] - anim.groundY) > 2.2)) ? 1.05 : 1.0;
       // Ghidorah E Evade tail braking phase (0.68s~1.16s): -45% damage reduction (0.55x) so early dodges aren't punished for 100% full damage!
       const kgEvadeBrakeDef = (tSp === 'ghidorah' && typeof anim.isEvadeBraking === 'function' && anim.isEvadeBraking()) ? 0.55 : 1.0;
 
@@ -7859,29 +7849,37 @@
         applyDamage(attackerKey, 42, 22, aCtr, v3.norm(v3.sub(aCtr, lCtr)), [0.65, 1.0, 0.78], { isCounter: true });
       }
 
-      const finalDmg = dmg * downProt * biteArmorMult * combinedGzDef * kgEvadeBrakeDef * mlArmorDef * leoMirrorDef * atkMult * vulnDmgMult * freezeMult;
+      // Kiryu E Skill: 99-Type Oral Maser light trade armor (-20% dmg taken while firing)
+      const kiryuMaserDef = (tSp === 'kiryu' && anim.oralMaser && anim.oralMaser.state === 'firing') ? 0.80 : 1.0;
+
+      const finalDmg = dmg * downProt * biteArmorMult * combinedGzDef * kgEvadeBrakeDef * mlArmorDef * leoMirrorDef * kiryuMaserDef * atkMult * vulnDmgMult * freezeMult;
       target.hp = Math.max(0, target.hp - finalDmg);
-      // Mothra Leo builds Ultimate Energy (0..100%) via dealing damage (~1 full Shine Strike Buster per match!)
-      if (aSp === 'leo' && atkAnim && !optsDmg.isUlt && !optsDmg.isEnvTrap && !optsDmg.isSummon && finalDmg > 0) {
-        atkAnim.addUltEnergy(finalDmg * 0.165);
+      // Mothra Leo builds Ultimate Energy (0..100%) via dealing & surviving damage
+      if (!optsDmg.isEnvTrap && finalDmg > 0) {
+        if (aSp === 'leo' && atkAnim && !optsDmg.isUlt && !optsDmg.isSummon) {
+          atkAnim.addUltEnergy(finalDmg * 0.24);
+        }
+        if (tSp === 'leo' && anim && anim.addUltEnergy) {
+          anim.addUltEnergy(finalDmg * 0.12);
+        }
       }
-      // Mothra Larva builds Summon Ultimate Energy (0..100%) via damage dealt, surviving hits & cocooning foes (~1 summon per match!)
+      // Mothra Larva builds Summon Ultimate Energy (0..100%) via damage dealt & surviving hits
       if (!state.allyImago.active && !optsDmg.isEnvTrap && finalDmg > 0) {
         if (aSp === 'mothra' && atkAnim && atkAnim.addUltEnergy && !optsDmg.isSummon) {
-          atkAnim.addUltEnergy(finalDmg * 0.14);
+          atkAnim.addUltEnergy(finalDmg * 0.22);
         }
         if (tSp === 'mothra' && anim && anim.addUltEnergy) {
-          anim.addUltEnergy(finalDmg * 0.11);
+          anim.addUltEnergy(finalDmg * 0.18);
         }
       }
-      // MFS-3 Kiryu builds Reactor Energy (0..100%; 40% per Absolute Zero shot!)
+      // MFS-3 Kiryu builds Reactor Energy (0..100%; 60% per Absolute Zero shot!)
       if (!optsDmg.isEnvTrap && finalDmg > 0) {
         if (aSp === 'kiryu' && atkAnim && atkAnim.addUltEnergy && !optsDmg.isUlt) {
-          const mul = optsDmg.isOralMaser ? 0.165 : 0.14;
+          const mul = optsDmg.isOralMaser ? 0.11 : 0.095;
           atkAnim.addUltEnergy(finalDmg * mul);
         }
         if (tSp === 'kiryu' && anim && anim.addUltEnergy) {
-          anim.addUltEnergy(finalDmg * 0.10);
+          anim.addUltEnergy(finalDmg * 0.06);
         }
       }
       target.hitFlash = superArmor ? 0.38 : 1.0;
@@ -7891,9 +7889,10 @@
       }
       state.shake = Math.min(1.0, state.shake + clamp(finalDmg / 95, 0.10, 0.65));
 
-      // Absolute Zero Ice-Shatter Combo (+65 Bonus Shatter Damage & Immediate Unfreeze!) + Early Ice-Shatter Protection
+      // Absolute Zero Ice-Shatter Combo (allows real combo window up to 95 dmg, then +65 Bonus Shatter Damage & Unfreeze!)
       if (anim.freeze && anim.freeze.active && !optsDmg.isCryoBurst) {
-        if (anim.freeze.isAbsoluteZero && finalDmg >= 14) {
+        anim.freeze.dmgAccum = (anim.freeze.dmgAccum || 0) + finalDmg;
+        if (anim.freeze.isAbsoluteZero && anim.freeze.dmgAccum >= 75) {
           anim.breakFreeze();
           target.hp = Math.max(0, target.hp - 65);
           audio.playCryoBurst();
@@ -7904,17 +7903,14 @@
             kind: 'spark', speed: 7.5, upSpeed: 5.2, gravity: 9.5, size0: 0.30, size1: 0.06,
             color: [0.78, 0.98, 1.0, 1.0], life: 0.65
           });
-        } else {
-          anim.freeze.dmgAccum = (anim.freeze.dmgAccum || 0) + finalDmg;
-          if (anim.freeze.dmgAccum >= 140) {
-            anim.breakFreeze();
-            audio.playCryoBurst();
-            spawnShockRing([anim.pos[0], anim.pos[1] + 1.6, anim.pos[2]], [0.55, 0.92, 1.0], 3.6, 0.32);
-            spawnPuff([anim.pos[0], anim.pos[1] + 1.6, anim.pos[2]], 14, {
-              kind: 'spark', speed: 5.2, upSpeed: 3.5, gravity: 6.5, size0: 0.26, size1: 0.06,
-              color: [0.70, 0.95, 1.0, 1.0], life: 0.50
-            });
-          }
+        } else if (!anim.freeze.isAbsoluteZero && anim.freeze.dmgAccum >= 140) {
+          anim.breakFreeze();
+          audio.playCryoBurst();
+          spawnShockRing([anim.pos[0], anim.pos[1] + 1.6, anim.pos[2]], [0.55, 0.92, 1.0], 3.6, 0.32);
+          spawnPuff([anim.pos[0], anim.pos[1] + 1.6, anim.pos[2]], 14, {
+            kind: 'spark', speed: 5.2, upSpeed: 3.5, gravity: 6.5, size0: 0.26, size1: 0.06,
+            color: [0.70, 0.95, 1.0, 1.0], life: 0.50
+          });
         }
       }
 
@@ -8463,184 +8459,360 @@
       }
     }
 
-    // ======================== Smart Kaiju Opponent AI ========================
+    // ======================== Character-Specific Tactical Kaiju AI ========================
     function computeAIInput(dt, aiRole) {
-      if (!state.aiEnabled || state.winner) return {};
+      const isAutoPlayer = (aiRole === state.playerRole && !!state.playerAutoPilot);
+      if ((!isAutoPlayer && !state.aiEnabled) || state.winner) return {};
       const myF = state.fighters[aiRole];
       if (!myF || !myF.anim) return {};
+      if (!myF.aiBrain) {
+        myF.aiBrain = {
+          decisionTimer: 0.18 + Math.random() * 0.28,
+          strafeDir: Math.random() < 0.5 ? 1 : -1,
+          strafeTimer: 1.8 + Math.random() * 2.2,
+          hoverTimer: 0,
+          dashCooldown: 0
+        };
+      }
+      const brain = myF.aiBrain;
       const aiSp = getSpecies(aiRole);
       const me = myF.anim;
       const foeKey = getFoeKey(aiRole);
-      const foe = state.fighters[foeKey].anim;
+      const foeF = state.fighters[foeKey];
+      const foe = foeF ? foeF.anim : null;
+      if (!foe) return {};
       if (me.down.active || (me.freeze && me.freeze.active) || (me.gravLift && me.gravLift.active) || (myF.cocoon && myF.cocoon.active) || (myF.shock && myF.shock.active)) return {};
 
+      const foeSp = getSpecies(foeKey);
       const dx = foe.pos[0] - me.pos[0];
       const dz = foe.pos[2] - me.pos[2];
       const dist = Math.hypot(dx, dz);
+      const invDist = 1.0 / Math.max(0.001, dist);
+      const toX = dx * invDist;
+      const toZ = dz * invDist;
       const desiredYaw = Math.atan2(dx, dz);
+      const desiredPitch = clamp(Math.atan2((foe.pos[1] - me.pos[1]), Math.max(2.5, dist)), -0.48, 0.72);
       const yawErr = Math.atan2(Math.sin(desiredYaw - me.yaw), Math.cos(desiredYaw - me.yaw));
 
-      // Reactive Defensive AI Reflexes (including dodging / guarding Mothra Leo's Shine Strike Buster & Kiryu's Absolute Zero telegraph!)
-      const leoUltWarning = !!(foe.shineStrike && foe.shineStrike.active && foe.shineStrike.timer < foe.shineStrike.telegraphDur)
-                         || !!(foe.absZero && foe.absZero.active && foe.absZero.timer < foe.absZero.chargeDur);
+      const myAirHeight = me.pos[1] - (me.groundY || 0);
+      const foeAirHeight = foe.pos[1] - (foe.groundY || 0);
+      const foeAirborne = foeAirHeight > 1.8;
+
+      // Rich Real-Time Threat & Opportunity Awareness
+      const foeUltTelegraph = !!(foe.shineStrike && foe.shineStrike.active && foe.shineStrike.timer < foe.shineStrike.telegraphDur)
+                           || !!(foe.absZero && foe.absZero.active && foe.absZero.timer < foe.absZero.chargeDur);
+      const foeBeamCharging = !!(
+        (foe.breath && foe.breath.state === 'charging') ||
+        (foe.beam && foe.beam.state === 'charging') ||
+        (foe.oralMaser && foe.oralMaser.state === 'charging') ||
+        (foe.crossLaser && foe.crossLaser.state === 'charging') ||
+        (foe.gravWave && foe.gravWave.active && foe.gravWave.phase === 'charging')
+      );
+      const foeBeamFiring = !!(
+        (foe.breath && foe.breath.state === 'firing') ||
+        (foe.beam && foe.beam.state === 'firing') ||
+        (foe.oralMaser && foe.oralMaser.state === 'firing') ||
+        (foe.crossLaser && foe.crossLaser.state === 'firing') ||
+        (foe.silk && foe.silk.state === 'firing') ||
+        (foe.absZero && foe.absZero.firingPower > 0.08)
+      );
+      const foeMeleeDanger = dist < 6.4 && !!(
+        (foe.bite && foe.bite.active) ||
+        (foe.tailWhip && foe.tailWhip.active) ||
+        (foe.ram && foe.ram.active) ||
+        (foe.slash && foe.slash.active) ||
+        (foe.excelDash && foe.excelDash.active)
+      );
+      const foeFrozen = !!(foe.freeze && foe.freeze.active);
+      const foeCocooned = !!(foeF.cocoon && foeF.cocoon.active);
+      const foeShocked = !!(foeF.shock && foeF.shock.active);
+      const foeVulnerable = foeFrozen || foeCocooned || foeShocked || !!(foe.gravLift && foe.gravLift.active) || !!(foe.down && foe.down.active);
+
+      // Strafe timer & anti-wall orbit flip (prevents kiters from backing into invisible edges!)
+      brain.strafeTimer -= dt;
+      if (brain.hoverTimer > 0) brain.hoverTimer = Math.max(0, brain.hoverTimer - dt);
+      if (brain.strafeTimer <= 0) {
+        brain.strafeTimer = 1.6 + Math.random() * 2.2;
+        if (Math.random() < 0.55) brain.strafeDir *= -1;
+      }
+      const perpX = -toZ * brain.strafeDir;
+      const perpZ = toX * brain.strafeDir;
+
+      // Arena-edge inward pull so kiters smoothly orbit around the map instead of getting cornered
+      const edgeR = Math.hypot(me.pos[0], me.pos[2]);
+      let edgePullX = 0, edgePullZ = 0;
+      if (edgeR > 25.0) {
+        const edgeStrength = clamp((edgeR - 25.0) / 8.5, 0, 1.35);
+        edgePullX = (-me.pos[0] / edgeR) * edgeStrength;
+        edgePullZ = (-me.pos[2] / edgeR) * edgeStrength;
+      }
+
+      // Helper: build normalized 360-degree tactical movement vector
+      const buildWorldMove = (radialWant, strafeWeight) => {
+        let mx = toX * radialWant + perpX * strafeWeight + edgePullX;
+        let mz = toZ * radialWant + perpZ * strafeWeight + edgePullZ;
+        const ml = Math.hypot(mx, mz);
+        if (ml > 1.0) { mx /= ml; mz /= ml; }
+        return { mx, mz };
+      };
+
+      // ======================== 1. Immediate Reactive Defense & Reflexes ========================
       if (aiSp === 'godzilla') {
-        const incomingDanger = leoUltWarning
-                            || (foe.gravWave && foe.gravWave.active && foe.gravWave.phase === 'charging' && dist < 8.5)
-                            || (foe.beam && foe.beam.state === 'charging' && foe.beam.timer > 0.45)
+        const incomingDanger = foeUltTelegraph
+                            || (foe.gravWave && foe.gravWave.active && foe.gravWave.phase === 'charging' && dist < 11.5)
+                            || (foe.beam && (foe.beam.state === 'charging' || foe.beam.state === 'firing') && dist < 24.0)
+                            || (foe.oralMaser && (foe.oralMaser.state === 'charging' || foe.oralMaser.state === 'firing') && dist < 22.0)
                             || (foe.crossLaser && foe.crossLaser.state === 'charging')
-                            || (foe.bite && foe.bite.active && dist < 4.5)
-                            || (foe.ram && foe.ram.active && dist < 5.2);
-        if (incomingDanger && me.guard.cooldownLeft <= 0 && Math.random() < dt * 3.8) {
+                            || foeMeleeDanger;
+        if (incomingDanger && me.guard.cooldownLeft <= 0 && Math.random() < dt * 5.2) {
           if (me.triggerGuard()) audio.playGuardClang(false);
         }
       } else if (aiSp === 'ghidorah') {
-        const incomingDanger = leoUltWarning
-                            || (foe.tailWhip && foe.tailWhip.active && dist < 6.0)
-                            || (foe.bite && foe.bite.active && dist < 5.0)
-                            || (foe.breath && foe.breath.state === 'charging' && foe.breath.timer > 0.55)
-                            || (foe.crossLaser && foe.crossLaser.state === 'charging')
-                            || (foe.ram && foe.ram.active && dist < 5.0);
-        if (incomingDanger && me.evade.cooldownLeft <= 0 && Math.random() < dt * 4.2) {
-          if (me.triggerEvade(state.ai.strafeDir)) audio.playEvadeWhoosh();
-        }
-      } else if (aiSp === 'mothra') {
-        if (leoUltWarning && me.jump && me.jump.cooldownLeft <= 0 && !me.jump.airborne && Math.random() < dt * 5.0) {
-          if (me.triggerJump()) audio.playMothraJump();
-        }
-        if (me.silkArmor.cooldownLeft <= 0 && (myF.hp < myF.maxHp * 0.85 || dist < 6.5) && Math.random() < dt * 1.4) {
-          if (me.triggerSilkArmor()) audio.playSilkSpray();
+        const incomingDanger = foeUltTelegraph
+                            || foeMeleeDanger
+                            || (foe.breath && (foe.breath.state === 'charging' || foe.breath.state === 'firing') && dist < 26.0)
+                            || (foe.oralMaser && (foe.oralMaser.state === 'charging' || foe.oralMaser.state === 'firing') && dist < 24.0)
+                            || (foe.crossLaser && foe.crossLaser.state === 'charging');
+        if (incomingDanger && me.evade.cooldownLeft <= 0 && Math.random() < dt * 5.5) {
+          if (me.triggerEvade(brain.strafeDir, perpX, perpZ)) audio.playEvadeWhoosh();
         }
       } else if (aiSp === 'leo') {
-        const incomingBeam = (foe.breath && (foe.breath.state === 'charging' || foe.breath.state === 'firing'))
-                          || (foe.beam && (foe.beam.state === 'charging' || foe.beam.state === 'firing'))
-                          || (foe.silk && foe.silk.state === 'firing')
-                          || (foe.crossLaser && foe.crossLaser.state === 'firing')
-                          || (foe.oralMaser && (foe.oralMaser.state === 'charging' || foe.oralMaser.state === 'firing'))
-                          || (foe.absZero && foe.absZero.active);
-        if (incomingBeam && me.mirror.cooldownLeft <= 0 && Math.random() < dt * 4.0) {
+        // Glass-cannon aerial sniper: reflect beams with E Mirror, flap away if melee threatens!
+        if ((foeBeamCharging || foeBeamFiring || foeUltTelegraph) && me.mirror.cooldownLeft <= 0 && Math.random() < dt * 6.5) {
           if (me.triggerMirror()) audio.playGravityField();
+        }
+        if ((foeMeleeDanger || (dist < 7.5 && myAirHeight < 3.0)) && me.flight.energy > 28 && Math.random() < dt * 5.0) {
+          if (me.triggerFlap()) audio.playMothraWingFlap();
+        }
+      } else if (aiSp === 'mothra') {
+        // Glass-cannon controller: proactively keep Silk Armor up & Jump away from danger/melee!
+        if ((foeUltTelegraph || foeMeleeDanger || (dist < 5.6 && !foeVulnerable)) && me.jump && me.jump.cooldownLeft <= 0 && !me.jump.airborne && Math.random() < dt * 5.5) {
+          me.yaw = Math.atan2(-toX + perpX * 0.7, -toZ + perpZ * 0.7);
+          if (me.triggerJump()) audio.playMothraJump();
+        }
+        if (me.silkArmor.cooldownLeft <= 0 && (foeBeamCharging || dist < 9.5 || myF.hp < myF.maxHp * 0.88) && Math.random() < dt * 2.2) {
+          if (me.triggerSilkArmor()) audio.playSilkSpray();
+        }
+      } else if (aiSp === 'kiryu') {
+        // Tactical gunfighter: counter-interrupt enemy beam charges with E Oral Maser, or sideways thruster-leap dodge!
+        if (foeBeamCharging && dist >= 4.5 && dist <= 24.0 && me.oralMaser.cooldownLeft <= 0 && Math.random() < dt * 6.0) {
+          me.yaw = desiredYaw;
+          if (me.triggerOralMaser()) audio.playGravityBeams(me.oralMaser.chargeDur, me.oralMaser.fireDur);
+        } else if ((foeUltTelegraph || foeMeleeDanger || (foeBeamFiring && dist < 24.0)) && me.jump.cooldownLeft <= 0 && me.jump.state === 'idle' && Math.random() < dt * 4.8) {
+          const dodgeX = perpX + (dist < 7.5 ? -toX * 0.65 : 0);
+          const dodgeZ = perpZ + (dist < 7.5 ? -toZ * 0.65 : 0);
+          if (me.triggerJump(dodgeX, dodgeZ)) {
+            brain.hoverTimer = foeMeleeDanger ? 1.15 : 0.45;
+            audio.playStomp(0.95, false);
+            audio.playEvadeWhoosh();
+          }
         }
       }
 
-      state.ai.decisionTimer -= dt;
-      if (state.ai.decisionTimer <= 0) {
-        state.ai.decisionTimer = 0.42 + Math.random() * 0.50;
-        if (Math.random() < 0.3) state.ai.strafeDir *= -1;
-
-        if (aiSp === 'godzilla') {
-          const wantOverheat = (dist > 6.5 || foe.pos[1] - foe.groundY > 1.2) && myF.hp > 260;
-          if (wantOverheat !== me.overheatMode && Math.random() < 0.45) me.toggleOverheatMode();
-        } else if (aiSp === 'ghidorah') {
-          if (!me.flight.airborne && dist > 4.6 && dist < 8.5 && me.wingsSpread && Math.random() < 0.40) {
-            me.wingsSpread = false;
+      // ======================== 2. Continuous Flight & Hover Maintenance ========================
+      if (aiSp === 'leo') {
+        // Mothra Leo ALWAYS wants aerial high-ground (3.8m ~ 6.2m) to kite safely
+        if (myAirHeight < 3.6 && me.flight.energy > 32 && Math.random() < dt * 4.2) {
+          if (me.triggerFlap()) audio.playMothraWingFlap();
+        }
+      } else if (aiSp === 'ghidorah') {
+        // Ghidorah maintains aerial dominance when wings are spread & energy allows
+        const wantAir = me.wingsSpread && (dist > 6.5 || foeSp === 'godzilla' || foeSp === 'mothra');
+        if (wantAir && me.flight.energy > 42) {
+          if (!me.flight.airborne && myAirHeight < 1.2 && Math.random() < dt * 1.8) {
+            const r = me.triggerJumpOrFlap();
+            if (r && r.mode === 'flap') audio.playWingFlap();
+          } else if (me.flight.airborne && (myAirHeight < 3.4 || me.flight.velY < -0.45) && Math.random() < dt * 3.8) {
+            const r = me.triggerJumpOrFlap();
+            if (r && r.mode === 'flap') audio.playWingFlap();
           }
         }
+      }
+
+      // ======================== 3. Character-Specific Offensive Decision Loop ========================
+      brain.decisionTimer -= dt;
+      if (brain.decisionTimer <= 0) {
+        brain.decisionTimer = 0.28 + Math.random() * 0.34;
 
         if (aiSp === 'leo') {
-          if (me.shineStrike.ultEnergy >= me.shineStrike.maxUltEnergy && Math.random() < 0.72) {
+          // --- MOTHRA LEO: Glass-Cannon Aerial Sniper (Optimal 11.5m - 17.5m) ---
+          if (me.shineStrike.ultEnergy >= me.shineStrike.maxUltEnergy && dist <= 23.0 && Math.random() < (foeVulnerable || foeBeamCharging || foeBeamFiring ? 0.92 : 0.70)) {
             const ty = env.getGroundHeight ? env.getGroundHeight(foe.pos[0], foe.pos[2]) : 0.0;
             if (me.triggerShineStrike([foe.pos[0], ty, foe.pos[2]], false)) {
               audio.playGravityField();
               audio.playRoar('mothra');
               triggerUltCallout('閃耀強襲爆裂', 'SHINE STRIKE BUSTER', '#ffe27a');
             }
-          } else if (Math.abs(yawErr) < 0.55) {
-            if (dist >= 4.0 && dist <= 16.5 && me.mirage.cooldownLeft <= 0 && Math.random() < 0.34) {
-              if (me.triggerMirage()) { audio.playEvadeWhoosh(); audio.playMothraWingFlap(); }
-            } else if (dist < 6.2 && me.excelDash.cooldownLeft <= 0 && Math.random() < 0.45) {
-              if (me.triggerExcelDash()) { audio.playEvadeWhoosh(); audio.playMothraWingFlap(); }
-            } else if (dist >= 3.2 && dist <= 15.5 && me.crossLaser.cooldownLeft <= 0 && Math.random() < 0.65) {
-              if (me.triggerCrossLaser()) audio.playCrossLaser();
-            } else if (me.flight.energy > 45 && Math.random() < 0.30) {
-              if (me.triggerFlap()) audio.playMothraWingFlap();
-            }
+          } else if (dist >= 6.5 && dist <= 18.0 && me.mirage.cooldownLeft <= 0 && Math.random() < 0.45) {
+            me.yaw = desiredYaw;
+            if (me.triggerMirage()) { audio.playEvadeWhoosh(); audio.playMothraWingFlap(); }
+          } else if (dist >= 5.5 && dist <= 18.5 && me.crossLaser.cooldownLeft <= 0 && Math.random() < 0.78) {
+            me.yaw = desiredYaw;
+            if (me.triggerCrossLaser()) audio.playCrossLaser();
+          } else if ((foeVulnerable || (!foeMeleeDanger && foeSp !== 'godzilla')) && dist >= 5.5 && dist <= 11.0 && me.excelDash.cooldownLeft <= 0 && Math.random() < 0.35) {
+            // Opportunistic drive-by slash only when safe or punishing!
+            me.yaw = desiredYaw;
+            if (me.triggerExcelDash()) { audio.playEvadeWhoosh(); audio.playMothraWingFlap(); }
           }
         } else if (aiSp === 'mothra') {
-          if (me.summonUlt && me.summonUlt.ultEnergy >= me.summonUlt.maxUltEnergy && !state.allyImago.active && Math.random() < 0.72) {
+          // --- MOTHRA LARVA: Glass-Cannon Kiter & Snare Controller (Optimal 8.5m - 14.0m) ---
+          if (me.summonUlt && me.summonUlt.ultEnergy >= me.summonUlt.maxUltEnergy && !state.allyImago.active) {
             triggerLarvaSummon(aiRole, false);
-          } else if (Math.abs(yawErr) < 0.55) {
-            if (dist >= 4.0 && dist <= 15.0 && me.webShot.cooldownLeft <= 0 && Math.random() < 0.42) {
-              if (me.triggerWebShot()) audio.playWebShot();
-            } else if (dist >= 3.2 && dist <= 14.5 && me.silk.cooldownLeft <= 0 && Math.random() < 0.62) {
-              if (me.triggerSilk()) audio.playSilkSpray();
-            } else if (dist < 5.6 && me.ram.cooldownLeft <= 0 && Math.random() < 0.55) {
-              if (me.triggerRam()) audio.playMothraRam();
-            } else if (dist > 6.5 && me.jump.cooldownLeft <= 0 && Math.random() < 0.35) {
-              if (me.triggerJump()) audio.playMothraJump();
-            }
+          } else if (dist >= 4.5 && dist <= 15.5 && me.webShot.cooldownLeft <= 0 && !(foeF.webSlow && foeF.webSlow.timer > 1.0) && Math.random() < 0.68) {
+            // Prioritize Web Slow first so enemy cannot catch us!
+            me.yaw = desiredYaw;
+            if (me.triggerWebShot()) audio.playWebShot();
+          } else if (dist >= 4.2 && dist <= 14.8 && me.silk.cooldownLeft <= 0 && Math.random() < 0.80) {
+            // Keep building Silk Cocoon from safe distance!
+            me.yaw = desiredYaw;
+            if (me.triggerSilk()) audio.playSilkSpray();
+          } else if ((foeVulnerable || foeBeamCharging) && dist < 7.0 && me.ram.cooldownLeft <= 0 && Math.random() < 0.65) {
+            // Only Ram to interrupt a charging enemy or punish a Cocooned/Frozen foe!
+            me.yaw = desiredYaw;
+            if (me.triggerRam()) audio.playMothraRam();
+          }
+        } else if (aiSp === 'ghidorah') {
+          // --- KING GHIDORAH: Aerial Emperor & Dual-Stance Hunter ---
+          // Choose stance smartly: Spread wings & fly vs Godzilla / at range; fold wings to predator-pounce low-HP or ground kiters when flight energy is low!
+          const wantFolded = !me.flight.airborne && (
+            (me.flight.energy < 25 && dist < 11.0) ||
+            ((foeSp === 'mothra' || foeSp === 'kiryu') && dist >= 4.2 && dist <= 9.5 && !foeAirborne && Math.random() < 0.35)
+          );
+          const wantSpread = (foeSp === 'godzilla' && dist < 8.5 && me.flight.energy > 50) || dist > 11.5 || foeAirborne || me.flight.energy > 75;
+          if (wantFolded && me.wingsSpread) me.wingsSpread = false;
+          else if (wantSpread && !me.wingsSpread) me.wingsSpread = true;
+
+          if (dist >= 5.0 && dist <= 18.5 && !foe.down.active && me.gravWave.cooldownLeft <= 0 && Math.random() < (foeVulnerable ? 0.20 : 0.48)) {
+            if (me.triggerGravityWave()) audio.playGravityField();
+          } else if (dist >= 6.5 && dist <= 32.0 && Math.random() < (foeVulnerable || myAirHeight > 2.2 ? 0.82 : 0.65)) {
+            // Signature aerial & mid-range 3-head Gravity Beams!
+            if (me.triggerGravityBeams()) audio.playGravityBeams(me.beam.chargeDuration, me.beam.fireDuration);
+          } else if (!me.wingsSpread && dist >= 4.8 && dist <= 10.0 && Math.random() < 0.55) {
+            // Folded-wing predator pounce dash to close on kiters!
+            const r = me.triggerJumpOrFlap();
+            if (r && r.mode === 'dash') { audio.playStomp(0.85, false); audio.playEvadeWhoosh(); }
+          } else if (dist < 5.2 && Math.abs(foe.pos[1] - me.pos[1]) < 2.6 && (!me.wingsSpread || foeSp !== 'godzilla' || foeVulnerable)) {
+            me.triggerSnakeBiteCombo();
           }
         } else if (aiSp === 'kiryu') {
-          const foeAir = (foe.pos[1] - (foe.groundY || 0)) > 1.8;
-          if (me.absZero.ultEnergy >= me.absZero.cost && me.absZero.cooldownLeft <= 0 && dist >= 4.5 && dist <= 20.5 && Math.abs(yawErr) < 0.45 && Math.random() < 0.58) {
+          // --- MFS-3 KIRYU: Mid-Range Tactical Gunfighter & Freeze-Combo Specialist (Optimal 9.0m - 16.5m) ---
+          if (foeFrozen) {
+            // PUNISH FROZEN ENEMY: unleash Rockets / Railgun or close-in Laser Blade Slash for +65 Ice Shatter!
+            me.yaw = desiredYaw;
+            if (dist < 5.4 && !foeAirborne && me.slash.cooldownLeft <= 0) {
+              if (me.triggerSlash()) audio.playEvadeWhoosh();
+            } else if (me.rockets.cooldownLeft <= 0 && dist <= 22.0) {
+              if (me.triggerRockets()) audio.playEvadeWhoosh();
+            } else if (me.railgun.cooldownLeft <= 0 && dist <= 24.0) {
+              if (me.triggerRailgun()) {
+                if (!audio.playClip('kiryu_railgun', 0.72, 0.98 + Math.random() * 0.05, { maxDur: 1.05, fadeOut: 0.12 })) audio.playCrossLaser();
+              }
+            } else if (me.oralMaser.cooldownLeft <= 0 && dist <= 24.0) {
+              if (me.triggerOralMaser()) audio.playGravityBeams(me.oralMaser.chargeDur, me.oralMaser.fireDur);
+            }
+          } else if (me.absZero.ultEnergy >= me.absZero.cost && me.absZero.cooldownLeft <= 0 && dist >= 5.5 && dist <= 19.5 && Math.random() < (foeBeamCharging || foeBeamFiring ? 0.85 : 0.55)) {
+            me.yaw = desiredYaw;
             if (me.triggerAbsZero(false)) {
               audio.playAbsZeroCannon();
               triggerUltCallout('三式絕對零度砲', 'ABSOLUTE ZERO CANNON', '#70f2ff');
             }
-          } else if (Math.abs(yawErr) < 0.52) {
-            if (dist < 4.8 && !foeAir && me.slash.cooldownLeft <= 0 && Math.random() < 0.62) {
-              if (me.triggerSlash()) audio.playEvadeWhoosh();
-            } else if ((foeAir || (dist >= 7.0 && dist <= 22.0)) && me.railgun.cooldownLeft <= 0 && Math.random() < (foeAir ? 0.68 : 0.56)) {
-              if (me.triggerRailgun()) {
-                if (!audio.playClip('kiryu_railgun', 0.72, 0.98 + Math.random() * 0.05, { maxDur: 1.05, fadeOut: 0.12 })) audio.playCrossLaser();
-              }
-            } else if (dist >= 7.5 && dist <= 22.5 && me.rockets.cooldownLeft <= 0 && Math.random() < 0.45) {
-              if (me.triggerRockets()) audio.playEvadeWhoosh();
-            } else if (dist >= 5.0 && dist <= 24.5 && me.oralMaser.cooldownLeft <= 0 && Math.random() < 0.48) {
-              if (me.triggerOralMaser()) audio.playGravityBeams(me.oralMaser.chargeDur, me.oralMaser.fireDur);
-            } else if (dist > 8.5 && me.jump.cooldownLeft <= 0 && Math.random() < 0.34) {
-              if (me.triggerJump()) { audio.playStomp(0.95, false); audio.playEvadeWhoosh(); }
+          } else if ((foeAirborne || dist >= 7.5) && dist <= 25.0 && me.railgun.cooldownLeft <= 0 && Math.random() < (foeAirborne ? 0.78 : 0.68)) {
+            me.yaw = desiredYaw;
+            if (me.triggerRailgun()) {
+              if (!audio.playClip('kiryu_railgun', 0.72, 0.98 + Math.random() * 0.05, { maxDur: 1.05, fadeOut: 0.12 })) audio.playCrossLaser();
             }
+          } else if (dist >= 7.5 && dist <= 23.0 && me.rockets.cooldownLeft <= 0 && Math.random() < 0.56) {
+            me.yaw = desiredYaw;
+            if (me.triggerRockets()) audio.playEvadeWhoosh();
+          } else if (dist >= 6.0 && dist <= 23.5 && me.oralMaser.cooldownLeft <= 0 && Math.random() < 0.45) {
+            me.yaw = desiredYaw;
+            if (me.triggerOralMaser()) audio.playGravityBeams(me.oralMaser.chargeDur, me.oralMaser.fireDur);
+          } else if (dist < 4.8 && !foeAirborne && me.slash.cooldownLeft <= 0 && Math.random() < 0.65) {
+            me.yaw = desiredYaw;
+            if (me.triggerSlash()) audio.playEvadeWhoosh();
+          } else if (dist > 18.0 && me.jump.cooldownLeft <= 0 && me.jump.state === 'idle' && Math.random() < 0.45) {
+            if (me.triggerJump(toX, toZ)) { audio.playStomp(0.95, false); audio.playEvadeWhoosh(); }
           }
-        } else if (aiSp === 'godzilla' && dist < 5.2 && Math.abs(foe.pos[1] - me.pos[1]) < 2.8 && me.tailWhip.cooldownLeft <= 0 && Math.random() < 0.42) {
-          if (me.triggerTailWhip()) audio.playTailWhip();
-        } else if (Math.abs(yawErr) < 0.48) {
-          if (aiSp === 'ghidorah' && dist >= 3.5 && dist <= 16.5 && !foe.down.active && me.gravWave.cooldownLeft <= 0 && Math.random() < 0.38) {
-            if (me.triggerGravityWave()) audio.playGravityField();
-          } else if (dist < 4.8 && Math.abs(foe.pos[1] - me.pos[1]) < 2.2) {
-            if (aiSp === 'godzilla') {
-              if (me.triggerBite()) audio.playBiteSnap(true);
-            } else {
-              me.triggerSnakeBiteCombo();
-            }
-          } else if (dist >= 4.8 && dist <= (aiSp === 'godzilla' ? 34.0 : 33.0) && Math.random() < (dist > 14.0 ? 0.68 : 0.52)) {
-            if (aiSp === 'godzilla') {
-              if (me.triggerAtomicBreath()) audio.playAtomicBreath(me.breath.chargeDuration, me.breath.fireDuration);
-            } else {
-              if (me.triggerGravityBeams()) audio.playGravityBeams(me.beam.chargeDuration, me.beam.fireDuration);
-            }
-          } else if (aiSp === 'ghidorah' && dist > 6.5 && Math.random() < 0.38) {
-            if (!me.wingsSpread && dist < 9.5 && Math.random() < 0.55) {
-              const r = me.triggerJumpOrFlap();
-              if (r && r.mode === 'dash') { audio.playStomp(0.85, false); audio.playEvadeWhoosh(); }
-            } else {
-              if (!me.wingsSpread) me.wingsSpread = true;
-              const r = me.triggerJumpOrFlap();
-              if (r && r.mode === 'flap') audio.playWingFlap();
-            }
-          } else if (aiSp === 'godzilla' && dist > 5.0 && dist < 9.2 && Math.random() < 0.28) {
+        } else if (aiSp === 'godzilla') {
+          // --- GODZILLA -1.0: Armored Juggernaut Brawler & Overheat Beam Sniper ---
+          const wantOverheat = (dist > 9.5 || foeAirborne) && myF.hp > 260;
+          if (wantOverheat !== me.overheatMode && Math.random() < 0.60) me.toggleOverheatMode();
+
+          if (dist < 5.4 && Math.abs(foe.pos[1] - me.pos[1]) < 3.0 && me.tailWhip.cooldownLeft <= 0 && Math.random() < 0.48) {
+            if (me.triggerTailWhip()) audio.playTailWhip();
+          } else if (dist < 5.0 && Math.abs(foe.pos[1] - me.pos[1]) < 2.6 && Math.abs(yawErr) < 0.75) {
+            if (me.triggerBite()) audio.playBiteSnap(true);
+          } else if ((foeAirborne || dist >= 8.0 || foeVulnerable) && dist <= 34.0 && Math.random() < (foeAirborne || dist > 13.5 ? 0.76 : 0.50)) {
+            if (me.triggerAtomicBreath()) audio.playAtomicBreath(me.breath.chargeDuration, me.breath.fireDuration);
+          } else if (!foeAirborne && dist >= 5.5 && dist <= 11.5 && me.jump.cooldownLeft <= 0 && Math.random() < 0.48) {
+            // Gap-closing lunge jump to catch kiting Mothra / Kiryu!
             if (me.triggerJump()) { audio.playStomp(0.95, false); audio.playEvadeWhoosh(); }
           }
         }
       }
 
-      if (aiSp === 'ghidorah' && me.flight.airborne && me.wingsSpread && me.flight.velY < -0.5 && me.flight.energy > 45 && Math.random() < dt * 2.2) {
-        const r = me.triggerJumpOrFlap();
-        if (r && r.mode === 'flap') audio.playWingFlap();
-      }
+      // ======================== 4. Character-Specific Spacing, Kiting & Strafing ========================
+      let radialWant = 0;
+      let strafeWeight = 0.55;
+      const evadingBeam = (foeBeamCharging || foeBeamFiring);
 
-      const turn = clamp(yawErr * 2.2, -1, 1);
-      let forward = 0;
-      if (aiSp === 'mothra' || aiSp === 'leo') {
-        if (dist > 8.5) forward = 0.92;
-        else if (dist < 4.4) forward = -0.55;
-        else forward = 0.35;
+      if (aiSp === 'leo') {
+        // Glass-cannon aerial sniper: strictly stay in 11.5m - 17.5m orbit!
+        if (dist < 10.0) { radialWant = -0.95; strafeWeight = 0.85; }
+        else if (dist < 12.0) { radialWant = -0.45; strafeWeight = 0.95; }
+        else if (dist > 18.0) { radialWant = 0.85; strafeWeight = 0.55; }
+        else { radialWant = 0.0; strafeWeight = 1.0; }
+      } else if (aiSp === 'mothra') {
+        // Glass-cannon snare kiter: strictly stay in 8.5m - 14.0m (only step in to punish Cocooned/Frozen foe!)
+        if (foeVulnerable && dist < 8.5) { radialWant = 0.75; strafeWeight = 0.35; }
+        else if (dist < 7.8) { radialWant = -0.95; strafeWeight = 0.75; }
+        else if (dist < 9.2) { radialWant = -0.40; strafeWeight = 0.90; }
+        else if (dist > 14.5) { radialWant = 0.85; strafeWeight = 0.45; }
+        else { radialWant = 0.0; strafeWeight = 0.85; }
+      } else if (aiSp === 'ghidorah') {
+        if (!me.wingsSpread) {
+          // Folded-wing predator melee mode: aggressive pursuit!
+          if (dist > 4.4) { radialWant = 0.95; strafeWeight = 0.35; }
+          else if (dist < 2.6) { radialWant = -0.35; strafeWeight = 0.55; }
+          else { radialWant = 0.25; strafeWeight = 0.55; }
+        } else {
+          // Spread-wing aerial emperor: orbit & rain beams from 10.5m - 18.5m!
+          if (dist < 9.0) { radialWant = -0.82; strafeWeight = 0.85; }
+          else if (dist < 11.0) { radialWant = -0.30; strafeWeight = 0.90; }
+          else if (dist > 19.0) { radialWant = 0.85; strafeWeight = 0.55; }
+          else { radialWant = 0.0; strafeWeight = 0.85; }
+        }
+      } else if (aiSp === 'kiryu') {
+        // Mid-range tactical gunfighter (9.0m - 16.5m), steps in if foe is Frozen!
+        if (foeFrozen) { radialWant = dist > 4.2 ? 0.95 : 0.1; strafeWeight = 0.25; }
+        else if (dist < 8.0) { radialWant = -0.85; strafeWeight = 0.80; }
+        else if (dist < 9.5) { radialWant = -0.30; strafeWeight = 0.85; }
+        else if (dist > 17.0) { radialWant = 0.85; strafeWeight = 0.45; }
+        else { radialWant = 0.0; strafeWeight = 0.85; }
       } else {
-        if (dist > 4.2) forward = 0.88;
-        else if (dist < 2.9) forward = -0.45;
-        else forward = 0.25;
+        // Godzilla -1.0: Heavy juggernaut — relentless pressure on ground foes, slight strafe vs beams!
+        if (foeAirborne && dist < 9.0) { radialWant = -0.35; strafeWeight = 0.65; }
+        else if (dist > 4.3) { radialWant = 0.95; strafeWeight = evadingBeam ? 0.72 : 0.28; }
+        else if (dist < 2.6) { radialWant = -0.30; strafeWeight = 0.45; }
+        else { radialWant = 0.25; strafeWeight = 0.35; }
       }
 
-      return { forward, turn };
+      // Boost lateral sidestep whenever opponent is charging/firing a beam
+      if (evadingBeam && aiSp !== 'godzilla') {
+        strafeWeight = Math.max(strafeWeight, 0.98);
+      }
+
+      const { mx, mz } = buildWorldMove(radialWant, strafeWeight);
+      const turn = clamp(yawErr * 2.5, -1, 1);
+
+      return {
+        worldMoveX: mx,
+        worldMoveZ: mz,
+        aimYaw: desiredYaw,
+        aimPitch: desiredPitch,
+        turn,
+        hoverHeld: (aiSp === 'kiryu' && brain.hoverTimer > 0)
+      };
     }
 
     // ======================== Step Simulation & VFX ========================
@@ -9193,7 +9365,7 @@
           const inCone = !!state.aim.lockedOnEnemy || v3.dot(aimRay, toFoe) > 0.94;
           rl.targetInCone = inCone;
           if (inCone) {
-            rl.progress = Math.min(1.0, rl.progress + dt * 2.0);
+            rl.progress = Math.min(1.0, rl.progress + dt * 3.0);
             rl.beepTimer = (rl.beepTimer || 0) - dt;
             if (rl.beepTimer <= 0) {
               rl.beepTimer = 0.14;
@@ -9297,7 +9469,8 @@
 
       const buildFighterInput = (rk) => {
         const ft = state.fighters[rk];
-        const raw = introLocked ? {} : (state.playerRole === rk ? Object.assign({}, pInput) : computeAIInput(dt, rk));
+        const useAI = (state.playerRole !== rk) || !!state.playerAutoPilot;
+        const raw = introLocked ? {} : (useAI ? computeAIInput(dt, rk) : Object.assign({}, pInput));
         const sup = getSupportSurfaceAt(ft.anim.pos[0], ft.anim.pos[2], ft.anim.pos[1]);
         raw.groundY = sup.y;
         raw.waterDepth = sup.roofBld ? 0.0 : (env.getWaterDepth ? env.getWaterDepth(ft.anim.pos[0], ft.anim.pos[2]) : 0.0);
@@ -9683,7 +9856,7 @@
         }
 
         if (gw.phase === 'firingBeam') {
-          if (state.playerRole === 'ghidorah' && state.cameraMode === 'follow') {
+          if (state.playerRole === 'ghidorah' && !state.playerAutoPilot && state.cameraMode === 'follow') {
             const aimVec = v3.sub(state.aim.worldPt, ro);
             const aimDist = v3.len(aimVec);
             if (aimDist > 0.35) {
@@ -9854,7 +10027,7 @@
           const foeDist = v3.len(toFoe);
           const toFoeDir = foeDist > 0.15 ? v3.scale(toFoe, 1 / foeDist) : mlFwdHoriz;
           const foeInFrontOfMouth = (toFoeDir[0] * mlFwdX + toFoeDir[2] * mlFwdZ) > 0.08;
-          if (state.playerRole === 'mothra' && state.cameraMode === 'follow') {
+          if (state.playerRole === 'mothra' && !state.playerAutoPilot && state.cameraMode === 'follow') {
             const camFwd = v3.norm([-Math.sin(cam.yaw) * Math.cos(cam.pitch), -Math.sin(cam.pitch), -Math.cos(cam.yaw) * Math.cos(cam.pitch)]);
             const aimVec = v3.sub(state.aim.worldPt, ro);
             const aimDist = v3.len(aimVec);
@@ -10032,7 +10205,7 @@
         const origRd = gzAnim.breath.beamDirWorld;
         let rd = origRd;
         const fwdX = Math.sin(gzAnim.yaw), fwdZ = Math.cos(gzAnim.yaw);
-        if (state.playerRole === 'godzilla' && state.cameraMode === 'follow') {
+        if (state.playerRole === 'godzilla' && !state.playerAutoPilot && state.cameraMode === 'follow') {
           const aimVec = v3.sub(state.aim.worldPt, ro);
           const aimDist = v3.len(aimVec);
           const toAim = aimDist > 0.25 ? v3.scale(aimVec, 1 / aimDist) : origRd;
@@ -10198,7 +10371,7 @@
           const ro = kgAnim.muzzles[m].pos;
           const origRd = kgAnim.muzzles[m].dir;
           let rd = origRd;
-          if (state.playerRole === 'ghidorah' && state.cameraMode === 'follow') {
+          if (state.playerRole === 'ghidorah' && !state.playerAutoPilot && state.cameraMode === 'follow') {
             const rgtX = Math.cos(kgAnim.yaw), rgtZ = -Math.sin(kgAnim.yaw);
             const sideAmt = m === 0 ? 0.0 : (m === 1 ? 0.26 : -0.26);
             const targetPt = [
@@ -10399,7 +10572,7 @@
             const ro = ls.origin;
             let rd = ls.dir;
             const fwdX = Math.sin(leoAnim.yaw), fwdZ = Math.cos(leoAnim.yaw);
-            if (state.playerRole === 'leo' && state.cameraMode === 'follow') {
+            if (state.playerRole === 'leo' && !state.playerAutoPilot && state.cameraMode === 'follow') {
               const aimVec = v3.sub(state.aim.worldPt, ro);
               const aimDist = v3.len(aimVec);
               const toAim = aimDist > 0.25 ? v3.scale(aimVec, 1 / aimDist) : rd;
@@ -10847,7 +11020,7 @@
             let rd = rs.dir;
             const fwdX = Math.sin(kAnim.yaw), fwdZ = Math.cos(kAnim.yaw);
             const safeFwd = v3.norm([fwdX, clamp(-Math.sin(cam.pitch - 0.12), -0.65, 0.72), fwdZ]);
-            if (ownerKey === state.playerRole && state.cameraMode === 'follow' && state.aim.worldPt) {
+            if (ownerKey === state.playerRole && !state.playerAutoPilot && state.cameraMode === 'follow' && state.aim.worldPt) {
               // Converge from Kiryu's center chest to prevent close-range left/right wrist parallax veer!
               const ctr = kAnim.chestWorldPos || rs.pos;
               const aimVec = v3.sub(state.aim.worldPt, ctr);
@@ -10900,7 +11073,7 @@
               const hp = v3.add(rs.pos, v3.scale(rd, bestT));
               spawnImpactFlare(hp, [1.0, 0.62, 0.86], 0.55, 1.35, 0.14);
               spawnPuff(hp, 5, { kind: 'streak', speed: 8.5, upSpeed: 4.0, gravity: 14.0, bounce: 0.4, size0: 0.20, size1: 0.05, color: [1.35, 0.52, 0.88, 1.0], life: 0.32 });
-              applyDamage(foeKey, rs.dmg, 6, hp, [rd[0], 0, rd[2]], [1.0, 0.58, 0.78], { isBeam: true, beamOrigin: rs.pos });
+              applyDamage(foeKey, rs.dmg, 5, hp, [rd[0], 0, rd[2]], [1.0, 0.58, 0.78], { isBeam: true, beamOrigin: rs.pos });
             } else if (hitTr) {
               detonateTrap(hitTr);
             } else if (hitBld) {
@@ -10939,7 +11112,7 @@
           let rd = origRd;
           const fwdX = Math.sin(kAnim.yaw), fwdZ = Math.cos(kAnim.yaw);
           const safeFwd = v3.norm([fwdX, clamp(-Math.sin(cam.pitch - 0.12), -0.65, 0.72), fwdZ]);
-          if (ownerKey === state.playerRole && state.cameraMode === 'follow' && state.aim.worldPt) {
+          if (ownerKey === state.playerRole && !state.playerAutoPilot && state.cameraMode === 'follow' && state.aim.worldPt) {
             const aimVec = v3.sub(state.aim.worldPt, ro);
             const aimDist = v3.len(aimVec);
             if (aimDist >= 3.2) {
@@ -10988,7 +11161,26 @@
           } else if (tFoe !== null) {
             bestT = tFoe; hitBld = null; hitTr = null; hitKind = null;
             const hp = v3.add(ro, v3.scale(rd, bestT));
-            applyDamage(foeKey, 54 * dt * kAnim.oralMaser.beamPower, 22 * dt, Math.random() < 0.30 ? hp : null, [rd[0], 0, rd[2]], [1.0, 0.55, 0.85], { isBeam: true, isOralMaser: true, beamOrigin: ro });
+            applyDamage(foeKey, 58 * dt * kAnim.oralMaser.beamPower, 22 * dt, Math.random() < 0.30 ? hp : null, [rd[0], 0, rd[2]], [1.0, 0.55, 0.85], { isBeam: true, isOralMaser: true, beamOrigin: ro });
+            // Counter-Interrupt: hitting an enemy actively charging a beam/breath/ult triggers a 0.65s electric shock stun once per cast!
+            if (!kAnim.oralMaser._shockInterrupted && foeAnim && foeF && foeF.shock && !isRoleInvulnerable(foeKey) && !isRoleGuarding(foeKey)) {
+              const foeCharging = !!(
+                (foeAnim.breath && foeAnim.breath.state === 'charging') ||
+                (foeAnim.beam && foeAnim.beam.state === 'charging') ||
+                (foeAnim.oralMaser && foeAnim.oralMaser.state === 'charging') ||
+                (foeAnim.absZero && foeAnim.absZero.active && foeAnim.absZero.timer < foeAnim.absZero.chargeDur) ||
+                (foeAnim.shineStrike && foeAnim.shineStrike.active && foeAnim.shineStrike.timer < 0.9)
+              );
+              if (foeCharging) {
+                kAnim.oralMaser._shockInterrupted = true;
+                foeF.shock.active = true; foeF.shock.timer = 0.65; foeF.shock.duration = 0.65;
+                if (foeAnim.breath && foeAnim.breath.state === 'charging') foeAnim.breath.state = 'idle';
+                if (foeAnim.beam && foeAnim.beam.state === 'charging') foeAnim.beam.state = 'idle';
+                if (foeAnim.oralMaser && foeAnim.oralMaser.state === 'charging') foeAnim.oralMaser.state = 'idle';
+                audio.playElectricShock();
+                spawnShockRing(hp, [0.55, 0.95, 1.0], 3.8, 0.30);
+              }
+            }
           } else if (hitTr) {
             detonateTrap(hitTr);
           } else if (hitBld) {
@@ -11090,7 +11282,7 @@
                 const foeInv = isRoleInvulnerable(foeKey);
                 applyDamage(foeKey, 75, 42, hp, [rd[0], 0.1, rd[2]], [0.55, 0.96, 1.0], { isBeam: true, isUlt: true, isCryoBurst: true, beamOrigin: ro });
                 if (!foeInv && typeof foeAnim.triggerFreeze === 'function') {
-                  if (foeAnim.triggerFreeze(3.4)) {
+                  if (foeAnim.triggerFreeze(4.2)) {
                     foeAnim.freeze.isAbsoluteZero = true;
                     audio.playCryoBurst();
                     spawnShockRing(hp, [0.65, 0.96, 1.0], 6.4, 0.48);
@@ -11145,7 +11337,7 @@
         let exploded = false;
         if (v3.dist(rk.pos, foeCtr) < getTargetRadius(foeKey) + 0.95) {
           exploded = true;
-          applyDamage(foeKey, rk.dmg, 12, rk.pos.slice(), [rk.dir[0], 0.12, rk.dir[2]], [1.0, 0.68, 0.25]);
+          applyDamage(foeKey, rk.dmg, 9, rk.pos.slice(), [rk.dir[0], 0.12, rk.dir[2]], [1.0, 0.68, 0.25]);
         }
         if (!exploded) {
           for (const b of env.buildings || []) {
@@ -13396,6 +13588,7 @@
 
     // 4-Stage Kaiju Championship Arcade Mode (random 4-stage ladder incl. alternate-color mirror match, 4 distinct maps, +50% HP recovery between stages!)
     function startArcade(playerRole) {
+      state.playerAutoPilot = false;
       const pRole = isValidRole(playerRole) ? playerRole : 'godzilla';
       configureMirrorSpecies(pRole);
       const others = ALL_ROLES.filter((r) => r !== pRole && isValidRole(r));
@@ -13504,6 +13697,11 @@
       setPlayerRole,
       setOpponentRole,
       setAIEnabled,
+      setPlayerAutoPilot: (flag) => {
+        const allowed = (state.gameMode === 'battle' || state.gameMode === 'training') && !(state.arcade && state.arcade.active);
+        state.playerAutoPilot = allowed ? !!flag : false;
+        return state.playerAutoPilot;
+      },
       setShowCrosshair,
       setSoftLockOn,
       setTouchJumpHeld,

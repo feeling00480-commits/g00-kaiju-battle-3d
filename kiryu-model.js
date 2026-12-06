@@ -302,19 +302,19 @@
       // Balanced 2002 MFS-3 Skill States (LMB: Laser Blades, RMB: Short-CD Wrist Railgun, E: Oral Lightning Maser, Q: Homing Rockets, Space: 2.8s Thruster Hover, F: Abs Zero)
       this.slash = { active: false, timer: 0, duration: 1.95, cooldown: 1.2, cooldownLeft: 0, hit1: false, hit2: false, hit3: false };
       this.railgun = {
-        active: false, timer: 0, duration: 0.92, cooldown: 2.2, cooldownLeft: 0, shotsFired: 0
+        active: false, timer: 0, duration: 0.92, cooldown: 2.0, cooldownLeft: 0, shotsFired: 0
       };
       this.oralMaser = {
         state: 'idle', timer: 0, chargeDur: 0.18, fireDur: 1.35, coolDur: 0.25,
-        cooldown: 6.5, cooldownLeft: 0, beamPower: 0,
+        cooldown: 6.8, cooldownLeft: 0, beamPower: 0, _shockInterrupted: false,
         muzzleWorldPos: [0, 3.5, 0.7], beamDirWorld: [0, 0, 1]
       };
       this.rockets = {
-        active: false, timer: 0, duration: 1.48, cooldown: 10.0, cooldownLeft: 0, shotsFired: 0
+        active: false, timer: 0, duration: 1.48, cooldown: 9.5, cooldownLeft: 0, shotsFired: 0
       };
       this.jump = {
-        state: 'idle', timer: 0, coilDur: 0.16, airborne: false,
-        velY: 0, velFwd: 0, cooldown: 2.0, cooldownLeft: 0, landTimer: 0
+        state: 'idle', timer: 0, coilDur: 0.08, airborne: false,
+        velY: 0, velFwd: 0, dirX: 0, dirZ: 1, cooldown: 1.65, cooldownLeft: 0, landTimer: 0
       };
       this.thruster = {
         fuel: 2.8, maxFuel: 2.8, active: false, regenDelay: 0, takeoffTimer: 0,
@@ -325,7 +325,7 @@
       };
       this.absZero = {
         active: false, timer: 0, duration: 2.15, chargeDur: 0.74, fireEnd: 1.72,
-        cooldown: 12.0, cooldownLeft: 0, ultEnergy: 20, maxUltEnergy: 100, cost: 40,
+        cooldown: 16.0, cooldownLeft: 0, ultEnergy: 10, maxUltEnergy: 100, cost: 60,
         hitApplied: false, muzzleWorldPos: [0, 2.7, 0.6], beamDirWorld: [0, 0, 1],
         firingPower: 0, chargePower: 0
       };
@@ -362,7 +362,7 @@
       this.jump.state = 'idle'; this.jump.airborne = false; this.jump.cooldownLeft = 0; this.jump.landTimer = 0;
       this.thruster.fuel = this.thruster.maxFuel; this.thruster.active = false; this.thruster.regenDelay = 0; this.thruster.takeoffTimer = 0;
       this.dash.active = false; this.dash.cooldownLeft = 0;
-      this.absZero.active = false; this.absZero.cooldownLeft = 0; this.absZero.ultEnergy = 20; this.absZero.firingPower = 0; this.absZero.chargePower = 0;
+      this.absZero.active = false; this.absZero.cooldownLeft = 0; this.absZero.ultEnergy = 10; this.absZero.firingPower = 0; this.absZero.chargePower = 0;
       this.roar.active = false;
       this.flinch.active = false;
       this.down.active = false; this.down.fatal = false;
@@ -402,7 +402,7 @@
     triggerOralMaser() {
       if (this.down.active || this.freeze.active || this.absZero.active || this.slash.active || this.railgun.active || this.rockets.active) return false;
       if (this.oralMaser.state !== 'idle' || this.oralMaser.cooldownLeft > 0) return false;
-      this.oralMaser.state = 'charging'; this.oralMaser.timer = 0;
+      this.oralMaser.state = 'charging'; this.oralMaser.timer = 0; this.oralMaser._shockInterrupted = false;
       return true;
     }
 
@@ -420,9 +420,17 @@
       return true;
     }
 
-    triggerJump() {
+    triggerJump(dirX, dirZ) {
       if (this.down.active || this.freeze.active || this.absZero.active) return false;
-      if (this.jump.state !== 'idle' || this.jump.cooldownLeft > 0 || this.thruster.fuel < 0.35) return false;
+      if (this.jump.state !== 'idle' || this.jump.cooldownLeft > 0 || this.thruster.fuel < 0.30) return false;
+      // Allow crisp reactive thruster-leap cancel out of standard attack recovery
+      this.slash.active = false;
+      this.railgun.active = false;
+      this.rockets.active = false;
+      const l = Math.hypot(dirX || 0, dirZ || 0);
+      this.jump.dirX = l > 0.01 ? dirX / l : Math.sin(this.yaw);
+      this.jump.dirZ = l > 0.01 ? dirZ / l : Math.cos(this.yaw);
+      if (l > 0.01) this.yaw = Math.atan2(this.jump.dirX, this.jump.dirZ);
       this.jump.state = 'coil'; this.jump.timer = 0;
       this.jump.cooldownLeft = this.jump.cooldown;
       return true;
@@ -570,18 +578,18 @@
         else { this.pos[1] = this.groundY; this.launchVel[1] = 0; }
       }
 
-      // Locomotion & Movement (Balanced base moveSpeed = 2.75!)
+      // Locomotion & Movement (Balanced base moveSpeed = 3.15 with responsive strafing!)
       const locked = this.down.active || this.freeze.active || this.absZero.active;
       const waterSlow = (input.waterDepth || 0) > 0.25 ? 0.80 : 1.0;
       const webMult = input.slowMult !== undefined ? input.slowMult : 1.0;
       let moveMult = 1.0;
-      if (this.railgun.active) moveMult = 0.35;
-      else if (this.oralMaser.state === 'firing') moveMult = 0.28;
-      else if (this.rockets.active) moveMult = 0.40;
-      else if (this.slash.active) moveMult = 0.45;
-      else if (this.jump.state === 'coil') moveMult = 0.15;
+      if (this.railgun.active) moveMult = 0.55;
+      else if (this.oralMaser.state === 'firing') moveMult = 0.45;
+      else if (this.rockets.active) moveMult = 0.58;
+      else if (this.slash.active) moveMult = 0.50;
+      else if (this.jump.state === 'coil') moveMult = 0.30;
 
-      const maxMoveSpeed = (locked ? 0 : 2.75) * moveMult * waterSlow * webMult;
+      const maxMoveSpeed = (locked ? 0 : 3.15) * moveMult * waterSlow * webMult;
       let vx = 0, vz = 0;
       const hasWorldMove = input.worldMoveX !== undefined && input.worldMoveZ !== undefined &&
                            (Math.abs(input.worldMoveX) > 0.01 || Math.abs(input.worldMoveZ) > 0.01);
@@ -620,10 +628,10 @@
         if (this.jump.timer >= this.jump.coilDur) {
           this.jump.state = 'air';
           this.jump.airborne = true;
-          this.jump.velY = 8.2;
-          this.jump.velFwd = 7.4;
-          this.thruster.fuel = Math.max(0, this.thruster.fuel - 0.35);
-          this.thruster.regenDelay = 0.55;
+          this.jump.velY = 8.4;
+          this.jump.velFwd = 12.6;
+          this.thruster.fuel = Math.max(0, this.thruster.fuel - 0.30);
+          this.thruster.regenDelay = 0.50;
           this.thruster.takeoffTimer = 0.38;
           this.thruster.active = true;
         }
@@ -631,14 +639,14 @@
         if (input.hoverHeld && this.thruster.fuel > 0.02 && !this.down.active && !this.freeze.active) {
           this.thruster.active = true;
           this.thruster.fuel = Math.max(0, this.thruster.fuel - dt);
-          this.thruster.regenDelay = 0.55;
+          this.thruster.regenDelay = 0.50;
           // Smooth thruster hover / gentle climb (2.8s total fuel)
-          const targetVy = (this.pos[1] - this.groundY < 5.8) ? 1.35 : 0.0;
+          const targetVy = (this.pos[1] - this.groundY < 5.8) ? 1.45 : 0.0;
           this.jump.velY += (targetVy - this.jump.velY) * Math.min(1, dt * 8.5);
           if (hasWorldMove) {
             const ml = Math.hypot(input.worldMoveX, input.worldMoveZ) || 1;
-            vx = (input.worldMoveX / Math.max(1, ml)) * 3.55;
-            vz = (input.worldMoveZ / Math.max(1, ml)) * 3.55;
+            vx = (input.worldMoveX / Math.max(1, ml)) * 4.10;
+            vz = (input.worldMoveZ / Math.max(1, ml)) * 4.10;
           }
         } else {
           // Thrusters off -> ZERO slow-fall deceleration! Heavy 36,000-ton drop!
@@ -646,9 +654,9 @@
           this.jump.velY -= 22.5 * dt;
         }
         this.pos[1] += this.jump.velY * dt;
-        vx += Math.sin(this.yaw) * this.jump.velFwd;
-        vz += Math.cos(this.yaw) * this.jump.velFwd;
-        this.jump.velFwd *= Math.max(0, 1 - dt * 2.2);
+        vx += this.jump.dirX * this.jump.velFwd;
+        vz += this.jump.dirZ * this.jump.velFwd;
+        this.jump.velFwd *= Math.max(0, 1 - dt * 2.5);
         if (this.pos[1] <= this.groundY && this.jump.velY <= 0) {
           this.pos[1] = this.groundY;
           this.jump.state = 'idle';

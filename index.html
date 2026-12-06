@@ -1643,6 +1643,7 @@
           <div class="pause-row">
             <div class="pause-sec-lbl">畫面與操控</div>
             <div class="pause-toggles-inline">
+              <button id="btnPauseAutoPilot" class="pause-btn hidden-el">自動託管：關</button>
               <button id="btnPauseTrainAI" class="pause-btn hidden-el">訓練 AI：關</button>
               <button id="btnPauseShowEnv" class="pause-btn hidden-el">背景：純灰棚</button>
               <button id="btnPauseCrosshair" class="pause-btn">輔助準心：關</button>
@@ -1686,9 +1687,9 @@
             <div class="key-row"><span><kbd>左鍵</kbd></span><span>重咬 / 三頭蛇撲 / 猛力衝撞 / 鐳射刃三段連斬</span></div>
             <div class="key-row"><span><kbd>右鍵</kbd></span><span>原子吐息 / 引力光線 / 吐絲 / 0式雙腕收束電磁砲</span></div>
             <div class="key-row"><span><kbd>E</kbd></span><span>舉臂格擋 / 側閃 / 白絲護甲 / 99式2連裝鎂射砲</span></div>
-            <div class="key-row"><span><kbd>Q</kbd></span><span>重型甩尾 / 藍引力場 / 蜘蛛網 / 按住 0.5 秒鎖定肩部火箭</span></div>
-            <div class="key-row"><span><kbd>Space</kbd></span><span>前衝突進 / 飛行 / 彈跳 / 機龍長按懸停・雙擊推進衝刺</span></div>
-            <div class="key-row"><span><kbd>F</kbd></span><span>過載紅光 / 趴地 / 摩斯拉必殺 / 3式絕對零度砲 (40%能)</span></div>
+            <div class="key-row"><span><kbd>Q</kbd></span><span>重型甩尾 / 藍引力場 / 蜘蛛網 / 按住 0.3 秒鎖定肩部火箭</span></div>
+            <div class="key-row"><span><kbd>Space</kbd></span><span>前衝突進 / 飛行 / 彈跳 / 機龍單擊推進跳躍・長按懸停</span></div>
+            <div class="key-row"><span><kbd>F</kbd></span><span>過載紅光 / 趴地 / 摩斯拉必殺 / 3式絕對零度砲 (60%能)</span></div>
             <div class="key-row"><span><kbd>R</kbd> / <kbd>ESC</kbd></span><span>重置開局（爭霸戰停用防誤觸） / 設定選單</span></div>
           </div>
           <div class="key-card">
@@ -2000,6 +2001,7 @@
       const champPortrait = document.getElementById('champPortrait');
       const champSummary = document.getElementById('champSummary');
       const champRecord = document.getElementById('champRecord');
+      const btnPauseAutoPilot = document.getElementById('btnPauseAutoPilot');
       const btnPauseTrainAI = document.getElementById('btnPauseTrainAI');
       const btnPauseShowEnv = document.getElementById('btnPauseShowEnv');
       const btnPauseCrosshair = document.getElementById('btnPauseCrosshair');
@@ -2366,6 +2368,16 @@
             ? '觸控：強制顯示'
             : (touchPref === 'off' ? '觸控：隱藏' : '觸控：自動');
           btnPauseTouchToggle.classList.toggle('is-active', touchPref === 'on');
+
+          const canAutoPilot = (st.gameMode === 'battle' || isTraining) && !isArcade;
+          if (btnPauseAutoPilot) {
+            btnPauseAutoPilot.classList.toggle('hidden-el', !canAutoPilot);
+            if (!canAutoPilot && st.playerAutoPilot) arena.setPlayerAutoPilot(false);
+            if (canAutoPilot) {
+              btnPauseAutoPilot.textContent = st.playerAutoPilot ? '自動託管：開' : '自動託管：關';
+              btnPauseAutoPilot.classList.toggle('is-active', !!st.playerAutoPilot);
+            }
+          }
 
           btnPauseTrainAI.classList.toggle('hidden-el', !isTraining);
           if (isTraining) {
@@ -3538,6 +3550,12 @@
       if (btnMapForest) btnMapForest.onclick = () => switchPauseMap('forest');
       if (btnMapHimeji) btnMapHimeji.onclick = () => switchPauseMap('himeji');
       if (btnMapMetro) btnMapMetro.onclick = () => switchPauseMap('metropolis');
+      if (btnPauseAutoPilot) {
+        btnPauseAutoPilot.onclick = () => {
+          arena.setPlayerAutoPilot(!arena.state.playerAutoPilot);
+          syncPauseOverlay(arena.state.paused, arena.state);
+        };
+      }
       btnPauseTrainAI.onclick = () => {
         arena.setAIEnabled(!arena.state.aiEnabled);
         syncPauseOverlay(arena.state.paused, arena.state);
