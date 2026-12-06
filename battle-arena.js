@@ -7016,9 +7016,9 @@
       const pAnim = state.fighters[state.playerRole].anim;
       cam.yaw = cam.wantYaw = pAnim.yaw + Math.PI;
       cam.pitch = cam.wantPitch = state.playerRole === 'mothra' ? 0.24 : 0.20;
-      cam.dist = state.playerRole === 'ghidorah' ? 11.8 : (state.playerRole === 'mothra' ? 9.2 : 10.2);
+      cam.dist = state.playerRole === 'ghidorah' ? 11.8 : (state.playerRole === 'kiryu' ? 11.4 : (state.playerRole === 'mothra' ? 9.2 : 10.2));
       cam.curDist = cam.dist;
-      cam.target = [pAnim.pos[0], pAnim.pos[1] + (state.playerRole === 'mothra' ? 1.35 : 2.2), pAnim.pos[2]];
+      cam.target = [pAnim.pos[0], pAnim.pos[1] + (state.playerRole === 'mothra' ? 1.35 : (state.playerRole === 'kiryu' ? 2.75 : 2.2)), pAnim.pos[2]];
     }
 
     const keys = {};
@@ -7374,6 +7374,7 @@
         kiryuAnim.railgun.cooldownLeft = 0;
         kiryuAnim.rockets.cooldownLeft = 0;
         kiryuAnim.jump.cooldownLeft = 0;
+        if (kiryuAnim.dash) kiryuAnim.dash.cooldownLeft = 0;
         kiryuAnim.thruster.fuel = kiryuAnim.thruster.maxFuel;
         kiryuAnim.absZero.cooldownLeft = 0;
         kiryuAnim.absZero.ultEnergy = kiryuAnim.absZero.maxUltEnergy;
@@ -7531,6 +7532,28 @@
           return true;
         }
       } else if (state.playerRole === 'kiryu' && kiryuAnim) {
+        const nowMs = performance.now();
+        if (nowMs - kiryuLastSpaceTapMs <= 300) {
+          kiryuLastSpaceTapMs = 0;
+          const fwdYaw = (state.cameraMode === 'follow') ? (cam.yaw + Math.PI) : kiryuAnim.yaw;
+          let dx = Math.sin(fwdYaw), dz = Math.cos(fwdYaw);
+          // Allow directional thruster dash if player is holding WASD / touch joystick!
+          const kF = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0) + (touchMove.fwd || 0);
+          const kR = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) + (touchMove.right || 0);
+          if (Math.hypot(kF, kR) > 0.15) {
+            const cFwdX = Math.sin(fwdYaw), cFwdZ = Math.cos(fwdYaw);
+            const cRgtX = -Math.cos(fwdYaw), cRgtZ = Math.sin(fwdYaw);
+            dx = cFwdX * kF + cRgtX * kR;
+            dz = cFwdZ * kF + cRgtZ * kR;
+          }
+          if (kiryuAnim.triggerThrusterDash(dx, dz)) {
+            audio.playEvadeWhoosh();
+            state.shake = Math.max(state.shake, 0.16);
+            spawnShockRing([kiryuAnim.pos[0], kiryuAnim.pos[1] + 1.8, kiryuAnim.pos[2]], [0.55, 0.94, 1.0], 2.8, 0.28);
+            return true;
+          }
+        }
+        kiryuLastSpaceTapMs = nowMs;
         if (kiryuAnim.triggerJump()) {
           audio.playStomp(0.95, state.gameMode !== 'showcase' && env.isWaterAt(kiryuAnim.pos[0], kiryuAnim.pos[2]));
           audio.playEvadeWhoosh();
@@ -7545,6 +7568,7 @@
       return false;
     }
 
+    let kiryuLastSpaceTapMs = 0;
     let evadeAltSign = 1;
     function triggerPlayerSkillE() {
       if (state.winner || state.battleIntro.active || isPlayerCocooned()) return false;
@@ -9031,7 +9055,7 @@
           const hDist = Math.hypot(dxF, dzF);
           if (hDist > 1.2) {
             // Toe-in by atan2(shOffset, hDist) so the right-shoulder camera crosshair aims DEAD-CENTER at the enemy even at point-blank range!
-            const shOff = 0.65;
+            const shOff = state.playerRole === 'kiryu' ? 1.48 : 0.65;
             const targetCamYaw = Math.atan2(dxF, dzF) + Math.PI + Math.atan2(shOff, Math.max(3.2, hDist));
             const yDiff = Math.atan2(Math.sin(targetCamYaw - cam.wantYaw), Math.cos(targetCamYaw - cam.wantYaw));
             cam.wantYaw += yDiff * (1.0 - Math.exp(-3.6 * dt));
@@ -11036,7 +11060,7 @@
                 const foeInv = isRoleInvulnerable(foeKey);
                 applyDamage(foeKey, 75, 42, hp, [rd[0], 0.1, rd[2]], [0.55, 0.96, 1.0], { isBeam: true, isUlt: true, isCryoBurst: true, beamOrigin: ro });
                 if (!foeInv && typeof foeAnim.triggerFreeze === 'function') {
-                  if (foeAnim.triggerFreeze(2.2)) {
+                  if (foeAnim.triggerFreeze(3.4)) {
                     foeAnim.freeze.isAbsoluteZero = true;
                     audio.playCryoBurst();
                     spawnShockRing(hp, [0.65, 0.96, 1.0], 6.4, 0.48);
@@ -11258,10 +11282,11 @@
       // Update Damped Over-The-Shoulder Action Camera Target!
       const pAnim = state.fighters[state.playerRole].anim;
       if (state.cameraMode === 'follow') {
-        const shRightX = Math.cos(cam.yaw) * 0.65;
-        const shRightZ = -Math.sin(cam.yaw) * 0.65;
+        const shOff = state.playerRole === 'kiryu' ? 1.48 : 0.65;
+        const shRightX = Math.cos(cam.yaw) * shOff;
+        const shRightZ = -Math.sin(cam.yaw) * shOff;
         const tx = pAnim.pos[0] + shRightX;
-        const ty = pAnim.pos[1] + (state.playerRole === 'ghidorah' ? 2.45 : (state.playerRole === 'mothra' ? 1.35 : 2.25));
+        const ty = pAnim.pos[1] + (state.playerRole === 'ghidorah' ? 2.45 : (state.playerRole === 'kiryu' ? 2.75 : (state.playerRole === 'mothra' ? 1.35 : 2.25)));
         const tz = pAnim.pos[2] + shRightZ;
         cam.target[0] = lerp(cam.target[0], tx, 1 - Math.exp(-8.0 * dt));
         cam.target[1] = lerp(cam.target[1], ty, 1 - Math.exp(-7.5 * dt));

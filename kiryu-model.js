@@ -320,6 +320,9 @@
         fuel: 2.8, maxFuel: 2.8, active: false, regenDelay: 0, takeoffTimer: 0,
         nozzleL: [0, 2.5, -0.5], nozzleR: [0, 2.5, -0.5], nozzleDir: [0, -0.7, -0.7]
       };
+      this.dash = {
+        active: false, timer: 0, duration: 0.34, cooldown: 2.5, cooldownLeft: 0, dirX: 0, dirZ: 1
+      };
       this.absZero = {
         active: false, timer: 0, duration: 2.15, chargeDur: 0.74, fireEnd: 1.72,
         cooldown: 12.0, cooldownLeft: 0, ultEnergy: 20, maxUltEnergy: 100, cost: 40,
@@ -328,10 +331,11 @@
       };
       this.roar = { active: false, timer: 0, duration: 1.4 };
       this.flinch = { active: false, timer: 0, duration: 0.32, intensity: 0 };
-      this.down = { active: false, timer: 0, duration: 2.1, fatal: false, fallSign: 1 };
+      this.down = { active: false, timer: 0, duration: 2.25, fatal: false, fallSign: 1, impactDone: false };
       this.freeze = { active: false, timer: 0, duration: 0, dmgAccum: 0, isAbsoluteZero: false };
       this.gravityLift = { active: false, timer: 0, duration: 0, vy: 0 };
       this.gravitySusp = { active: false, timer: 0, duration: 0 };
+      this.gravBlend = 0;
       this.launchVel = [0, 0, 0];
 
       this.headWorldPos = [0, 3.6, 0.4];
@@ -357,6 +361,7 @@
       this.rockets.active = false; this.rockets.cooldownLeft = 0;
       this.jump.state = 'idle'; this.jump.airborne = false; this.jump.cooldownLeft = 0; this.jump.landTimer = 0;
       this.thruster.fuel = this.thruster.maxFuel; this.thruster.active = false; this.thruster.regenDelay = 0; this.thruster.takeoffTimer = 0;
+      this.dash.active = false; this.dash.cooldownLeft = 0;
       this.absZero.active = false; this.absZero.cooldownLeft = 0; this.absZero.ultEnergy = 20; this.absZero.firingPower = 0; this.absZero.chargePower = 0;
       this.roar.active = false;
       this.flinch.active = false;
@@ -423,6 +428,25 @@
       return true;
     }
 
+    triggerThrusterDash(dirX, dirZ) {
+      if (this.down.active || this.freeze.active || this.absZero.active) return false;
+      if (this.dash.active || this.dash.cooldownLeft > 0 || this.thruster.fuel < 0.85) return false;
+      // Cancel initial jump coil/small hop if double-tap happened right after first tap
+      if (this.jump.state === 'coil') { this.jump.state = 'idle'; this.jump.timer = 0; }
+      const l = Math.hypot(dirX || 0, dirZ || 0);
+      this.dash.dirX = l > 0.01 ? dirX / l : Math.sin(this.yaw);
+      this.dash.dirZ = l > 0.01 ? dirZ / l : Math.cos(this.yaw);
+      this.yaw = Math.atan2(this.dash.dirX, this.dash.dirZ);
+      this.dash.active = true;
+      this.dash.timer = 0;
+      this.dash.cooldownLeft = this.dash.cooldown;
+      this.thruster.fuel = Math.max(0, this.thruster.fuel - 0.95);
+      this.thruster.regenDelay = 0.60;
+      this.thruster.takeoffTimer = 0.36;
+      this.thruster.active = true;
+      return true;
+    }
+
     triggerAbsZero(forceAllow) {
       if (this.down.active || this.freeze.active || this.absZero.active) return false;
       if (!forceAllow && (this.absZero.cooldownLeft > 0 || this.absZero.ultEnergy < this.absZero.cost)) return false;
@@ -454,6 +478,7 @@
       this.oralMaser.state = 'idle'; this.oralMaser.beamPower = 0;
       this.down.active = true; this.down.timer = 0; this.down.fatal = !!fatal;
       this.down.fallSign = (Math.random() < 0.5) ? 1 : -1;
+      this.down.impactDone = false;
     }
 
     triggerFreeze(duration = 2.2) {
@@ -500,6 +525,7 @@
       if (this.railgun.cooldownLeft > 0) this.railgun.cooldownLeft = Math.max(0, this.railgun.cooldownLeft - dt);
       if (this.rockets.cooldownLeft > 0) this.rockets.cooldownLeft = Math.max(0, this.rockets.cooldownLeft - dt);
       if (this.jump.cooldownLeft > 0) this.jump.cooldownLeft = Math.max(0, this.jump.cooldownLeft - dt);
+      if (this.dash.cooldownLeft > 0) this.dash.cooldownLeft = Math.max(0, this.dash.cooldownLeft - dt);
       if (this.absZero.cooldownLeft > 0) this.absZero.cooldownLeft = Math.max(0, this.absZero.cooldownLeft - dt);
       if (this.jump.landTimer > 0) this.jump.landTimer = Math.max(0, this.jump.landTimer - dt);
 
@@ -637,6 +663,21 @@
         else this.thruster.fuel = Math.min(this.thruster.maxFuel, this.thruster.fuel + dt * 0.85);
         if (!this.gravityLift.active && !this.gravitySusp.active && this.launchVel[1] <= 0) {
           this.pos[1] += (this.groundY - this.pos[1]) * Math.min(1, dt * 16.0);
+        }
+      }
+
+      // Double-Tap Space Forward Thruster Dash (Pure horizontal jet boost — NO damage reduction / NO invulnerability!)
+      if (this.dash.active) {
+        this.dash.timer += dt;
+        if (this.dash.timer < this.dash.duration) {
+          this.thruster.active = true;
+          const u = this.dash.timer / this.dash.duration;
+          const dashSpd = 18.5 * Math.pow(1.0 - u * 0.65, 0.85);
+          vx = this.dash.dirX * dashSpd;
+          vz = this.dash.dirZ * dashSpd;
+          if (this.jump.state === 'air') this.jump.velY = Math.max(this.jump.velY, -1.5);
+        } else {
+          this.dash.active = false;
         }
       }
 
@@ -787,6 +828,19 @@
         const sq = Math.sin((this.jump.landTimer / 0.34) * Math.PI);
         pelY -= 0.30 * sq; torsoPitch += 0.20 * sq;
         legBendL = legBendR = 0.16 + 0.60 * sq;
+      }
+
+      // 3b) Double-Tap Forward Thruster Dash Pose (Sleek Low Jet-Boost Forward Lean!)
+      if (this.dash.active) {
+        const dp = Math.sin(Math.min(1, this.dash.timer / this.dash.duration) * Math.PI);
+        pelY -= 0.16 * dp;
+        torsoPitch += 0.34 * dp;
+        neckPitch -= 0.18 * dp;
+        backpackPitch -= 0.16 * dp;
+        legBendL = 0.42 + 0.24 * dp; strideL = +0.36 * dp; footExtraL = 0.28 * dp;
+        legBendR = 0.56 + 0.18 * dp; strideR = -0.24 * dp; footExtraR = 0.32 * dp;
+        shLZ = -0.52; shLY = -0.45 * dp; elLY = -0.55;
+        shRZ = +0.52; shRY = +0.45 * dp; elRY = +0.55;
       }
 
       // 4) Left-Click: Full-Body 3-Hit Laser Blade Slash Combo
@@ -1009,20 +1063,117 @@
         }
       }
 
-      // 9) Flinch / Knockdown
+      // 9) Flinch / Anti-Gravity Suspension Struggle / Multi-Phase Mechanical Knockdown & Hydraulic Get-Up
       if (this.flinch.active) {
         const fp = Math.sin((this.flinch.timer / this.flinch.duration) * Math.PI) * this.flinch.intensity;
         torsoPitch -= 0.24 * fp; headPitch -= 0.22 * fp; jawOpen = Math.max(jawOpen, 0.28 * fp);
       }
+
+      // 9a) Anti-Gravity Tractor Beam Lift & Helpless Struggling Pose (Smoothly blended!)
+      const isGrav = !!(this.gravityLift.active || this.gravitySusp.active);
+      this.gravBlend += ((isGrav ? 1 : 0) - (this.gravBlend || 0)) * Math.min(1, dt * 7.5);
+      if (this.gravBlend > 0.02 && !this.down.active) {
+        const gb = this.gravBlend;
+        const f1 = Math.sin(t * 11.5), f2 = Math.cos(t * 9.2), f3 = Math.sin(t * 15.8);
+        pelPitch = pelPitch * (1 - gb) + (-0.46 + 0.14 * f2) * gb;
+        pelRoll  = pelRoll  * (1 - gb) + (0.24 * f1) * gb;
+        waistYaw += 0.22 * f2 * gb;
+        torsoPitch += (-0.18 + 0.12 * f1) * gb;
+        neckPitch += (-0.22 + 0.10 * f3) * gb;
+        headPitch += (-0.18 + 0.12 * f2) * gb;
+        headYaw += 0.26 * f1 * gb;
+        jawOpen = Math.max(jawOpen, (0.34 + 0.14 * Math.abs(f3)) * gb);
+        // Frantic alternating leg thrashing & dangling ankles
+        legBendL = legBendL * (1 - gb) + (0.48 + 0.34 * Math.max(0, f1)) * gb;
+        legBendR = legBendR * (1 - gb) + (0.48 + 0.34 * Math.max(0, -f1)) * gb;
+        strideL  = strideL  * (1 - gb) + (0.44 * f1) * gb;
+        strideR  = strideR  * (1 - gb) + (-0.44 * f1) * gb;
+        splayL += 0.18 * gb; splayR -= 0.18 * gb;
+        footExtraL = footExtraL * (1 - gb) + (0.52 + 0.18 * f3) * gb;
+        footExtraR = footExtraR * (1 - gb) + (0.52 - 0.18 * f3) * gb;
+        // Arms flailing wide & reaching out against zero-G pull
+        shLZ = shLZ * (1 - gb) + (-0.18 + 0.24 * f2) * gb;
+        shLX = shLX * (1 - gb) + (-0.35 + 0.32 * f1) * gb;
+        shLY = shLY * (1 - gb) + (0.48 * f3) * gb;
+        elLY = elLY * (1 - gb) + (-0.42 - 0.38 * Math.abs(f2)) * gb;
+        shRZ = shRZ * (1 - gb) + (0.18 - 0.24 * f2) * gb;
+        shRX = shRX * (1 - gb) + (-0.35 - 0.32 * f1) * gb;
+        shRY = shRY * (1 - gb) + (-0.48 * f3) * gb;
+        elRY = elRY * (1 - gb) + (0.42 + 0.38 * Math.abs(f2)) * gb;
+        tailSwayAmp = 2.6;
+      }
+
+      // 9b) 4-Stage Mechanical Knockdown -> Ground Slam Bounce -> Struggling -> Hydraulic Push-Up Recovery!
       if (this.down.active) {
-        const dtNorm = this.down.fatal
-          ? Math.min(1, this.down.timer / 0.85)
-          : (this.down.timer < 0.55 ? this.down.timer / 0.55 : (this.down.timer > 1.55 ? 1 - (this.down.timer - 1.55) / 0.55 : 1));
-        const dp = mechStep(dtNorm);
-        pelY -= 1.18 * dp;
-        pelPitch = -1.32 * dp;
-        pelRoll = 0.22 * this.down.fallSign * dp;
-        legBendL = legBendR = 0.35 * dp;
+        const dtT = this.down.timer;
+        const fs = this.down.fallSign;
+        if (dtT < 0.52) {
+          // Stage 1: Heavy Stagger & Backward Topple + Arm Flail
+          const u = dtT / 0.52;
+          const fall = Math.pow(u, 1.85);
+          const flail = Math.sin(u * Math.PI);
+          pelY -= 1.24 * fall;
+          pelPitch = -1.36 * fall;
+          pelRoll = 0.28 * fs * fall;
+          torsoPitch = -0.26 * flail + 0.10 * fall;
+          neckPitch = -0.24 * flail + 0.16 * fall;
+          headYaw = 0.32 * fs * fall;
+          jawOpen = 0.42 * flail + 0.16 * fall;
+          legBendL = 0.22 + 0.44 * fall; strideL = -0.32 * fall; footExtraL = 0.45 * fall;
+          legBendR = 0.18 + 0.20 * fall; strideR = +0.26 * fall; footExtraR = 0.38 * fall;
+          splayL = 0.16 * fall; splayR = -0.22 * fall;
+          shLZ = -0.15 * flail - 0.52 * fall; shLY = +0.55 * flail + 0.25 * fall; elLY = -0.35 - 0.45 * fall;
+          shRZ = +0.15 * flail + 0.52 * fall; shRY = -0.55 * flail - 0.25 * fall; elRY = +0.35 + 0.45 * fall;
+        } else if (this.down.fatal || dtT < 1.48) {
+          // Stage 2: Ground Impact Bounce + Splayed Mech Body + Subtle Servo Shudder
+          if (!this.down.impactDone) {
+            this.down.impactDone = true;
+            ev.stomps.push({ pos: [this.pos[0], this.groundY, this.pos[2]], heavy: true, intensity: 1.15 });
+          }
+          const sinceHit = dtT - 0.52;
+          const bounce = Math.exp(-sinceHit * 9.0) * Math.sin(sinceHit * 22.0) * 0.12;
+          const twitch = this.down.fatal ? Math.exp(-sinceHit * 2.2) * Math.sin(t * 28) * 0.04 : Math.sin(t * 16) * 0.035;
+          pelY -= (1.24 - bounce);
+          pelPitch = -1.36 + bounce * 0.4;
+          pelRoll = 0.28 * fs + twitch;
+          torsoPitch = 0.10 + twitch;
+          neckPitch = 0.18 + (this.down.fatal ? 0.08 : Math.sin(t * 8) * 0.06);
+          headYaw = 0.34 * fs;
+          jawOpen = this.down.fatal ? 0.10 : 0.18 + Math.abs(Math.sin(t * 6)) * 0.08;
+          legBendL = 0.66 + twitch; strideL = -0.34; footExtraL = 0.48;
+          legBendR = 0.34 - twitch; strideR = +0.28; footExtraR = 0.42;
+          splayL = 0.18; splayR = -0.24;
+          shLZ = -0.52; shLY = +0.28 + twitch; elLY = -0.78;
+          shRZ = +0.52; shRY = -0.28 - twitch; elRY = +0.78;
+        } else if (dtT < 1.90) {
+          // Stage 3: Hydraulic Push-Up onto Knees & Hands Bracing Forward
+          const u = mechStep((dtT - 1.48) / 0.42);
+          pelY -= 1.24 * (1 - u) + 0.46 * u;
+          pelPitch = -1.36 * (1 - u) + 0.18 * u;
+          pelRoll = 0.28 * fs * (1 - u);
+          torsoPitch = 0.10 * (1 - u) + 0.34 * u;
+          neckPitch = 0.18 * (1 - u) - 0.14 * u;
+          headYaw = 0.34 * fs * (1 - u);
+          jawOpen = 0.18 * (1 - u);
+          legBendL = 0.66 * (1 - u) + 0.72 * u; strideL = -0.34 * (1 - u) - 0.26 * u; footExtraL = 0.48 * (1 - u);
+          legBendR = 0.34 * (1 - u) + 0.58 * u; strideR = +0.28 * (1 - u) + 0.22 * u; footExtraR = 0.42 * (1 - u);
+          splayL = 0.18 * (1 - u) + 0.12 * u; splayR = -0.24 * (1 - u) - 0.12 * u;
+          shLZ = -0.52 * (1 - u) - 0.40 * u; shLY = +0.28 * (1 - u) - 0.45 * u; elLY = -0.78 * (1 - u) - 0.65 * u;
+          shRZ = +0.52 * (1 - u) + 0.40 * u; shRY = -0.28 * (1 - u) + 0.45 * u; elRY = +0.78 * (1 - u) + 0.65 * u;
+        } else {
+          // Stage 4: Servo Stand-Up & Stabilize into Combat Guard
+          const u = mechStep(clamp((dtT - 1.90) / 0.35, 0, 1));
+          const inv = 1 - u;
+          pelY -= 0.46 * inv;
+          pelPitch = 0.18 * inv + 0.03 * u;
+          torsoPitch = 0.34 * inv;
+          neckPitch = -0.14 * inv;
+          legBendL = 0.72 * inv + 0.16 * u; strideL = -0.26 * inv;
+          legBendR = 0.58 * inv + 0.16 * u; strideR = +0.22 * inv;
+          splayL = 0.12 * inv + 0.06 * u; splayR = -0.12 * inv - 0.06 * u;
+          shLZ = -0.40 * inv - 0.66 * u; shLY = -0.45 * inv + 0.10 * u; elLY = -0.65 * inv - 0.82 * u;
+          shRZ = +0.40 * inv + 0.66 * u; shRY = +0.45 * inv - 0.10 * u; elRY = +0.65 * inv + 0.82 * u;
+        }
       }
 
       // ==================== Solve All 24 Bone Matrices ====================

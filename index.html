@@ -520,7 +520,7 @@
     /* Right-Bottom Semi-Transparent Circular SVG Skill Icon Cluster */
     #skillCluster {
       position: fixed; right: max(16px, env(safe-area-inset-right, 16px)); bottom: max(16px, env(safe-area-inset-bottom, 16px));
-      width: 224px; height: 204px; pointer-events: none;
+      width: 244px; height: 204px; pointer-events: none;
     }
     .tbtn {
       position: absolute; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.46);
@@ -555,15 +555,15 @@
     #tbtnBite .cd-num, #tbtnBreath .cd-num { font-size: 19px; }
     .tbtn.on-cd .cd-num { display: flex; }
 
-    /* Ergonomic Layout: Equal-Sized Bite & Breath Side-by-Side at Bottom, 4 Skills Arcing Above (F-Form in Translucent Red!) */
+    /* Ergonomic Mobile Action Layout: Jump/Fly to the Left of the 2 Attack Buttons, E / Q / F Arcing Cleanly Above */
     #tbtnBite   { width: 64px; height: 64px; right: 14px;  bottom: 8px;   border-color: rgba(255,255,255,0.68); }
     #tbtnBreath { width: 64px; height: 64px; right: 92px;  bottom: 8px;   border-color: rgba(255,255,255,0.78); box-shadow: inset 0 1px 2px rgba(255,255,255,0.28), 0 0 12px rgba(255,255,255,0.16), 0 4px 14px rgba(0,0,0,0.38); }
     #tbtnBreath.role-kg { border-color: rgba(255,255,255,0.78); }
-    #tbtnSkillE { width: 50px; height: 50px; right: 162px; bottom: 54px; }
-    #tbtnSkillQ { width: 50px; height: 50px; right: 120px; bottom: 98px; }
-    #tbtnJump   { width: 50px; height: 50px; right: 60px;  bottom: 106px; }
+    #tbtnJump   { width: 54px; height: 54px; right: 168px; bottom: 10px; }
+    #tbtnSkillE { width: 50px; height: 50px; right: 132px; bottom: 84px; }
+    #tbtnSkillQ { width: 50px; height: 50px; right: 68px;  bottom: 92px; }
     #tbtnForm   {
-      width: 48px; height: 48px; right: 2px; bottom: 86px;
+      width: 48px; height: 48px; right: 6px; bottom: 84px;
       border-color: rgba(255, 98, 82, 0.80);
       background: radial-gradient(circle at 35% 28%, rgba(255, 96, 78, 0.30) 0%, rgba(140, 22, 18, 0.42) 65%, rgba(76, 10, 10, 0.52) 100%);
       box-shadow: inset 0 1px 2px rgba(255, 185, 170, 0.28), 0 0 12px rgba(255, 68, 48, 0.24), 0 4px 12px rgba(0,0,0,0.38);
@@ -1555,7 +1555,7 @@
             <div class="key-row"><span><kbd>右鍵</kbd></span><span>原子吐息 / 引力光線 / 吐絲 / 0式雙腕收束電磁砲</span></div>
             <div class="key-row"><span><kbd>E</kbd></span><span>舉臂格擋 / 側閃 / 白絲護甲 / 99式2連裝鎂射砲</span></div>
             <div class="key-row"><span><kbd>Q</kbd></span><span>重型甩尾 / 藍引力場 / 蜘蛛網 / 按住 0.5 秒鎖定肩部火箭</span></div>
-            <div class="key-row"><span><kbd>Space</kbd></span><span>前衝突進 / 飛行 / 彈跳 / 機龍推進器懸停（按住）</span></div>
+            <div class="key-row"><span><kbd>Space</kbd></span><span>前衝突進 / 飛行 / 彈跳 / 機龍長按懸停・雙擊推進衝刺</span></div>
             <div class="key-row"><span><kbd>F</kbd></span><span>過載紅光 / 趴地 / 摩斯拉必殺 / 3式絕對零度砲 (40%能)</span></div>
             <div class="key-row"><span><kbd>R</kbd> / <kbd>ESC</kbd></span><span>重置開局（爭霸戰停用防誤觸） / 設定選單</span></div>
           </div>
@@ -1660,17 +1660,17 @@
     </div>
   </div>
 
-  <script type="module" src="./glb-loader.js?v=20261205-57"></script>
-  <script src="./title-asset.js?v=20261205-57"></script>
-  <script src="./title-screen.js?v=20261205-57"></script>
-  <script src="./godzilla-model.js?v=20261205-57"></script>
-  <script src="./ghidorah-model.js?v=20261205-57"></script>
-  <script src="./mothra-larva-model.js?v=20261205-57"></script>
-  <script src="./mothra-imago-model.js?v=20261205-57"></script>
-  <script src="./kiryu-model.js?v=20261205-57"></script>
-  <script src="./ginza-1949-env.js?v=20261205-57"></script>
-  <script src="./arena-maps.js?v=20261205-57"></script>
-  <script src="./battle-arena.js?v=20261205-57"></script>
+  <script type="module" src="./glb-loader.js?v=20261205-60"></script>
+  <script src="./title-asset.js?v=20261205-60"></script>
+  <script src="./title-screen.js?v=20261205-60"></script>
+  <script src="./godzilla-model.js?v=20261205-60"></script>
+  <script src="./ghidorah-model.js?v=20261205-60"></script>
+  <script src="./mothra-larva-model.js?v=20261205-60"></script>
+  <script src="./mothra-imago-model.js?v=20261205-60"></script>
+  <script src="./kiryu-model.js?v=20261205-60"></script>
+  <script src="./ginza-1949-env.js?v=20261205-60"></script>
+  <script src="./arena-maps.js?v=20261205-60"></script>
+  <script src="./battle-arena.js?v=20261205-60"></script>
   <script>
     (function () {
       const titleScreen = document.getElementById('titleScreen');
