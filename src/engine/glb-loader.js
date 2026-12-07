@@ -125,7 +125,7 @@ function extractModelParts(root) {
 function loadModel(name) {
   if (cache.has(name)) return Promise.resolve(cache.get(name));
   if (inflight.has(name)) return inflight.get(name);
-  const url = `./public/models/${name}.glb`;
+  const url = `./assets/models/${name}.glb`;
   const p = new Promise((resolve, reject) => {
     gltfLoader.load(
       url,

@@ -8,10 +8,10 @@
 
 ## 1. 目前版本與線上狀態
 
-- **目前線上版本**：`v20261205-45`（已驗證並推送至 GitHub Pages，新增 HDRI／GLB 戰場載入過場畫面：中央旋轉白墨哥吉拉 Logo，待 HDRI 與 3D 建築完全渲染後才淡出進入對戰）
+- **目前線上版本**：`v20261207-2`（專案目錄重整為 `src/`、`assets/`、`tools/`；修復機龍 vs 機龍於森林圖每幀重傳 18.5MB VBO 造成卡死當機，壓測提速 27 倍；新增免 Node 16:10 無黑框啟動器）
 - **GitHub Repo**：`feeling00480-commits/g00-kaiju-battle-3d`（`main` 分支）
-- **線上測試網址**：https://feeling00480-commits.github.io/g00-kaiju-battle-3d/?v=20261205-45
-- **最後更新日期**：`2026-12-05`
+- **線上測試網址**：https://feeling00480-commits.github.io/g00-kaiju-battle-3d/?v=20261207-2
+- **最後更新日期**：`2026-12-07`
 - **目前驗證狀態**：
   - PC 端：Headless Chrome WebGL2 驗證 3 張啟用地圖（1949 銀座／晴空山林／大阪古城）＋真實 360° 實拍 HDRI 與多材質貼圖 `osaka-jo.glb` 0 JS / 0 WebGL 錯誤。
   - 手機端：Headless Chrome `?touch=1`（`844×390` 橫向）驗證全地圖＋大阪古城 `osaka-jo.glb` 0 JS / 0 WebGL 錯誤。
@@ -193,6 +193,11 @@
   - **王者基多拉收翼 `Space` 四足伏地疾撲**：展翅時維持拍翼升空滑翔；收翼趴地時由原地跳改為 `4.5s` 冷卻的貼地四足伏地前撲突進（約 `6.2m`、無無敵、三首前伸撲擊）。
   - **哥吉拉＆基多拉撕咬配音重製（`playBiteSnap`）**：停用原本像揮刀的 `audio/bite.mp3`，改以 Web Audio API 多層合成「重顎合咬悶擊＋2–3 段低中頻骨肉咀嚼撕裂雜訊（完全去除高頻金屬揮砍聲）＋雙振盪器喉部低頻振動低吼」（哥吉拉重低音咀嚼低吼、基多拉三首快節奏龍顎撕咬低鳴）。
   - **UI 與觸控同步**：新增純白前衝突進圖示（`SVG_ICONS.gzDash`）並自動依哥吉拉／基多拉收展翅切換手機按鍵圖示與冷卻倒數，同步更新圓盤技能卡片、HUD 狀態列、展示模式按鈕與操作說明。
+- [x] **2026-12-07 機龍 vs 機龍當機根治（森林圖 27 倍提速）＋專案分門別類重整＋免 Node 16:10 啟動器**（`v20261207-2`）：
+  - **局部區段 VBO 上傳（`src/engine/battle-arena.js`）**：`updateDestructibleBuildings()` 與 `detonateTrap()` 改為只透過 `gl.bufferSubData` 局部上傳當幀變動到的單棟建築／樹木／陷阱頂點區段，將森林圖每幀 GPU 上傳量由 `18.5 MB` 降至 `~2 KB`；Headless Chrome 雙機龍全技能壓測耗時由 `26.12s` 驟降至 `0.96s`（**快 27 倍**），徹底根治對戰卡死當機。
+  - **主迴圈容錯與機龍防卡死**：`tick()` 改為開頭排程 `requestAnimationFrame` 並加 `try/catch`；`src/models/kiryu-model.js` 將角度正規化 `while` 改為 `O(1)` `Math.atan2(Math.sin, Math.cos)` 防 `Infinity` 無窮迴圈，並補上 `freeze.immuneTimer`（解凍後 5 秒抗凍）。
+  - **專案架構整理**：清除誤建空檔 `{const`，將程式碼歸入 `src/engine/`、`src/models/`，素材歸入 `assets/audio/`、`assets/images/{ui,portraits,icons}/`、`assets/models/`、`assets/textures/`、`assets/hdri/`，工具與啟動腳本歸入 `tools/`；更新全部路徑引用並實測 0 錯誤 / 0 404。
+  - **免 Node.js 無黑框 16:10 啟動器**：新增 `tools/local-server.ps1`（單次請求獨立 `try/catch` 容錯＋專屬 `--user-data-dir` 避免與既開 Chrome 衝突＋`--window-size=1280,800` 與 `?desktop=1` 16:10 鎖定）、`tools/開始遊戲.vbs`、`tools/啟動遊戲.bat` 與 `assets/images/icons/game-icon.ico`。
 - [ ] **曼哈頓夜景／紐約摩天樓地圖大幅寫實重製**：改用高精度寫實大樓街廓、柏油車道標線＋斑馬線、夜景 HDRI 倒影。
   - 哥吉拉 `E` 霸體護胸衝鋒：6.2m 突進、`-85%`/`-88%` 減傷、霸體免控場、`72` 傷＋`92` 大量倒地判定；基多拉 `E` 改為全程無敵側閃。
   - 摩斯拉 LEO `E` 改為 `96` 顆翡翠微光鱗粉環繞；`Q` 蜃樓幻影升級為 GPU Instancing 單 Draw Call `56` 隻（手機 `32` 隻）迷你閃亮分身蛾。

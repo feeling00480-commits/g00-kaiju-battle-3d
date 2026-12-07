@@ -10,10 +10,10 @@
   <meta name="apple-mobile-web-app-title" content="哥吉拉:怪獸爭霸" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
-  <link rel="icon" type="image/png" sizes="64x64" href="./portraits/favicon-64.png?v=20261205-39" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./portraits/app-icon-192.png?v=20261205-39" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./portraits/app-icon-180.png?v=20261205-39" />
-  <link rel="manifest" href="./manifest.json?v=20261205-39" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./assets/images/icons/favicon-64.png?v=20261207-2" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/images/icons/app-icon-192.png?v=20261207-2" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/images/icons/app-icon-180.png?v=20261207-2" />
+  <link rel="manifest" href="./manifest.json?v=20261207-2" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Yuji+Boku&display=swap" rel="stylesheet" />
@@ -1400,7 +1400,7 @@
             <div class="wheel-disc-outer-arc"></div>
           </div>
           <div class="wheel-hub">
-            <img class="wheel-hub-emblem" src="./portraits/g-emblem.png" alt="G -0.0" />
+            <img class="wheel-hub-emblem" src="./assets/images/ui/g-emblem.png" alt="G -0.0" />
           </div>
           <button id="btnWheelPrev" class="wheel-nav-btn up" type="button" aria-label="上一個選項">▲</button>
           <button id="btnWheelNext" class="wheel-nav-btn down" type="button" aria-label="下一個選項">▼</button>
@@ -1465,7 +1465,7 @@
     <!-- View 3: Arcade Champion Victory Screen -->
     <div id="arcadeChampionView" class="arcade-panel hidden-el" style="text-align:center; align-items:center;">
       <div class="arcade-title" style="font-size:28px;">👑 怪獸之王稱霸！（CHAMPION）</div>
-      <img id="champPortrait" class="detail-portrait" style="width:128px; height:128px;" src="./portraits/godzilla.png" alt="冠軍頭像" />
+      <img id="champPortrait" class="detail-portrait" style="width:128px; height:128px;" src="./assets/images/portraits/godzilla.png" alt="冠軍頭像" />
       <div id="champSummary" style="font-size:15px; color:#fff; font-weight:700;"></div>
       <div id="champRecord" style="font-size:12px; color:#b8d4ee; line-height:1.8;"></div>
       <div style="display:flex; gap:12px; margin-top:6px;">
@@ -1542,7 +1542,7 @@
     <!-- Map HDRI / GLB Loading Transition Overlay -->
     <div id="mapLoadingOverlay" aria-hidden="true">
       <div class="map-load-ring">
-        <img class="map-load-logo" src="./portraits/g-emblem.png" alt="Loading" />
+        <img class="map-load-logo" src="./assets/images/ui/g-emblem.png" alt="Loading" />
       </div>
       <div class="map-load-txt">戰場環境載入中...</div>
     </div>
@@ -1554,7 +1554,7 @@
         <div class="intro-main">1949 銀座</div>
         <div class="intro-rule"></div>
       </div>
-      <img id="introFightText" src="fight-text.png" alt="Fight!" draggable="false" />
+      <img id="introFightText" src="./assets/images/ui/fight-text.png" alt="Fight!" draggable="false" />
     </div>
 
     <!-- Dramatic Sequential White Brush Calligraphy Ultimate Callout Banner -->
@@ -1569,7 +1569,7 @@
     <div id="resultOverlay">
       <div class="result-stage">
         <div class="result-kanji-wrap">
-          <img id="resultKanjiImg" src="./win-text.png" alt="勝" />
+          <img id="resultKanjiImg" src="./assets/images/ui/win-text.png" alt="勝" />
         </div>
         <div id="resultSubInfo" class="result-sub"></div>
         <div class="result-actions">
@@ -1793,17 +1793,17 @@
     </div>
   </div>
 
-  <script type="module" src="./glb-loader.js?v=20261205-61"></script>
-  <script src="./title-asset.js?v=20261205-61"></script>
-  <script src="./title-screen.js?v=20261205-61"></script>
-  <script src="./godzilla-model.js?v=20261205-61"></script>
-  <script src="./ghidorah-model.js?v=20261205-61"></script>
-  <script src="./mothra-larva-model.js?v=20261205-61"></script>
-  <script src="./mothra-imago-model.js?v=20261205-61"></script>
-  <script src="./kiryu-model.js?v=20261205-61"></script>
-  <script src="./ginza-1949-env.js?v=20261205-61"></script>
-  <script src="./arena-maps.js?v=20261205-61"></script>
-  <script src="./battle-arena.js?v=20261205-61"></script>
+  <script type="module" src="./src/engine/glb-loader.js?v=20261207-2"></script>
+  <script src="./src/engine/title-asset.js?v=20261207-2"></script>
+  <script src="./src/engine/title-screen.js?v=20261207-2"></script>
+  <script src="./src/models/godzilla-model.js?v=20261207-2"></script>
+  <script src="./src/models/ghidorah-model.js?v=20261207-2"></script>
+  <script src="./src/models/mothra-larva-model.js?v=20261207-2"></script>
+  <script src="./src/models/mothra-imago-model.js?v=20261207-2"></script>
+  <script src="./src/models/kiryu-model.js?v=20261207-2"></script>
+  <script src="./src/engine/ginza-1949-env.js?v=20261207-2"></script>
+  <script src="./src/engine/arena-maps.js?v=20261207-2"></script>
+  <script src="./src/engine/battle-arena.js?v=20261207-2"></script>
   <script>
     (function () {
       const titleScreen = document.getElementById('titleScreen');
@@ -2046,7 +2046,7 @@
           statPcts: [100, 98, 56, 78],
           stats: { hpPct: 100, atk: 98, mob: 56, ctrl: 78 },
           tag: '重裝核能怪獸王 ｜ HP 1150 ｜ 霸體反制＆遠距熱線',
-          portrait: './portraits/godzilla.png',
+          portrait: './assets/images/portraits/godzilla.png',
           skills: [
             { key: '左鍵', title: '霸體啃咬', desc: '近距高傷撕咬，附帶短暫霸體硬扛反擊' },
             { key: '右鍵', title: '原子吐息', desc: '遠距核能光束，F 鍵切換過載收束' },
@@ -2068,7 +2068,7 @@
           statPcts: [96, 92, 88, 86],
           stats: { hpPct: 96, atk: 92, mob: 88, ctrl: 86 },
           tag: '宇宙三頭黃金龍 ｜ HP 1100 ｜ 空戰壓制＆無敵側閃',
-          portrait: './portraits/ghidorah.png',
+          portrait: './assets/images/portraits/ghidorah.png',
           skills: [
             { key: '左鍵', title: '三頭蛇撲', desc: '三首連咬突進，趴地時攻速更快' },
             { key: '右鍵', title: '引力射線', desc: '遠距三道閃電光束掃射，支援高打低' },
@@ -2090,7 +2090,7 @@
           statPcts: [56, 90, 100, 84],
           stats: { hpPct: 56, atk: 90, mob: 100, ctrl: 84 },
           tag: '高機動空戰聖獸 ｜ HP 600 ｜ 鱗粉反彈＆必殺爆裂',
-          portrait: './portraits/leo.png',
+          portrait: './assets/images/portraits/leo.png',
           skills: [
             { key: '左鍵', title: '超越突擊', desc: '高速翼斬突進，空中可連段追擊' },
             { key: '右鍵', title: '十字熱光線', desc: '中距三點七彩雷射高頻射擊' },
@@ -2112,7 +2112,7 @@
           statPcts: [52, 54, 82, 100],
           stats: { hpPct: 52, atk: 54, mob: 82, ctrl: 100 },
           tag: '奇蹟逆襲挑釁者 ｜ HP 550 ｜ 白絲纏繞控場',
-          portrait: './portraits/mothra.png',
+          portrait: './assets/images/portraits/mothra.png',
           skills: [
             { key: '左鍵', title: '猛力衝撞', desc: '貼地高速衝撞，打斷敵方蓄力節奏' },
             { key: '右鍵', title: '白絲噴射', desc: '長按連發疊加受困值，觸發白絲繭封鎖' },
@@ -2134,7 +2134,7 @@
           statPcts: [85, 94, 74, 88],
           stats: { hpPct: 85, atk: 94, mob: 74, ctrl: 88 },
           tag: '中距離全能戰術兵器 ｜ HP 980 ｜ 重裝彈幕＆絕對零度砲',
-          portrait: './portraits/kiryu.png',
+          portrait: './assets/images/portraits/kiryu.png',
           skills: [
             { key: '左鍵', title: '鐳射刃連斬', desc: '三段電刃連擊，終結段附帶麻痺' },
             { key: '右鍵', title: '0式電磁砲', desc: '短冷卻連射收束雷射，防空與牽制主力' },
@@ -2155,7 +2155,7 @@
         statLabels: ['未知耐久', '未知火力', '未知機動', '未知控場'],
         statVals: ['???', '???', '???', '???'],
         statPcts: [75, 75, 75, 75],
-        portrait: './portraits/g-emblem.png',
+        portrait: './assets/images/ui/g-emblem.png',
         skills: [
           { key: '機制', title: '隨機配對', desc: '從其餘怪獸中隨機指派宿敵出戰' },
           { key: '切換', title: '隨時更換', desc: '對戰中可按 ESC 於設定隨時切換對手' },
@@ -2174,7 +2174,7 @@
           statLabels: ['建築密度', '水域比例', '開闊視野', '環境陷阱'],
           statVals: ['高', '45%', '中', '電塔'],
           statPcts: [88, 55, 70, 82],
-          portrait: './portraits/map_ginza.jpg',
+          portrait: './assets/images/portraits/map_ginza.jpg',
           skills: [
             { key: '地形', title: '銀座焦土街區', desc: '高樓與鐘樓林立，可登頂搶佔高打低優勢' },
             { key: '海域', title: '東京灣波濤', desc: '臨海動態水域，陸戰怪獸涉水會受阻力' },
@@ -2192,7 +2192,7 @@
           statLabels: ['建築密度', '水域比例', '開闊視野', '地形高低'],
           statVals: ['低', '20%', '極高', '丘陵'],
           statPcts: [25, 30, 96, 78],
-          portrait: './portraits/map_forest.jpg',
+          portrait: './assets/images/portraits/map_forest.jpg',
           skills: [
             { key: '地形', title: '開闊丘陵林海', desc: '寬廣空中迴旋空間，適合飛行怪獸纏鬥' },
             { key: '景致', title: '晴空自然光照', desc: '明亮藍天與溪谷，清晰呈現鱗片與翼紋' },
@@ -2210,7 +2210,7 @@
           statLabels: ['建築耐久', '水域比例', '高低落差', '防禦工事'],
           statVals: ['極高', '35%', '極高', '櫻門'],
           statPcts: [95, 48, 94, 86],
-          portrait: './portraits/map_osaka.jpg',
+          portrait: './assets/images/portraits/map_osaka.jpg',
           skills: [
             { key: '地標', title: '大阪城天守閣', desc: '高耐久五層天守聳立，可登頂俯瞰開火' },
             { key: '水景', title: '二重護城河', desc: '碧波環繞巨石垣與極樂橋，真實水面倒映' },
@@ -2808,7 +2808,7 @@
                 resultMenuState.remain = 30.0;
                 resultMenuState.lastMs = nowMs;
                 if (resultKanjiImg) {
-                  resultKanjiImg.src = isWin ? './win-text.png' : './lose-text.png';
+                  resultKanjiImg.src = isWin ? './assets/images/ui/win-text.png' : './assets/images/ui/lose-text.png';
                   resultKanjiImg.alt = isWin ? '勝' : '負';
                   resultKanjiImg.style.animation = 'none';
                   void resultKanjiImg.offsetWidth;
@@ -3228,6 +3228,20 @@
         if (pauseControlsPanel) pauseControlsPanel.style.transform = `scale(${ctrlScale.toFixed(4)})`;
       }
       syncArcadeScale();
+      // Desktop --app launcher: enforce crisp 16:10 landscape window (mobile web unaffected!)
+      if (new URLSearchParams(location.search).get('desktop') === '1' && !arena.state.isTouchDevice) {
+        try {
+          const maxW = Math.min(1280, Math.floor((screen.availWidth || 1280) * 0.92));
+          const maxH = Math.min(800, Math.floor((screen.availHeight || 800) * 0.92));
+          let w = maxW, h = Math.round(w * 10 / 16);
+          if (h > maxH) { h = maxH; w = Math.round(h * 16 / 10); }
+          window.resizeTo(w, h);
+          if (screen.availWidth && screen.availHeight) {
+            window.moveTo(Math.max(0, Math.round((screen.availWidth - w) / 2)), Math.max(0, Math.round((screen.availHeight - h) / 2)));
+          }
+          setTimeout(syncArcadeScale, 60);
+        } catch (_) {}
+      }
       window.addEventListener('resize', syncArcadeScale);
       window.addEventListener('orientationchange', () => setTimeout(syncArcadeScale, 80));
       if (window.visualViewport) window.visualViewport.addEventListener('resize', syncArcadeScale);

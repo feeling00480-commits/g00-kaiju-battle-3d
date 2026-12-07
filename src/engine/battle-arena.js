@@ -195,25 +195,25 @@
     _initAudioTracks() {
       if (typeof Audio === 'undefined') return;
       const tracks = {
-        bgm_title: './audio/bgm_title.mp3',
-        bgm: './audio/bgm.mp3',
-        bgm_battle2: './audio/bgm_battle2.mp3',
-        gz_roar: './audio/gz_roar.m4a',
-        kg_roar: './audio/kg_roar.m4a',
-        gz_breath: './audio/gz_breath.m4a',
-        kg_beam: './audio/kg_beam.m4a',
-        stomp: './audio/stomp.mp3',
-        splash: './audio/splash.mp3',
-        wing_flap: './audio/wing_flap.mp3',
-        bite: './audio/bite.mp3',
-        kiryu_railgun: './audio/kiryu_railgun.m4a',
-        crash: './audio/crash.mp3',
-        guard: './audio/guard.mp3',
-        evade: './audio/evade.mp3',
-        tail_whip: './audio/tail_whip.mp3',
-        gravity_field: './audio/gravity_field.mp3',
-        explosion: './audio/explosion.mp3',
-        cryo: './audio/cryo.mp3'
+        bgm_title: './assets/audio/bgm_title.mp3',
+        bgm: './assets/audio/bgm.mp3',
+        bgm_battle2: './assets/audio/bgm_battle2.mp3',
+        gz_roar: './assets/audio/gz_roar.m4a',
+        kg_roar: './assets/audio/kg_roar.m4a',
+        gz_breath: './assets/audio/gz_breath.m4a',
+        kg_beam: './assets/audio/kg_beam.m4a',
+        stomp: './assets/audio/stomp.mp3',
+        splash: './assets/audio/splash.mp3',
+        wing_flap: './assets/audio/wing_flap.mp3',
+        bite: './assets/audio/bite.mp3',
+        kiryu_railgun: './assets/audio/kiryu_railgun.m4a',
+        crash: './assets/audio/crash.mp3',
+        guard: './assets/audio/guard.mp3',
+        evade: './assets/audio/evade.mp3',
+        tail_whip: './assets/audio/tail_whip.mp3',
+        gravity_field: './assets/audio/gravity_field.mp3',
+        explosion: './assets/audio/explosion.mp3',
+        cryo: './assets/audio/cryo.mp3'
       };
       for (const k of Object.keys(tracks)) {
         this.sfxSources[k] = this._resolveTrackSrc(k, tracks[k]);
@@ -4544,10 +4544,10 @@
       return tex;
     };
     const kiryuTex = KiryuEngine ? {
-      albedo: createRepeatTex('./public/models/kiryu_albedo_1k.jpg', [178, 184, 194, 255]),
-      normal: createRepeatTex('./public/models/kiryu_normal_1k.jpg', [128, 128, 255, 255]),
-      eyeAmber: createRepeatTex('./public/models/kiryu_eye_amber.png', [255, 196, 48, 255]),
-      eyeRed: createRepeatTex('./public/models/kiryu_eye_red.png', [255, 42, 42, 255])
+      albedo: createRepeatTex('./assets/textures/kiryu_albedo_1k.jpg', [178, 184, 194, 255]),
+      normal: createRepeatTex('./assets/textures/kiryu_normal_1k.jpg', [128, 128, 255, 255]),
+      eyeAmber: createRepeatTex('./assets/textures/kiryu_eye_amber.png', [255, 196, 48, 255]),
+      eyeRed: createRepeatTex('./assets/textures/kiryu_eye_red.png', [255, 42, 42, 255])
     } : null;
 
     const tryInitKiryuGL = () => {
@@ -5392,8 +5392,8 @@
     })();
 
     const hdriBank = {
-      1: { url: './hdri/osaka_park_sky.hdr', tex: null, ready: false, loading: false, exposure: 0.74 },
-      2: { url: './hdri/osaka_park_sky.hdr', tex: null, ready: false, loading: false, exposure: 0.78 }
+      1: { url: './assets/hdri/osaka_park_sky.hdr', tex: null, ready: false, loading: false, exposure: 0.74 },
+      2: { url: './assets/hdri/osaka_park_sky.hdr', tex: null, ready: false, loading: false, exposure: 0.78 }
     };
 
     function ensureHdriLoaded(theme) {
@@ -8131,8 +8131,10 @@
           env.colors[(tr.startVert + v) * 4 + 3] = 0.50;
         }
       }
-      gl.bindBuffer(gl.ARRAY_BUFFER, envColBuf);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, env.colors);
+      if (tr.vertCount > 0 && tr.startVert >= 0 && (tr.startVert + tr.vertCount) * 4 <= env.colors.length) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, envColBuf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, tr.startVert * 16, env.colors.subarray(tr.startVert * 4, (tr.startVert + tr.vertCount) * 4));
+      }
     }
 
     function damageBuilding(b, dmg, isBlueBeam, isGoldBeam) {
@@ -8284,7 +8286,9 @@
     }
 
     function updateDestructibleBuildings(dt) {
-      let dirtyPos = false, dirtyCol = false, dirtyFoliage = false;
+      const dirtyPosRanges = [];
+      const dirtyColRanges = [];
+      const dirtyFolRanges = [];
       for (const b of env.buildings) {
         if (b.crushHit > 0) {
           // Reduced passive body-bump / collision wear on buildings (attacks & beams keep full damage!)
@@ -8321,7 +8325,7 @@
               env.positions[i3 + 1] = baseB + newY;
               env.positions[i3 + 2] = b.z + latZ + newF * fz;
             }
-            dirtyPos = true;
+            dirtyPosRanges.push(b.startVert, b.vertCount);
           }
           if (env.foliage && b.fVertCount && b.fOrigPos) {
             for (let v = 0; v < b.fVertCount; v++) {
@@ -8339,7 +8343,7 @@
               env.foliage.positions[i3 + 1] = baseB + newY;
               env.foliage.positions[i3 + 2] = b.z + latZ + newF * fz;
             }
-            dirtyFoliage = true;
+            dirtyFolRanges.push(b.fStartVert, b.fVertCount);
           }
           if (!b.fallImpactEmitted && u >= 0.88) {
             b.fallImpactEmitted = true;
@@ -8383,9 +8387,9 @@
               const fy = b.fOrigY[v];
               env.foliage.positions[(b.fStartVert + v) * 3 + 1] = baseB + (fy - baseB) * b.collapseScale;
             }
-            dirtyFoliage = true;
+            dirtyFolRanges.push(b.fStartVert, b.fVertCount);
           }
-          dirtyPos = true;
+          if (b.vertCount > 0) dirtyPosRanges.push(b.startVert, b.vertCount);
         }
         if (b.heatBlue > 0.002 || b.heatGold > 0.002) {
           // 5.0-second slow fade of glowing red beam scorch on building facades!
@@ -8398,7 +8402,7 @@
               env.colors[(b.startVert + v) * 4 + 3] = 1.0 + totHeat;
             }
           }
-          dirtyCol = true;
+          if (b.vertCount > 0) dirtyColRanges.push(b.startVert, b.vertCount);
         }
       }
       if (env.traps) {
@@ -8412,7 +8416,7 @@
               const jag = 0.78 + 0.36 * Math.sin(v * 4.3 + tr.id);
               env.positions[(tr.startVert + v) * 3 + 1] = baseT + (oy - baseT) * tr.collapseScale * jag;
             }
-            dirtyPos = true;
+            if (tr.vertCount > 0) dirtyPosRanges.push(tr.startVert, tr.vertCount);
           } else if (tr.triggered && state.gameMode === 'training' && tr.respawnTimer > 0) {
             tr.respawnTimer -= dt;
             if (tr.respawnTimer <= 0) {
@@ -8426,8 +8430,10 @@
                 env.colors[(tr.startVert + v) * 4 + 2] = tr.origCol[v * 4 + 2];
                 env.colors[(tr.startVert + v) * 4 + 3] = tr.origCol[v * 4 + 3];
               }
-              dirtyPos = true;
-              dirtyCol = true;
+              if (tr.vertCount > 0) {
+                dirtyPosRanges.push(tr.startVert, tr.vertCount);
+                dirtyColRanges.push(tr.startVert, tr.vertCount);
+              }
               spawnShockRing([tr.x, (tr.baseY || 0) + 0.12, tr.z], tr.kind === 'cryoTower' || tr.kind === 'electricPylon' ? [0.45, 0.90, 1.0] : [1.0, 0.75, 0.25], 2.2, 0.32);
             }
           } else if (!tr.triggered && tr.kind === 'electricPylon' && Math.random() < dt * 2.6) {
@@ -8445,17 +8451,33 @@
           }
         }
       }
-      if (dirtyPos) {
+      // Partial-range VBO uploads: only upload the exact vertices modified this frame (reduces Forest upload from 18.5MB/frame -> ~2KB/frame!)
+      if (dirtyPosRanges.length > 0) {
         gl.bindBuffer(gl.ARRAY_BUFFER, envPosBuf);
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, env.positions);
+        for (let i = 0; i < dirtyPosRanges.length; i += 2) {
+          const sv = dirtyPosRanges[i], vc = dirtyPosRanges[i + 1];
+          if (vc > 0 && sv >= 0 && (sv + vc) * 3 <= env.positions.length) {
+            gl.bufferSubData(gl.ARRAY_BUFFER, sv * 12, env.positions.subarray(sv * 3, (sv + vc) * 3));
+          }
+        }
       }
-      if (dirtyCol) {
+      if (dirtyColRanges.length > 0) {
         gl.bindBuffer(gl.ARRAY_BUFFER, envColBuf);
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, env.colors);
+        for (let i = 0; i < dirtyColRanges.length; i += 2) {
+          const sv = dirtyColRanges[i], vc = dirtyColRanges[i + 1];
+          if (vc > 0 && sv >= 0 && (sv + vc) * 4 <= env.colors.length) {
+            gl.bufferSubData(gl.ARRAY_BUFFER, sv * 16, env.colors.subarray(sv * 4, (sv + vc) * 4));
+          }
+        }
       }
-      if (dirtyFoliage && env.foliage && foliageIdxCount > 0) {
+      if (dirtyFolRanges.length > 0 && env.foliage && foliageIdxCount > 0) {
         gl.bindBuffer(gl.ARRAY_BUFFER, foliagePosBuf);
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, env.foliage.positions);
+        for (let i = 0; i < dirtyFolRanges.length; i += 2) {
+          const sv = dirtyFolRanges[i], vc = dirtyFolRanges[i + 1];
+          if (vc > 0 && sv >= 0 && (sv + vc) * 3 <= env.foliage.positions.length) {
+            gl.bufferSubData(gl.ARRAY_BUFFER, sv * 12, env.foliage.positions.subarray(sv * 3, (sv + vc) * 3));
+          }
+        }
       }
     }
 
@@ -13546,34 +13568,38 @@
     let emaFrameDt = 0.0166;
     let dprCheckAccum = 0.0;
     function tick(now) {
-      const rawDt = Math.min(0.12, Math.max(0.001, (now - lastT) * 0.001));
-      const dt = Math.min(0.05, rawDt);
-      lastT = now;
-      if (state.gameMode !== 'title') {
-        if (!state.paused && !state.freezeSim) {
-          emaFrameDt = emaFrameDt * 0.90 + rawDt * 0.10;
-          dprCheckAccum += dt;
-          if (dprCheckAccum >= 0.95) {
-            dprCheckAccum = 0.0;
-            const minScale = isTouchDevice ? 0.72 : 0.78;
-            if (emaFrameDt > 0.027 && adaptiveDprScale > minScale) {
-              adaptiveDprScale = Math.max(minScale, Math.round((adaptiveDprScale - 0.05) * 25) / 25);
-            } else if (emaFrameDt < 0.0185 && adaptiveDprScale < 1.0) {
-              adaptiveDprScale = Math.min(1.0, Math.round((adaptiveDprScale + 0.04) * 25) / 25);
-            }
-          }
-          let simDt = dt;
-          if (state.winner && state.koSlowMoTimer > 0) {
-            state.koSlowMoTimer = Math.max(0, state.koSlowMoTimer - dt);
-            simDt = dt * 0.5;
-          }
-          simTime += simDt;
-          stepSimulation(simDt);
-        }
-        renderFrame(simTime);
-      }
-      if (opts.onHUD) opts.onHUD(state, env);
       requestAnimationFrame(tick);
+      try {
+        const rawDt = Math.min(0.12, Math.max(0.001, (now - lastT) * 0.001));
+        const dt = Math.min(0.05, rawDt);
+        lastT = now;
+        if (state.gameMode !== 'title') {
+          if (!state.paused && !state.freezeSim) {
+            emaFrameDt = emaFrameDt * 0.90 + rawDt * 0.10;
+            dprCheckAccum += dt;
+            if (dprCheckAccum >= 0.95) {
+              dprCheckAccum = 0.0;
+              const minScale = isTouchDevice ? 0.72 : 0.78;
+              if (emaFrameDt > 0.027 && adaptiveDprScale > minScale) {
+                adaptiveDprScale = Math.max(minScale, Math.round((adaptiveDprScale - 0.05) * 25) / 25);
+              } else if (emaFrameDt < 0.0185 && adaptiveDprScale < 1.0) {
+                adaptiveDprScale = Math.min(1.0, Math.round((adaptiveDprScale + 0.04) * 25) / 25);
+              }
+            }
+            let simDt = dt;
+            if (state.winner && state.koSlowMoTimer > 0) {
+              state.koSlowMoTimer = Math.max(0, state.koSlowMoTimer - dt);
+              simDt = dt * 0.5;
+            }
+            simTime += simDt;
+            stepSimulation(simDt);
+          }
+          renderFrame(simTime);
+        }
+        if (opts.onHUD) opts.onHUD(state, env);
+      } catch (err) {
+        console.error('[ArenaTick Error]', err);
+      }
     }
     requestAnimationFrame(tick);
 

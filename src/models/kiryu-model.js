@@ -332,7 +332,7 @@
       this.roar = { active: false, timer: 0, duration: 1.4 };
       this.flinch = { active: false, timer: 0, duration: 0.32, intensity: 0 };
       this.down = { active: false, timer: 0, duration: 2.25, fatal: false, fallSign: 1, impactDone: false };
-      this.freeze = { active: false, timer: 0, duration: 0, dmgAccum: 0, isAbsoluteZero: false };
+      this.freeze = { active: false, timer: 0, duration: 0, dmgAccum: 0, isAbsoluteZero: false, immuneTimer: 0 };
       this.gravityLift = { active: false, timer: 0, duration: 0, vy: 0 };
       this.gravitySusp = { active: false, timer: 0, duration: 0 };
       this.gravBlend = 0;
@@ -366,7 +366,7 @@
       this.roar.active = false;
       this.flinch.active = false;
       this.down.active = false; this.down.fatal = false;
-      this.freeze.active = false; this.freeze.dmgAccum = 0; this.freeze.isAbsoluteZero = false;
+      this.freeze.active = false; this.freeze.dmgAccum = 0; this.freeze.isAbsoluteZero = false; this.freeze.immuneTimer = 0;
       this.gravityLift.active = false; this.gravitySusp.active = false;
       this.launchVel = [0, 0, 0];
     }
@@ -491,7 +491,7 @@
 
     triggerFreeze(duration = 2.2) {
       if (this.down.active && this.down.fatal) return false;
-      if (this.freeze.active) return false;
+      if (this.freeze.active || this.freeze.immuneTimer > 0) return false;
       this.slash.active = false; this.railgun.active = false; this.rockets.active = false;
       this.absZero.active = false; this.absZero.firingPower = 0; this.absZero.chargePower = 0;
       this.oralMaser.state = 'idle'; this.oralMaser.beamPower = 0;
@@ -501,6 +501,7 @@
 
     breakFreeze() {
       this.freeze.active = false; this.freeze.timer = 0; this.freeze.dmgAccum = 0; this.freeze.isAbsoluteZero = false;
+      this.freeze.immuneTimer = 5.0;
     }
 
     triggerGravityLift(duration = 1.6) {
@@ -538,6 +539,7 @@
       if (this.jump.landTimer > 0) this.jump.landTimer = Math.max(0, this.jump.landTimer - dt);
 
       // Freeze / Down / Flinch / Roar timers
+      if (this.freeze.immuneTimer > 0) this.freeze.immuneTimer = Math.max(0, this.freeze.immuneTimer - dt);
       if (this.freeze.active) {
         this.freeze.timer += dt;
         if (this.freeze.timer >= this.freeze.duration) this.breakFreeze();
@@ -601,9 +603,8 @@
           vz = mz * maxMoveSpeed;
           if (!this.oralMaser.beamPower && !this.railgun.active && !this.absZero.active) {
             const targetYaw = Math.atan2(mx, mz);
-            let dy = targetYaw - this.yaw;
-            while (dy > Math.PI) dy -= Math.PI * 2;
-            while (dy < -Math.PI) dy += Math.PI * 2;
+            const rawDy = targetYaw - this.yaw;
+            const dy = Number.isFinite(rawDy) ? Math.atan2(Math.sin(rawDy), Math.cos(rawDy)) : 0;
             this.yaw += dy * Math.min(1, dt * 8.5);
           }
         } else if (Math.abs(input.forward || 0) > 0.01) {
@@ -614,9 +615,8 @@
         if (input.turn) this.yaw += input.turn * dt * 2.2;
       }
       if (input.aimYaw !== undefined && (this.oralMaser.state !== 'idle' || this.railgun.active || this.rockets.active || this.absZero.active || this.slash.active)) {
-        let dy = input.aimYaw - this.yaw;
-        while (dy > Math.PI) dy -= Math.PI * 2;
-        while (dy < -Math.PI) dy += Math.PI * 2;
+        const rawDy = input.aimYaw - this.yaw;
+        const dy = Number.isFinite(rawDy) ? Math.atan2(Math.sin(rawDy), Math.cos(rawDy)) : 0;
         this.yaw += dy * Math.min(1, dt * 10.0);
       }
 
