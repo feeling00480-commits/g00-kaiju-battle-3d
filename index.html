@@ -10,10 +10,10 @@
   <meta name="apple-mobile-web-app-title" content="哥吉拉:怪獸爭霸" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
-  <link rel="icon" type="image/png" sizes="64x64" href="./assets/images/icons/favicon-64.png?v=20261207-2" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/images/icons/app-icon-192.png?v=20261207-2" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/images/icons/app-icon-180.png?v=20261207-2" />
-  <link rel="manifest" href="./manifest.json?v=20261207-2" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./assets/images/icons/favicon-64.png?v=20261207-3" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/images/icons/app-icon-192.png?v=20261207-3" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/images/icons/app-icon-180.png?v=20261207-3" />
+  <link rel="manifest" href="./manifest.json?v=20261207-3" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Yuji+Boku&display=swap" rel="stylesheet" />
@@ -454,12 +454,24 @@
     /* ==================== Map HDRI / GLB Loading Transition Screen (Spinning Godzilla Logo!) ==================== */
     #mapLoadingOverlay {
       position: fixed; inset: 0; z-index: 45;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
-      background: radial-gradient(circle at 50% 45%, rgba(18, 28, 44, 0.98) 0%, rgba(6, 9, 14, 1.0) 75%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+      background: radial-gradient(circle at 50% 45%, rgba(18, 28, 44, 0.99) 0%, rgba(6, 9, 14, 1.0) 75%);
       opacity: 0; pointer-events: none;
-      transition: opacity 0.34s ease;
+      transition: opacity 0.36s ease;
     }
-    #mapLoadingOverlay.active { opacity: 1; pointer-events: auto; }
+    #mapLoadingOverlay.active { opacity: 1; pointer-events: auto; transition: none; }
+    .map-load-bar {
+      width: min(280px, 64vw); height: 6px; border-radius: 999px;
+      background: rgba(148, 197, 255, 0.16);
+      overflow: hidden;
+      box-shadow: inset 0 0 0 1px rgba(155, 224, 255, 0.22);
+    }
+    .map-load-bar-fill {
+      height: 100%; width: 12%; border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #a5f3fc, #ffffff);
+      box-shadow: 0 0 12px rgba(96, 210, 255, 0.75);
+      transition: width 0.18s ease-out;
+    }
     .map-load-ring {
       position: relative; width: 118px; height: 118px; border-radius: 50%;
       display: flex; align-items: center; justify-content: center;
@@ -1544,7 +1556,8 @@
       <div class="map-load-ring">
         <img class="map-load-logo" src="./assets/images/ui/g-emblem.png" alt="Loading" />
       </div>
-      <div class="map-load-txt">戰場環境載入中...</div>
+      <div class="map-load-bar"><div id="mapLoadBarFill" class="map-load-bar-fill"></div></div>
+      <div id="mapLoadTxt" class="map-load-txt">戰場環境載入中... 0%</div>
     </div>
 
     <!-- Battle Mode Cinema Intro Overlay ("1949 銀座" -> "FIGHT!") -->
@@ -1687,7 +1700,7 @@
             <div class="key-row"><span><kbd>左鍵</kbd></span><span>重咬 / 三頭蛇撲 / 猛力衝撞 / 鐳射刃三段連斬</span></div>
             <div class="key-row"><span><kbd>右鍵</kbd></span><span>原子吐息 / 引力光線 / 吐絲 / 0式雙腕收束電磁砲</span></div>
             <div class="key-row"><span><kbd>E</kbd></span><span>舉臂格擋 / 側閃 / 白絲護甲 / 99式2連裝鎂射砲</span></div>
-            <div class="key-row"><span><kbd>Q</kbd></span><span>重型甩尾 / 藍引力場 / 蜘蛛網 / 按住 0.3 秒鎖定肩部火箭</span></div>
+            <div class="key-row"><span><kbd>Q</kbd></span><span>重型甩尾 / 藍引力場 / 蜘蛛網 / 肩部誘導火箭齊射</span></div>
             <div class="key-row"><span><kbd>Space</kbd></span><span>前衝突進 / 飛行 / 彈跳 / 機龍單擊推進跳躍・長按懸停</span></div>
             <div class="key-row"><span><kbd>F</kbd></span><span>過載紅光 / 趴地 / 摩斯拉必殺 / 3式絕對零度砲 (60%能)</span></div>
             <div class="key-row"><span><kbd>R</kbd> / <kbd>ESC</kbd></span><span>重置開局（爭霸戰停用防誤觸） / 設定選單</span></div>
@@ -1793,17 +1806,17 @@
     </div>
   </div>
 
-  <script type="module" src="./src/engine/glb-loader.js?v=20261207-2"></script>
-  <script src="./src/engine/title-asset.js?v=20261207-2"></script>
-  <script src="./src/engine/title-screen.js?v=20261207-2"></script>
-  <script src="./src/models/godzilla-model.js?v=20261207-2"></script>
-  <script src="./src/models/ghidorah-model.js?v=20261207-2"></script>
-  <script src="./src/models/mothra-larva-model.js?v=20261207-2"></script>
-  <script src="./src/models/mothra-imago-model.js?v=20261207-2"></script>
-  <script src="./src/models/kiryu-model.js?v=20261207-2"></script>
-  <script src="./src/engine/ginza-1949-env.js?v=20261207-2"></script>
-  <script src="./src/engine/arena-maps.js?v=20261207-2"></script>
-  <script src="./src/engine/battle-arena.js?v=20261207-2"></script>
+  <script type="module" src="./src/engine/glb-loader.js?v=20261207-3"></script>
+  <script src="./src/engine/title-asset.js?v=20261207-3"></script>
+  <script src="./src/engine/title-screen.js?v=20261207-3"></script>
+  <script src="./src/models/godzilla-model.js?v=20261207-3"></script>
+  <script src="./src/models/ghidorah-model.js?v=20261207-3"></script>
+  <script src="./src/models/mothra-larva-model.js?v=20261207-3"></script>
+  <script src="./src/models/mothra-imago-model.js?v=20261207-3"></script>
+  <script src="./src/models/kiryu-model.js?v=20261207-3"></script>
+  <script src="./src/engine/ginza-1949-env.js?v=20261207-3"></script>
+  <script src="./src/engine/arena-maps.js?v=20261207-3"></script>
+  <script src="./src/engine/battle-arena.js?v=20261207-3"></script>
   <script>
     (function () {
       const titleScreen = document.getElementById('titleScreen');
@@ -2139,7 +2152,7 @@
             { key: '左鍵', title: '鐳射刃連斬', desc: '三段電刃連擊，終結段附帶麻痺' },
             { key: '右鍵', title: '0式電磁砲', desc: '短冷卻連射收束雷射，防空與牽制主力' },
             { key: 'E 技', title: '99式鎂射砲', desc: '口部閃電光束與爆破，命中加速充能' },
-            { key: 'Q 技', title: '誘導火箭砲', desc: '按住鎖定準心目標，齊射追蹤火箭彈' },
+            { key: 'Q 技', title: '誘導火箭砲', desc: '一鍵齊射 6 發自動追蹤敵方的肩部火箭彈' },
             { key: 'F 必殺', title: '絕對零度砲', desc: '消耗能量凍結碎冰（Space 長按懸停）' }
           ]
         }
@@ -2709,10 +2722,17 @@
           cardGz.classList.add('active-role');
           cardKg.classList.remove('active-role');
 
-          // Battle Mode Cinema Intro Animation (held cleanly until HDRI/GLB mapLoading completes!)
+          // Battle Mode Cinema Intro Animation (held cleanly until HDRI/GLB/Kiryu mapLoading completes!)
           const mapLoadingOverlay = document.getElementById('mapLoadingOverlay');
+          const mapLoadBarFill = document.getElementById('mapLoadBarFill');
+          const mapLoadTxt = document.getElementById('mapLoadTxt');
           const isMapLoading = !!(st.mapLoading && st.mapLoading.active && !st.paused);
           if (mapLoadingOverlay) mapLoadingOverlay.classList.toggle('active', isMapLoading);
+          if (isMapLoading) {
+            const pct = Math.max(5, Math.min(100, Math.round(st.mapLoading.progress || 0)));
+            if (mapLoadBarFill) mapLoadBarFill.style.width = `${pct}%`;
+            if (mapLoadTxt) mapLoadTxt.textContent = pct >= 99 ? '戰場渲染就緒...' : `戰場與 3D 模型載入中... ${pct}%`;
+          }
 
           const curMapMeta = (window.ArenaMaps && window.ArenaMaps.MAP_META && window.ArenaMaps.MAP_META[st.mapId]) || { shortName: '1949 銀座', name: '1949 銀座＆東京灣' };
           const bi = st.battleIntro;
@@ -3672,24 +3692,7 @@
 
       bindTouchTap(tbtnBite, () => arena.triggerPlayerBite());
       bindTouchTap(tbtnSkillE, () => arena.triggerPlayerSkillE());
-      tbtnSkillQ.addEventListener('touchstart', (e) => {
-        arena.audio.unlock();
-        tbtnSkillQ.classList.add('pressed');
-        if (arena.state.playerRole === 'kiryu' && arena.state.gameMode !== 'showcase') {
-          arena.setTouchRocketHeld(true);
-        } else {
-          arena.triggerPlayerSkillQ();
-        }
-        if (e.cancelable) e.preventDefault();
-      }, { passive: false });
-      const endTouchQ = () => { tbtnSkillQ.classList.remove('pressed'); arena.setTouchRocketHeld(false); };
-      tbtnSkillQ.addEventListener('touchend', endTouchQ, { passive: true });
-      tbtnSkillQ.addEventListener('touchcancel', endTouchQ, { passive: true });
-      tbtnSkillQ.addEventListener('click', (e) => {
-        if ((e.detail === 0 || !('ontouchstart' in window)) && (arena.state.playerRole !== 'kiryu' || arena.state.gameMode === 'showcase')) {
-          arena.audio.unlock(); arena.triggerPlayerSkillQ();
-        }
-      });
+      bindTouchTap(tbtnSkillQ, () => arena.triggerPlayerSkillQ());
       tbtnJump.addEventListener('touchstart', (e) => {
         arena.audio.unlock();
         tbtnJump.classList.add('pressed');

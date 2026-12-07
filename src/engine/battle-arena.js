@@ -4525,6 +4525,7 @@
     const maxAniso = anisoExt ? Math.min(16, gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4) : 1;
     const createRepeatTex = (url, fallbackRGBA) => {
       const tex = gl.createTexture();
+      tex._loaded = false;
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(fallbackRGBA));
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
@@ -4539,7 +4540,9 @@
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
         gl.generateMipmap(gl.TEXTURE_2D);
         if (anisoExt && maxAniso > 1) gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+        tex._loaded = true;
       };
+      img.onerror = () => { tex._loaded = true; };
       img.src = url;
       return tex;
     };
@@ -5504,33 +5507,75 @@
 
     function ensureGlbMapLoaded(curEnv) {
       if (!curEnv || !curEnv.glbModelNames || !curEnv.glbModelNames.length) return;
-      window.__pendingGlbModels = curEnv.glbModelNames.slice();
+      const existing = Array.isArray(window.__pendingGlbModels) ? window.__pendingGlbModels : [];
+      const merged = new Set(existing.concat(curEnv.glbModelNames));
+      window.__pendingGlbModels = Array.from(merged);
       if (window.GlbModelBank && window.GlbModelBank.ensureModels) {
         window.GlbModelBank.ensureModels(curEnv.glbModelNames);
       }
     }
     ensureGlbMapLoaded(env);
 
-    function isCurrentMapAssetsReady() {
+    function getMapLoadingProgress() {
+      let total = 0, done = 0;
       const hSlot = hdriBank[env.theme || 0];
-      if (hSlot && !hSlot.ready) return false;
+      if (hSlot) {
+        total++;
+        if (hSlot.ready) done++;
+      }
       const glbs = env.glbModelNames || [];
       for (let i = 0; i < glbs.length; i++) {
-        if (!getOrBuildGlbGpu(glbs[i])) return false;
+        total++;
+        if (getOrBuildGlbGpu(glbs[i])) done++;
       }
-      return true;
+      const needKiryu = state && (
+        state.playerRole === 'kiryu' ||
+        (state.gameMode !== 'showcase' && (
+          state.opponentRole === 'kiryu' ||
+          (state.opponentRole === 'mirror' && state.fighters && state.fighters.mirror && state.fighters.mirror.species === 'kiryu')
+        ))
+      );
+      if (needKiryu && KiryuEngine) {
+        if (!kiryuGL) tryInitKiryuGL();
+        total++;
+        if (kiryuGL) done++;
+        if (kiryuTex) {
+          for (const tk of ['albedo', 'normal', 'eyeAmber', 'eyeRed']) {
+            total++;
+            if (kiryuTex[tk] && kiryuTex[tk]._loaded) done++;
+          }
+        }
+      }
+      const ready = (done >= total);
+      const pct = total > 0 ? Math.round((done / total) * 100) : 100;
+      return { ready, done, total, pct };
     }
 
-    function syncMapLoadingGate() {
+    function isCurrentMapAssetsReady() {
+      return getMapLoadingProgress().ready;
+    }
+
+    function syncMapLoadingGate(forceShow = false) {
       if (!state || !state.mapLoading) return;
-      if (state.gameMode === 'title' || isCurrentMapAssetsReady()) {
+      if (state.gameMode === 'title') {
         state.mapLoading.active = false;
         state.mapLoading.timer = 0;
-        state.mapLoading.settledFrames = 2;
-      } else {
+        state.mapLoading.settledFrames = 0;
+        state.mapLoading.progress = 100;
+        return;
+      }
+      const prog = getMapLoadingProgress();
+      if (!prog.ready || forceShow) {
         state.mapLoading.active = true;
         state.mapLoading.timer = 0;
         state.mapLoading.settledFrames = 0;
+        state.mapLoading.minHold = prog.ready ? 0.28 : 0.42;
+        state.mapLoading.progress = prog.ready ? 92 : Math.max(8, prog.pct);
+      } else {
+        state.mapLoading.active = false;
+        state.mapLoading.timer = 0;
+        state.mapLoading.settledFrames = 4;
+        state.mapLoading.progress = 100;
       }
     }
 
@@ -5811,7 +5856,7 @@
         cleared: false
       },
       battleIntro: { active: false, phase: 'none', timer: 0, titleDur: 2.35, fightDur: 1.0, fightSfxPlayed: false },
-      mapLoading: { active: false, timer: 0, settledFrames: 0 },
+      mapLoading: { active: false, timer: 0, settledFrames: 0, minHold: 0.35, progress: 0 },
       showcase: {
         demoWalk: false,
         autoRotate: false,
@@ -7170,9 +7215,7 @@
       } else if (e.code === 'KeyE') {
         triggerPlayerSkillE();
       } else if (e.code === 'KeyQ') {
-        if (state.playerRole !== 'kiryu' || state.gameMode === 'showcase') {
-          triggerPlayerSkillQ();
-        }
+        triggerPlayerSkillQ();
       } else if (e.code === 'KeyF') {
         if (state.playerRole === 'ghidorah') {
           kgAnim.toggleWingsSpread();
@@ -7310,6 +7353,12 @@
         return;
       }
 
+      const resultMenuOpen = !!(state.winner && !(state.koSlowMoTimer > 0));
+      if (resultMenuOpen || (state.mapLoading && state.mapLoading.active)) {
+        hoverTrack.edgeTurn = 0;
+        hoverTrack.hasPrev = false;
+        return;
+      }
       if (document.pointerLockElement === canvas) {
         hoverTrack.edgeTurn = 0;
         applyMouseLookDelta(e.movementX || 0, e.movementY || 0);
@@ -9269,7 +9318,7 @@
         }
 
         // Continuous smooth edge-turn when cursor is unlocked near left/right screen edge (infinite 360° turning!)
-        if (!state.aim.pointerLocked && hoverTrack.edgeTurn) {
+        if (!state.aim.pointerLocked && hoverTrack.edgeTurn && !(state.winner && !(state.koSlowMoTimer > 0))) {
           cam.wantYaw += hoverTrack.edgeTurn * 2.55 * dt;
           manualLookTimer = 1.0;
         }
@@ -9318,13 +9367,18 @@
         }
       }
       const playerAimPitch = clamp(cam.pitch - 0.12, -0.52, 0.98);
-      // Map HDRI / GLB Loading Transition Gate: hold intro & input until all HDRI/GLB textures are uploaded and rendered!
+      // Map HDRI / GLB / Kiryu Loading Transition Gate: hold intro & input until all assets are uploaded and rendered!
       if (state.mapLoading && state.mapLoading.active) {
         state.mapLoading.timer += dt;
-        if (isCurrentMapAssetsReady()) {
+        const prog = getMapLoadingProgress();
+        const targetPct = prog.ready ? 100 : Math.max(8, Math.min(96, prog.pct));
+        state.mapLoading.progress = Math.max(state.mapLoading.progress || 0, targetPct);
+        if (prog.ready) {
           state.mapLoading.settledFrames = (state.mapLoading.settledFrames || 0) + 1;
         }
-        if (state.mapLoading.settledFrames >= 2 || state.mapLoading.timer >= 7.5) {
+        const minHold = state.mapLoading.minHold || 0.35;
+        if ((state.mapLoading.settledFrames >= 4 && state.mapLoading.timer >= minHold) || state.mapLoading.timer >= 15.0) {
+          state.mapLoading.progress = 100;
           state.mapLoading.active = false;
         }
       }
@@ -9374,52 +9428,13 @@
         aimWorldPt: (state.cameraMode === 'follow' && state.aim.worldPt) ? state.aim.worldPt : undefined
       };
 
-      // Kiryu Q Pre-Lock-On Mode: Hold Q while keeping enemy inside crosshair for 1.0s -> auto-fires 6 homing rockets!
+      // Kiryu Q now fires instant auto-homing rockets on press (pre-lock-on hold removed)
       if (state.aim && state.aim.rocketLock) {
         const rl = state.aim.rocketLock;
-        const qHeld = !!(keys['KeyQ'] || touchRocketHeld);
-        if (!introLocked && state.playerRole === 'kiryu' && kiryuAnim && !state.winner && !state.paused && !isPlayerCocooned() &&
-            qHeld && kiryuAnim.rockets.cooldownLeft <= 0 && !kiryuAnim.rockets.active && !kiryuAnim.down.active && !kiryuAnim.freeze.active && !kiryuAnim.absZero.active) {
-          rl.active = true;
-          const foeCtr = getTargetCenter(state.opponentRole);
-          const aimRay = v3.norm(v3.sub(state.aim.worldPt || foeCtr, cam.pos || [0, 2, -5]));
-          const toFoe = v3.norm(v3.sub(foeCtr, cam.pos || [0, 2, -5]));
-          const inCone = !!state.aim.lockedOnEnemy || v3.dot(aimRay, toFoe) > 0.94;
-          rl.targetInCone = inCone;
-          if (inCone) {
-            rl.progress = Math.min(1.0, rl.progress + dt * 3.0);
-            rl.beepTimer = (rl.beepTimer || 0) - dt;
-            if (rl.beepTimer <= 0) {
-              rl.beepTimer = 0.14;
-              if (audio.ensure()) {
-                const ctx = audio.ctx, now = ctx.currentTime;
-                const osc = ctx.createOscillator(), g = ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(rl.progress >= 0.98 ? 1760 : 920 + rl.progress * 420, now);
-                g.gain.setValueAtTime(0.08, now);
-                g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-                osc.connect(g); g.connect(audio.sfxOut || ctx.destination);
-                osc.start(now); osc.stop(now + 0.07);
-              }
-            }
-            if (rl.progress >= 1.0) {
-              if (kiryuAnim.triggerRockets()) {
-                if (state.cameraMode === 'follow') kiryuAnim.yaw = cam.yaw + Math.PI;
-                audio.playEvadeWhoosh();
-              }
-              rl.active = false;
-              rl.progress = 0;
-              rl.targetInCone = false;
-            }
-          } else {
-            rl.progress = Math.max(0, rl.progress - dt * 0.65);
-          }
-        } else {
-          rl.active = false;
-          rl.progress = 0;
-          rl.targetInCone = false;
-          rl.beepTimer = 0;
-        }
+        rl.active = false;
+        rl.progress = 0;
+        rl.targetInCone = false;
+        rl.beepTimer = 0;
       }
 
       const activeRoles = getActiveRoles();
@@ -13056,7 +13071,7 @@
         resetMatch(role || state.playerRole, oppRole);
       }
       if (opts.onPauseChange) opts.onPauseChange(false);
-      syncMapLoadingGate();
+      syncMapLoadingGate(true);
       audio.setBgmMode('battle');
       canvas.focus();
     }
@@ -13665,6 +13680,7 @@
         pf.hp = clamp(Math.round(carryHp), 1, pf.maxHp);
       }
       state.arcade.stageEntryHp = pf.hp;
+      syncMapLoadingGate(true);
       if (opts.onPauseChange) opts.onPauseChange(false);
       audio.setBgmMode('battle');
       canvas.focus();

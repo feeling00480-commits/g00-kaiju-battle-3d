@@ -8,9 +8,9 @@
 
 ## 1. 目前版本與線上狀態
 
-- **目前線上版本**：`v20261207-2`（專案目錄重整為 `src/`、`assets/`、`tools/`；修復機龍 vs 機龍於森林圖每幀重傳 18.5MB VBO 造成卡死當機，壓測提速 27 倍；新增免 Node 16:10 無黑框啟動器）
+- **目前線上版本**：`v20261207-3`（修復過場預載與進度條＋機龍 Q 一鍵追蹤火箭＋勝負選單暫停滑鼠視角追蹤）
 - **GitHub Repo**：`feeling00480-commits/g00-kaiju-battle-3d`（`main` 分支）
-- **線上測試網址**：https://feeling00480-commits.github.io/g00-kaiju-battle-3d/?v=20261207-2
+- **線上測試網址**：https://feeling00480-commits.github.io/g00-kaiju-battle-3d/?v=20261207-3
 - **最後更新日期**：`2026-12-07`
 - **目前驗證狀態**：
   - PC 端：Headless Chrome WebGL2 驗證 3 張啟用地圖（1949 銀座／晴空山林／大阪古城）＋真實 360° 實拍 HDRI 與多材質貼圖 `osaka-jo.glb` 0 JS / 0 WebGL 錯誤。
@@ -198,6 +198,10 @@
   - **主迴圈容錯與機龍防卡死**：`tick()` 改為開頭排程 `requestAnimationFrame` 並加 `try/catch`；`src/models/kiryu-model.js` 將角度正規化 `while` 改為 `O(1)` `Math.atan2(Math.sin, Math.cos)` 防 `Infinity` 無窮迴圈，並補上 `freeze.immuneTimer`（解凍後 5 秒抗凍）。
   - **專案架構整理**：清除誤建空檔 `{const`，將程式碼歸入 `src/engine/`、`src/models/`，素材歸入 `assets/audio/`、`assets/images/{ui,portraits,icons}/`、`assets/models/`、`assets/textures/`、`assets/hdri/`，工具與啟動腳本歸入 `tools/`；更新全部路徑引用並實測 0 錯誤 / 0 404。
   - **免 Node.js 無黑框 16:10 啟動器**：新增 `tools/local-server.ps1`（單次請求獨立 `try/catch` 容錯＋專屬 `--user-data-dir` 避免與既開 Chrome 衝突＋`--window-size=1280,800` 與 `?desktop=1` 16:10 鎖定）、`tools/開始遊戲.vbs`、`tools/啟動遊戲.bat` 與 `assets/images/icons/game-icon.ico`。
+- [x] **2026-12-07 預載讀條過場修復＋機龍一鍵 Q 追蹤火箭＋勝負選單暫停滑鼠視角**（`v20261207-3`）：
+  - **預載過場與進度條（`src/engine/battle-arena.js`, `index.html`）**：於 `enterMode()` 與 `launchArcadeStage()` 設定完模式後強制觸發 `syncMapLoadingGate(true)`；`getMapLoadingProgress()` 納入 HDRI、場景 GLB、機龍 GLB（`kiryu-2002.glb`）與 4 張機龍 PBR 貼圖；遮罩改為第 0 幀瞬間顯示（`transition: none`）並附即時進度條，載完且渲染穩定 4 幀後再淡出。
+  - **機龍 Q 誘導火箭簡化**：移除長按預鎖定讀條與蜂鳴，PC 與手機按下 `Q` 立刻齊射 6 發自動追蹤敵方的肩部火箭彈。
+  - **勝負選單暫停滑鼠視角追蹤**：勝／負結算選單跳出與預載期間暫停滑鼠移動與視窗邊緣自動轉頭，點選按鈕不再帶動背景視角。
 - [ ] **曼哈頓夜景／紐約摩天樓地圖大幅寫實重製**：改用高精度寫實大樓街廓、柏油車道標線＋斑馬線、夜景 HDRI 倒影。
   - 哥吉拉 `E` 霸體護胸衝鋒：6.2m 突進、`-85%`/`-88%` 減傷、霸體免控場、`72` 傷＋`92` 大量倒地判定；基多拉 `E` 改為全程無敵側閃。
   - 摩斯拉 LEO `E` 改為 `96` 顆翡翠微光鱗粉環繞；`Q` 蜃樓幻影升級為 GPU Instancing 單 Draw Call `56` 隻（手機 `32` 隻）迷你閃亮分身蛾。
